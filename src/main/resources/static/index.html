@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Tableau de bord</title>
+<style>
+:root {
+  --fond: #f4f5f7; --carte: #ffffff; --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb;
+  --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee;
+  --dormant: #8a5cf5; --neutre: #9aa3b0; --ombre: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0f1115; --carte: #181b21; --texte: #eceef2; --doux: #9aa2ae; --trait: #2a2f38;
+    --accent: #7b9bff; --accent-doux: #1d2540;
+    --perte: #ff8a50; --perte-doux: #3a2117; --gain: #3fcf9b; --gain-doux: #14302a;
+    --dormant: #b39bff; --neutre: #5f6875; --ombre: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
+a { color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
+header .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
+header .logo span { color: var(--accent); }
+header nav { display: flex; gap: 4px; }
+header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
+header .periode { margin-left: auto; color: var(--doux); }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: wait; }
+main { max-width: 1320px; margin: 0 auto; padding: 28px 32px 64px; }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); padding: 20px 22px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+.sous { color: var(--doux); margin: 0 0 16px; }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; margin-bottom: 20px; }
+.hero .principal { padding: 28px 30px; background: linear-gradient(135deg, var(--perte-doux), var(--carte) 70%); }
+.hero .etiquette { text-transform: uppercase; font-size: 12px; letter-spacing: .08em; color: var(--perte); font-weight: 700; }
+.hero .montant { font-size: 64px; font-weight: 800; letter-spacing: -2px; line-height: 1.05; margin: 8px 0 6px; color: var(--perte); }
+.hero .phrase { font-size: 16px; color: var(--texte); max-width: 560px; }
+.hero .phrase b { color: var(--perte); }
+.jauge { margin-top: 22px; }
+.jauge .barre { display: flex; height: 18px; border-radius: 6px; overflow: hidden; background: var(--trait); }
+.jauge .barre div { height: 100%; transition: width 1.2s cubic-bezier(.2,.8,.2,1); width: 0; }
+.jauge .legende { display: flex; gap: 18px; margin-top: 8px; color: var(--doux); font-size: 12.5px; flex-wrap: wrap; }
+.pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kpi { padding: 16px 18px; }
+.kpi .libelle { color: var(--doux); font-size: 12.5px; }
+.kpi .valeur { font-size: 28px; font-weight: 750; letter-spacing: -.5px; margin-top: 2px; }
+.kpi .detail { color: var(--doux); font-size: 12.5px; margin-top: 2px; }
+.kpi.vert .valeur { color: var(--gain); }
+.kpi.violet .valeur { color: var(--dormant); }
+.alerte { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); display: none; }
+
+/* Comparaison */
+.comparaison { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
+.duo { margin-top: 10px; }
+.duo .ligne { display: grid; grid-template-columns: 56px 1fr 92px; align-items: center; gap: 10px; margin: 8px 0; }
+.duo .ligne .nom { color: var(--doux); font-size: 12.5px; }
+.duo .ligne .piste { height: 22px; background: var(--fond); border-radius: 6px; overflow: hidden; }
+.duo .ligne .piste div { height: 100%; border-radius: 6px; width: 0; transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+.duo .ligne .v { text-align: right; font-weight: 650; }
+.duo .ecart { margin-top: 10px; font-weight: 700; color: var(--gain); }
+
+/* Top 10 */
+.entete-top { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.onglets { display: flex; gap: 4px; background: var(--fond); padding: 4px; border-radius: 10px; margin-left: auto; }
+.onglets button { border: 0; background: transparent; color: var(--doux); padding: 6px 12px; }
+.onglets button.actif { background: var(--carte); color: var(--texte); font-weight: 650; box-shadow: var(--ombre); }
+.filtre { display: none; align-items: center; gap: 6px; background: var(--accent-doux); color: var(--accent); padding: 4px 6px 4px 12px; border-radius: 99px; font-weight: 600; }
+.filtre button { border: 0; background: transparent; color: var(--accent); padding: 0 6px; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--trait); vertical-align: middle; }
+tbody tr { cursor: pointer; transition: background .15s; }
+tbody tr:hover { background: var(--fond); }
+th.d, td.d { text-align: right; }
+.rang { font-weight: 800; color: var(--doux); width: 28px; }
+.ref b { display: block; }
+.ref small { color: var(--doux); }
+.badge { display: inline-block; font-weight: 750; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--accent-doux); color: var(--accent); }
+.badge.dormant { background: color-mix(in srgb, var(--dormant) 15%, transparent); color: var(--dormant); margin-left: 4px; }
+.fleche { white-space: nowrap; }
+.fleche .avant { color: var(--doux); }
+.fleche .apres { font-weight: 650; }
+.fleche .sens { color: var(--neutre); margin: 0 4px; }
+.surstock { color: var(--perte); font-weight: 700; }
+.gain { color: var(--gain); font-weight: 700; }
+.mini { width: 110px; }
+.mini div { height: 8px; border-radius: 4px; background: var(--perte); }
+.pied-top { color: var(--doux); margin-top: 12px; font-size: 12.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+/* Matrice + Pareto */
+.bas { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 20px; }
+.matrice { display: grid; grid-template-columns: 34px repeat(3, 1fr); gap: 6px; }
+.matrice .axe { display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--doux); }
+.cellule { border-radius: 10px; padding: 10px 12px; cursor: pointer; border: 2px solid transparent; min-height: 104px; transition: transform .15s; position: relative; }
+.cellule:hover { transform: translateY(-2px); }
+.cellule.choisie { border-color: var(--accent); }
+.cellule .seg { font-weight: 800; font-size: 15px; }
+.cellule .pol { font-size: 11.5px; opacity: .85; min-height: 30px; }
+.cellule .chiffres { font-size: 12px; margin-top: 4px; }
+.cellule .sur { font-weight: 750; font-size: 15px; }
+svg text { fill: var(--doux); font-size: 11px; }
+
+/* Tiroirs */
+.voile { position: fixed; inset: 0; background: rgba(10,12,16,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+.voile.ouvert { opacity: 1; pointer-events: auto; }
+.tiroir { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: var(--carte); z-index: 11; transform: translateX(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); overflow-y: auto; padding: 24px 28px 40px; border-left: 1px solid var(--trait); }
+.tiroir.ouvert { transform: none; }
+.tiroir .fermer { position: absolute; top: 18px; right: 20px; }
+.tiroir h3 { margin: 0; font-size: 20px; }
+.tiroir .meta { color: var(--doux); margin: 4px 0 18px; }
+.gains-detail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+.gains-detail div { background: var(--fond); border-radius: 10px; padding: 10px 12px; }
+.gains-detail small { color: var(--doux); display: block; font-size: 11.5px; }
+.gains-detail b { font-size: 17px; }
+.params td, .params th { padding: 7px 10px; }
+.params tbody tr { cursor: default; }
+.params tbody tr:hover { background: none; }
+.source { font-size: 11px; color: var(--doux); }
+.legende-courbe { display: flex; gap: 16px; color: var(--doux); font-size: 12px; margin: 6px 0; flex-wrap: wrap; }
+.form-params h4 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); }
+.form-params .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+.form-params label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--doux); }
+.form-params input, .form-params select { font: inherit; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 7px; background: var(--fond); color: var(--texte); }
+.form-params table input, .form-params table select { width: 100%; }
+.form-params .coche { flex-direction: row; align-items: center; gap: 8px; color: var(--texte); }
+.actions { display: flex; gap: 10px; margin-top: 22px; position: sticky; bottom: -40px; background: var(--carte); padding: 12px 0; }
+
+/* Vide / chargement */
+.vide { text-align: center; padding: 80px 20px; }
+.vide h2 { font-size: 26px; margin-bottom: 8px; }
+.vide p { color: var(--doux); max-width: 520px; margin: 0 auto 24px; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+.erreur { color: var(--perte); }
+@media (max-width: 1050px) { .hero, .bas, .comparaison { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/" class="actif">Tableau de bord</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <div class="periode num" id="periode"></div>
+  <button id="btnParametres">Paramètres de l'analyse</button>
+</header>
+
+<main id="contenu"><div class="chargement">Analyse des stocks en cours…</div></main>
+
+<div class="voile" id="voile"></div>
+<aside class="tiroir" id="tiroirArticle"></aside>
+<aside class="tiroir" id="tiroirParametres"></aside>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CLE_PARAMS = "koob.parametres";
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+
+function euros(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt1.format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+function qte(v) { return v == null ? "—" : (Math.abs(v) >= 100 ? fmt0.format(v) : fmt1.format(v)); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function dateFr(iso) { return iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : ""; }
+
+let parametres = null;   // ParametresAnalyse courants
+let resultat = null;     // ResultatAnalyse
+let tri = "surstock";
+let filtreSegment = null;
+
+function compter(el, cible, format, duree = 1400) {
+  const debut = performance.now();
+  const pas = t => {
+    const p = Math.min(1, (t - debut) / duree);
+    const e = 1 - Math.pow(1 - p, 3);
+    el.textContent = format(cible * e);
+    if (p < 1) requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
+}
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+function chargerParametresLocaux() {
+  try { const s = localStorage.getItem(CLE_PARAMS); return s ? JSON.parse(s) : null; } catch (_) { return null; }
+}
+function sauverParametresLocaux(p) {
+  try { p ? localStorage.setItem(CLE_PARAMS, JSON.stringify(p)) : localStorage.removeItem(CLE_PARAMS); } catch (_) {}
+}
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) return afficherVide();
+    const locaux = chargerParametresLocaux();
+    if (locaux) {
+      try { resultat = await analyser(locaux); }
+      catch (_) { sauverParametresLocaux(null); resultat = await api("/api/analyse"); }
+    } else {
+      resultat = await api("/api/analyse");
+    }
+    parametres = resultat.parametres;
+    afficher();
+  } catch (e) {
+    $("contenu").innerHTML = `<div class="chargement erreur">Impossible de charger l'analyse : ${esc(e.message)}</div>`;
+  }
+}
+
+function analyser(p) {
+  return api("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+}
+
+function afficherVide() {
+  $("contenu").innerHTML = `
+    <div class="carte vide">
+      <h2>Combien d'argent dort dans vos stocks ?</h2>
+      <p>Importez une extraction de votre ERP (articles + mouvements de stock) : koob calcule la segmentation ABC/XYZ,
+         les paramètres cibles de chaque référence et le surstock à résorber.</p>
+      <button class="primaire" id="btnExemple">Charger l'exemple SAP</button>
+      &nbsp; <a href="/donnees.html">Importer mes propres fichiers</a>
+    </div>`;
+  $("btnExemple").onclick = async e => {
+    e.target.disabled = true; e.target.textContent = "Import en cours…";
+    try { await api("/api/imports/exemple", { method: "POST" }); demarrer(); }
+    catch (err) { e.target.textContent = "Échec : " + err.message; }
+  };
+}
+
+/* ---------- Rendu principal ---------- */
+
+function afficher() {
+  const s = resultat.synthese;
+  $("periode").textContent = `${dateFr(s.du)} → ${dateFr(s.au)} · ${s.nbArticles} références`;
+  const besoin = Math.max(0, s.valeurStockActuel - s.surstockValeur);
+  const surstockActif = Math.max(0, s.surstockValeur - s.stockDormantValeur);
+  const part = s.valeurStockActuel ? s.surstockValeur / s.valeurStockActuel : 0;
+
+  $("contenu").innerHTML = `
+    <div class="alerte" id="alerteEstime">Certains stocks finaux ne figurent pas dans l'extraction : ils ont été estimés à partir des mouvements.</div>
+    <section class="hero">
+      <div class="carte principal">
+        <div class="etiquette">Surstock identifié</div>
+        <div class="montant num" id="heroMontant">0 €</div>
+        <div class="phrase">soit <b>${pct.format(part)}</b> de la valeur de votre stock, immobilisés au-delà du stock maximum cible
+          sur <b>${s.nbArticlesEnSurstock}</b> références. Ce surstock vous coûte
+          <b class="num" id="heroCout">0 €</b> par an en coût de possession.</div>
+        <div class="jauge">
+          <div class="barre">
+            <div id="jBesoin" style="background:var(--accent)"></div>
+            <div id="jSurstock" style="background:var(--perte)"></div>
+            <div id="jDormant" style="background:var(--dormant)"></div>
+          </div>
+          <div class="legende">
+            <span><i class="pastille" style="background:var(--accent)"></i>Stock justifié ${euros(besoin)}</span>
+            <span><i class="pastille" style="background:var(--perte)"></i>Surstock actif ${euros(surstockActif)}</span>
+            <span><i class="pastille" style="background:var(--dormant)"></i>Stock dormant ${euros(s.stockDormantValeur)}</span>
+            <span style="margin-left:auto">Stock total ${euros(s.valeurStockActuel)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="carte kpi vert"><div class="libelle">Gain annuel total</div>
+          <div class="valeur num" id="kGain">0 €</div>
+          <div class="detail">possession ${euros(s.economiePossession)} · passation ${euros(s.economiePassation)}</div></div>
+        <div class="carte kpi vert"><div class="libelle">Trésorerie libérée</div>
+          <div class="valeur num" id="kTreso">0 €</div>
+          <div class="detail">baisse du stock moyen, en une fois</div></div>
+        <div class="carte kpi violet"><div class="libelle">Stock dormant</div>
+          <div class="valeur num" id="kDormant">0 €</div>
+          <div class="detail">${s.nbArticlesDormants} références sans consommation</div></div>
+        <div class="carte kpi"><div class="libelle">Références à reparamétrer</div>
+          <div class="valeur num">${s.nbAModifier} <span style="font-size:16px;color:var(--doux)">/ ${s.nbArticles}</span></div>
+          <div class="detail">surstock ≥ 500 € ou gain ≥ 100 €/an</div></div>
+      </div>
+    </section>
+
+    <section class="comparaison">
+      ${duo("Stock moyen", "valeur immobilisée en moyenne", s.valeurStockMoyenActuel, s.valeurStockMoyenCible)}
+      ${duo("Coût annuel de gestion", "possession + passation de commandes", s.coutTotalActuel, s.coutTotalCible)}
+      ${duo("Stock à date", "stock final vs stock maximum cible", s.valeurStockActuel, s.valeurStockActuel - s.surstockValeur)}
+    </section>
+
+    <section class="carte">
+      <div class="entete-top">
+        <div>
+          <h2>Top 10 des références à modifier</h2>
+          <p class="sous" style="margin:0">Paramètres actuels (observés dans l'ERP) → paramètres cibles. Cliquez une ligne pour le détail.</p>
+        </div>
+        <span class="filtre" id="filtre"><span id="filtreTexte"></span><button title="Retirer le filtre" id="filtreRetirer">×</button></span>
+        <div class="onglets" id="onglets">
+          <button data-tri="surstock">Surstock</button>
+          <button data-tri="gain">Gain annuel</button>
+          <button data-tri="treso">Trésorerie</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr>
+          <th>#</th><th>Référence</th><th>Segment</th>
+          <th>Taille de lot</th><th>Commandes / an</th><th>Stock de sécurité</th><th>Couverture (j)</th>
+          <th class="d">Surstock</th><th class="d">Gain / an</th><th></th>
+        </tr></thead>
+        <tbody id="corpsTop"></tbody>
+      </table></div>
+      <div class="pied-top" id="piedTop"></div>
+    </section>
+
+    <section class="bas">
+      <div class="carte">
+        <h2>Matrice ABC / XYZ</h2>
+        <p class="sous">Intensité = surstock. Cliquez un segment pour filtrer le top 10.</p>
+        <div class="matrice" id="matrice"></div>
+      </div>
+      <div class="carte">
+        <h2>Courbe de Pareto</h2>
+        <p class="sous" id="sousPareto"></p>
+        <div id="pareto"></div>
+      </div>
+    </section>`;
+
+  $("alerteEstime").style.display = s.stocksEstimes ? "block" : "none";
+  compter($("heroMontant"), s.surstockValeur, euros, 1600);
+  compter($("heroCout"), s.economieSurstockAn, euros, 1600);
+  compter($("kGain"), s.gainAnnuel, euros);
+  compter($("kTreso"), s.tresorerieLiberee, euros);
+  compter($("kDormant"), s.stockDormantValeur, euros);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const t = s.valeurStockActuel || 1;
+    $("jBesoin").style.width = (100 * besoin / t) + "%";
+    $("jSurstock").style.width = (100 * surstockActif / t) + "%";
+    $("jDormant").style.width = (100 * Math.min(s.stockDormantValeur, s.surstockValeur) / t) + "%";
+    document.querySelectorAll(".duo .piste div").forEach(d => d.style.width = d.dataset.l + "%");
+  }));
+
+  $("onglets").onclick = e => { const b = e.target.closest("button"); if (b) { tri = b.dataset.tri; afficherTop(); } };
+  $("filtreRetirer").onclick = () => { filtreSegment = null; afficherTop(); afficherMatrice(); };
+  afficherTop();
+  afficherMatrice();
+  afficherPareto();
+}
+
+function duo(titre, sousTitre, actuel, cible) {
+  const max = Math.max(actuel, cible, 1);
+  const ecart = actuel - cible;
+  const p = actuel ? ecart / actuel : 0;
+  return `<div class="carte">
+    <h2>${titre}</h2><p class="sous" style="margin:0">${sousTitre}</p>
+    <div class="duo">
+      <div class="ligne"><span class="nom">Actuel</span><div class="piste"><div data-l="${100 * actuel / max}" style="background:var(--neutre)"></div></div><span class="v num">${euros(actuel)}</span></div>
+      <div class="ligne"><span class="nom">Cible</span><div class="piste"><div data-l="${100 * cible / max}" style="background:var(--accent)"></div></div><span class="v num">${euros(cible)}</span></div>
+      <div class="ecart num" style="color:${ecart >= 0 ? "var(--gain)" : "var(--perte)"}">${ecart >= 0 ? "−" : "+"}${euros(Math.abs(ecart))} (${ecart >= 0 ? "−" : "+"}${pct.format(Math.abs(p))})</div>
+    </div></div>`;
+}
+
+const CRITERES = {
+  surstock: { cle: a => a.gains.surstockValeur, libelle: "surstock" },
+  gain: { cle: a => a.gains.gainAnnuel, libelle: "gain annuel" },
+  treso: { cle: a => a.gains.tresorerieLiberee, libelle: "trésorerie libérée" },
+};
+
+function afficherTop() {
+  document.querySelectorAll("#onglets button").forEach(b => b.classList.toggle("actif", b.dataset.tri === tri));
+  const filtre = $("filtre");
+  filtre.style.display = filtreSegment ? "inline-flex" : "none";
+  if (filtreSegment) $("filtreTexte").textContent = "Segment " + filtreSegment;
+
+  const critere = CRITERES[tri].cle;
+  const candidats = resultat.articles
+    .filter(a => a.gains.aModifier !== false && (a.gains.surstockValeur >= 500 || a.gains.gainAnnuel >= 100))
+    .filter(a => !filtreSegment || a.segment === filtreSegment)
+    .sort((a, b) => critere(b) - critere(a));
+  const top = candidats.slice(0, 10);
+  const maxSurstock = Math.max(...top.map(a => a.gains.surstockValeur), 1);
+
+  $("corpsTop").innerHTML = top.length ? top.map((a, i) => {
+    const ac = a.actuel, ci = a.cible;
+    return `<tr data-i="${resultat.articles.indexOf(a)}">
+      <td class="rang">${i + 1}</td>
+      <td class="ref"><b>${esc(a.code)}</b><small>${esc(a.designation || "")} · site ${esc(a.site)}</small></td>
+      <td><span class="badge">${esc(a.segment)}</span>${a.gains.dormant ? '<span class="badge dormant">dormant</span>' : ""}</td>
+      <td class="num">${fleche(ac.tailleLot, ci.tailleLot)}</td>
+      <td class="num">${fleche(ac.frequenceAn, ci.frequenceAn)}</td>
+      <td class="num">${fleche(ac.stockSecurite, ci.stockSecurite)}</td>
+      <td class="num">${fleche(ac.couvertureJours, ci.couvertureJours)}</td>
+      <td class="d num surstock">${a.gains.surstockValeur > 0 ? euros(a.gains.surstockValeur) : "—"}</td>
+      <td class="d num gain">${euros(a.gains.gainAnnuel)}</td>
+      <td class="mini"><div style="width:${100 * a.gains.surstockValeur / maxSurstock}%"></div></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="10" style="color:var(--doux);text-align:center;padding:30px">Aucune référence à modifier dans ce segment.</td></tr>`;
+
+  const somme = f => top.reduce((t, a) => t + f(a), 0);
+  $("piedTop").innerHTML = `<span>Ces ${top.length} références : <b class="surstock">${euros(somme(a => a.gains.surstockValeur))}</b> de surstock,
+    <b class="gain">${euros(somme(a => a.gains.gainAnnuel))}/an</b> de gain, ${euros(somme(a => a.gains.tresorerieLiberee))} de trésorerie libérée.</span>
+    <span>${candidats.length} références à modifier${filtreSegment ? " dans ce segment" : ""}, triées par ${CRITERES[tri].libelle}.</span>`;
+  $("corpsTop").onclick = e => { const tr = e.target.closest("tr[data-i]"); if (tr) ouvrirArticle(resultat.articles[+tr.dataset.i]); };
+}
+
+function fleche(avant, apres) {
+  return `<span class="fleche"><span class="avant">${qte(avant)}</span><span class="sens">→</span><span class="apres">${qte(apres)}</span></span>`;
+}
+
+function afficherMatrice() {
+  const abc = resultat.parametres.classesAbc.map(c => c.classe);
+  const xyz = resultat.parametres.classesXyz.map(c => c.classe);
+  const max = Math.max(...resultat.matrice.map(c => c.surstockValeur), 1);
+  let html = `<div></div>` + xyz.map(x => `<div class="axe">${esc(x)}</div>`).join("");
+  for (const a of abc) {
+    html += `<div class="axe">${esc(a)}</div>`;
+    for (const x of xyz) {
+      const c = resultat.matrice.find(m => m.classeAbc === a && m.classeXyz === x)
+        || { nbArticles: 0, partValeurConsommee: 0, surstockValeur: 0, gainAnnuel: 0, politique: "" };
+      const t = c.surstockValeur / max;
+      const fond = `color-mix(in srgb, var(--perte) ${Math.round(8 + 72 * t)}%, var(--carte))`;
+      const clair = t > .55;
+      const seg = a + x;
+      html += `<div class="cellule ${filtreSegment === seg ? "choisie" : ""}" data-seg="${esc(seg)}" style="background:${fond};${clair ? "color:#fff" : ""}">
+        <div class="seg">${esc(seg)} <span style="font-weight:500;font-size:12px">· ${c.nbArticles} réf.</span></div>
+        <div class="pol">${esc(c.politique)}</div>
+        <div class="sur num">${euros(c.surstockValeur)}</div>
+        <div class="chiffres num">${fmt0.format(c.partValeurConsommee)} % de la conso · ${euros(c.gainAnnuel)}/an</div>
+      </div>`;
+    }
+  }
+  $("matrice").innerHTML = html;
+  $("matrice").onclick = e => {
+    const c = e.target.closest(".cellule"); if (!c) return;
+    filtreSegment = filtreSegment === c.dataset.seg ? null : c.dataset.seg;
+    afficherTop(); afficherMatrice();
+  };
+}
+
+function afficherPareto() {
+  const pts = resultat.pareto;
+  const L = 520, H = 260, g = 38, d = 12, h = 12, b = 28;
+  const X = v => g + (L - g - d) * v / 100, Y = v => H - b - (H - b - h) * v / 100;
+  const bornes = resultat.parametres.classesAbc.slice(0, -1);
+  const coupures = bornes.map(c => {
+    const p = pts.find(p => p.partValeur >= c.borne) || pts[pts.length - 1];
+    return { classe: c.classe, borne: c.borne, x: p.partArticles };
+  });
+  const chemin = pts.map((p, i) => (i ? "L" : "M") + X(p.partArticles).toFixed(1) + "," + Y(p.partValeur).toFixed(1)).join("");
+  const premiere = coupures[0];
+  $("sousPareto").textContent = premiere
+    ? `${fmt0.format(premiere.x)} % des références font ${fmt0.format(premiere.borne)} % de la valeur consommée (classe ${premiere.classe}).`
+    : "";
+  let svg = `<svg viewBox="0 0 ${L} ${H}" width="100%" role="img" aria-label="Courbe de Pareto">`;
+  for (const v of [0, 25, 50, 75, 100]) {
+    svg += `<line x1="${g}" x2="${L - d}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--trait)"/>`;
+    svg += `<text x="${g - 6}" y="${Y(v) + 4}" text-anchor="end">${v} %</text>`;
+    svg += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${v} %</text>`;
+  }
+  coupures.forEach(c => {
+    svg += `<line x1="${X(c.x)}" x2="${X(c.x)}" y1="${Y(0)}" y2="${Y(c.borne)}" stroke="var(--neutre)" stroke-dasharray="3 3"/>`;
+    svg += `<line x1="${g}" x2="${X(c.x)}" y1="${Y(c.borne)}" y2="${Y(c.borne)}" stroke="var(--neutre)" stroke-dasharray="3 3"/>`;
+    svg += `<text x="${X(c.x) + 5}" y="${Y(c.borne) + 14}" style="font-weight:700">${esc(c.classe)} | ${fmt0.format(c.x)} % réf.</text>`;
+  });
+  svg += `<path d="${chemin}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  svg += `<path d="${chemin}L${X(100)},${Y(0)}L${X(0)},${Y(0)}Z" fill="var(--accent)" opacity=".08"/>`;
+  svg += `</svg>`;
+  $("pareto").innerHTML = svg;
+}
+
+/* ---------- Tiroirs ---------- */
+
+function ouvrirTiroir(id) { $(id).classList.add("ouvert"); $("voile").classList.add("ouvert"); }
+function fermerTiroirs() { document.querySelectorAll(".tiroir").forEach(t => t.classList.remove("ouvert")); $("voile").classList.remove("ouvert"); }
+$("voile").onclick = fermerTiroirs;
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermerTiroirs(); });
+
+const EMPLACEMENTS = { BORD_DE_LIGNE: "Bord de ligne", MAGASIN: "Magasin" };
+const METHODES = { EOQ: "Quantité économique (Wilson)", COUVERTURE: "Couverture en jours", LOT_POUR_LOT: "Lot pour lot" };
+
+async function ouvrirArticle(a) {
+  const ac = a.actuel, ci = a.cible, g = a.gains;
+  const ligne = (nom, va, vc, unite, source) => {
+    const delta = va != null && vc != null && va !== 0 ? (vc - va) / Math.abs(va) : null;
+    return `<tr><td>${nom}${source ? `<div class="source">actuel : ${esc(source)}</div>` : ""}</td>
+      <td class="d num">${qte(va)}${unite}</td><td class="d num"><b>${qte(vc)}${unite}</b></td>
+      <td class="d num" style="color:${delta == null ? "var(--doux)" : delta < 0 ? "var(--gain)" : "var(--perte)"}">${delta == null ? "" : (delta > 0 ? "+" : "") + pct.format(delta)}</td></tr>`;
+  };
+  $("tiroirArticle").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>${esc(a.code)} <span class="badge">${esc(a.segment)}</span>${g.dormant ? ' <span class="badge dormant">dormant</span>' : ""}</h3>
+    <div class="meta">${esc(a.designation || "")} · site ${esc(a.site)}${a.famille ? " · " + esc(a.famille) : ""} · ${fmt1.format(a.prix)} € / ${esc(a.unite || "u")}</div>
+    <div class="gains-detail">
+      <div><small>Surstock</small><b class="surstock num">${euros(g.surstockValeur)}</b><small>${qte(g.surstockQuantite)} ${esc(a.unite || "")}</small></div>
+      <div><small>Coût du surstock</small><b class="surstock num">${euros(g.economieSurstockAn)}/an</b></div>
+      <div><small>Gain annuel</small><b class="gain num">${euros(g.gainAnnuel)}</b><small>possession ${euros(g.economiePossession)} · passation ${euros(g.economiePassation)}</small></div>
+      <div><small>Trésorerie libérée</small><b class="gain num">${euros(g.tresorerieLiberee)}</b></div>
+    </div>
+    <p style="margin:0 0 10px"><b>Politique cible :</b> ${esc(a.politique)} — ${METHODES[a.methode] || a.methode}, taux de service ${pct.format(a.tauxService)}.
+      Emplacement : ${esc(a.magasinActuel || "—")} → <b>${EMPLACEMENTS[a.emplacementCible] || a.emplacementCible}</b>.</p>
+    <table class="params">
+      <thead><tr><th>Paramètre</th><th class="d">Actuel</th><th class="d">Cible</th><th class="d">Écart</th></tr></thead>
+      <tbody>
+        ${ligne("Taille de lot", ac.tailleLot, ci.tailleLot, "", a.sourceLotActuel)}
+        ${ligne("Commandes par an", ac.frequenceAn, ci.frequenceAn, "")}
+        ${ligne("Stock de sécurité", ac.stockSecurite, ci.stockSecurite, "", a.sourceSecuriteActuelle)}
+        ${ligne("Stock moyen", ac.stockMoyen, ci.stockMoyen, "")}
+        ${ligne("Couverture (jours ouvrés)", ac.couvertureJours, ci.couvertureJours, "")}
+        ${ligne("Point de commande", null, a.pointCommande, "")}
+        ${ligne("Stock maximum", null, a.stockMaxCible, "")}
+        ${ligne("Coût de possession (€/an)", ac.coutPossession, ci.coutPossession, "")}
+        ${ligne("Coût de passation (€/an)", ac.coutPassation, ci.coutPassation, "")}
+      </tbody>
+    </table>
+    <p class="source" style="margin-top:6px">Consommation ${qte(a.consommationAnnuelle)} ${esc(a.unite || "")}/an (${euros(a.valeurConsommationAnnuelle)}),
+      ${a.nbSorties} sorties, coefficient de variation ${a.coefficientVariation == null ? "—" : fmt1.format(a.coefficientVariation)}.
+      Stock final ${qte(a.stockFinal)}${a.stockEstime ? " (estimé)" : ""}.</p>
+    <h2 style="margin-top:22px">Stock réel vs politique cible simulée</h2>
+    <div class="legende-courbe">
+      <span><i class="pastille" style="background:var(--neutre)"></i>Stock réel</span>
+      <span><i class="pastille" style="background:var(--accent)"></i>Stock simulé avec les paramètres cibles</span>
+      <span><i class="pastille" style="background:var(--gain)"></i>Stock de sécurité cible</span>
+      <span><i class="pastille" style="background:var(--perte)"></i>Stock maximum cible</span>
+    </div>
+    <div id="courbe" class="chargement" style="padding:60px 0">Simulation…</div>`;
+  ouvrirTiroir("tiroirArticle");
+  try {
+    const c = await api(`/api/analyse/courbe?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
+    dessinerCourbe(c);
+  } catch (e) {
+    $("courbe").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
+  }
+}
+
+function dessinerCourbe(c) {
+  const el = $("courbe"); el.className = "";
+  const pts = c.points;
+  if (!pts.length) { el.textContent = "Aucun mouvement sur la période."; return; }
+  const L = 700, H = 280, g = 52, d = 10, h = 10, b = 26;
+  const max = Math.max(...pts.map(p => Math.max(p.actuel, p.cible)), c.stockMaxCible || 0) * 1.08 || 1;
+  const min = Math.min(0, ...pts.map(p => Math.min(p.actuel, p.cible)));
+  const X = i => g + (L - g - d) * i / Math.max(1, pts.length - 1);
+  const Y = v => H - b - (H - b - h) * (v - min) / (max - min);
+  const chemin = cle => pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p[cle]).toFixed(1)).join("");
+  let svg = `<svg viewBox="0 0 ${L} ${H}" width="100%" role="img" aria-label="Courbe de stock">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = min + (max - min) * k / 4;
+    svg += `<line x1="${g}" x2="${L - d}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--trait)"/><text x="${g - 6}" y="${Y(v) + 4}" text-anchor="end">${qte(v)}</text>`;
+  }
+  let moisPrec = "";
+  pts.forEach((p, i) => {
+    const m = p.date.slice(0, 7);
+    if (m !== moisPrec) {
+      moisPrec = m;
+      svg += `<text x="${X(i)}" y="${H - 8}">${new Date(p.date + "T00:00:00").toLocaleDateString("fr-FR", { month: "short" })}</text>`;
+    }
+  });
+  const ref = (v, coul) => `<line x1="${g}" x2="${L - d}" y1="${Y(v)}" y2="${Y(v)}" stroke="${coul}" stroke-dasharray="5 4" stroke-width="1.3"/>`;
+  svg += `<path d="${chemin("actuel")}L${X(pts.length - 1)},${Y(min)}L${X(0)},${Y(min)}Z" fill="var(--neutre)" opacity=".18"/>`;
+  svg += `<path d="${chemin("actuel")}" fill="none" stroke="var(--neutre)" stroke-width="1.5"/>`;
+  svg += ref(c.stockSecuriteCible, "var(--gain)") + ref(c.stockMaxCible, "var(--perte)");
+  svg += `<path d="${chemin("cible")}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  svg += `</svg>`;
+  const moyA = pts.reduce((t, p) => t + p.actuel, 0) / pts.length;
+  const moyC = pts.reduce((t, p) => t + p.cible, 0) / pts.length;
+  el.innerHTML = svg + `<p class="source">Stock moyen réel ${qte(moyA)} → simulé ${qte(moyC)} (${pct.format(moyA ? (moyC - moyA) / moyA : 0)}).
+    ${c.nbRupturesCible ? `<span class="erreur">${c.nbRupturesCible} jour(s) de rupture simulé(s)</span> : le stock simulé est tombé à zéro (à surveiller, ou relever le taux de service).` : "Aucune rupture simulée sur la période."}</p>`;
+}
+
+/* ---------- Paramètres ---------- */
+
+function ouvrirParametres() {
+  const p = parametres;
+  const opt = (valeurs, courant) => Object.entries(valeurs).map(([k, v]) => `<option value="${k}" ${k === courant ? "selected" : ""}>${v}</option>`).join("");
+  const classes = (liste, nom, unite) => liste.map((c, i) => `
+      <label>Classe <input data-${nom}-classe="${i}" value="${esc(c.classe)}" maxlength="3">
+      ${i < liste.length - 1 ? `jusqu'à <input data-${nom}-borne="${i}" type="number" step="any" value="${c.borne}"> ${unite}` : `<span style="padding:6px 0">le reste</span>`}</label>`).join("");
+  const segments = [];
+  p.classesAbc.forEach(a => p.classesXyz.forEach(x => segments.push(a.classe + x.classe)));
+  const defaut = { libelle: "", methode: "EOQ", couvertureJours: null, tauxService: 0.95, emplacement: "MAGASIN" };
+  $("tiroirParametres").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>Paramètres de l'analyse</h3>
+    <div class="meta">Adaptez la segmentation et les politiques cibles à votre entreprise : l'analyse est recalculée en direct.</div>
+    <form class="form-params" id="formParams" onsubmit="return false">
+      <h4>Segmentation ABC</h4>
+      <div class="grille">
+        <label>Critère <select id="pCritere">${opt({ VALEUR: "Valeur consommée", QUANTITE: "Quantité consommée", NB_SORTIES: "Nombre de sorties" }, p.critere)}</select></label>
+        ${classes(p.classesAbc, "abc", "% cumulés")}
+      </div>
+      <h4>Segmentation XYZ (régularité de la demande)</h4>
+      <div class="grille">
+        <label>Maille de calcul <select id="pMaille">${opt({ SEMAINE: "Semaine", MOIS: "Mois" }, p.maille)}</select></label>
+        ${classes(p.classesXyz, "xyz", "de coef. de variation")}
+      </div>
+      <h4>Coûts et délais</h4>
+      <div class="grille">
+        <label>Taux de possession annuel (%) <input id="pTaux" type="number" step="any" value="${+(p.tauxPossession * 100).toFixed(2)}"></label>
+        <label>Coût de passation d'une commande (€) <input id="pCout" type="number" step="any" value="${p.coutCommande}"></label>
+        <label>Délai par défaut (jours) <input id="pDelai" type="number" value="${p.delaiDefautJours}"></label>
+        <label class="coche"><input id="pPlancher" type="checkbox" ${p.plancherEconomique ? "checked" : ""}> Jamais sous la quantité économique</label>
+        <label>Du <input id="pDu" type="date" value="${p.du || ""}"></label>
+        <label>Au <input id="pAu" type="date" value="${p.au || ""}"></label>
+      </div>
+      <h4>Politique cible par segment</h4>
+      <table class="params">
+        <thead><tr><th>Seg.</th><th>Libellé</th><th>Méthode</th><th>Couv. (j)</th><th>Service</th><th>Emplacement</th></tr></thead>
+        <tbody>${segments.map(s => {
+          const q = p.politiques[s] || defaut;
+          return `<tr data-seg="${esc(s)}"><td><span class="badge">${esc(s)}</span></td>
+            <td><input data-f="libelle" value="${esc(q.libelle)}"></td>
+            <td><select data-f="methode">${opt({ EOQ: "Quantité éco.", COUVERTURE: "Couverture", LOT_POUR_LOT: "Lot pour lot" }, q.methode)}</select></td>
+            <td><input data-f="couvertureJours" type="number" value="${q.couvertureJours ?? ""}" style="width:64px"></td>
+            <td><input data-f="tauxService" type="number" step="0.5" value="${+(q.tauxService * 100).toFixed(1)}" style="width:68px"></td>
+            <td><select data-f="emplacement">${opt(EMPLACEMENTS, q.emplacement)}</select></td></tr>`;
+        }).join("")}</tbody>
+      </table>
+      <div id="erreurParams" class="erreur" style="margin-top:12px"></div>
+      <div class="actions">
+        <button class="primaire" id="btnRecalculer">Recalculer l'analyse</button>
+        <button id="btnDefaut">Revenir aux valeurs par défaut</button>
+      </div>
+    </form>`;
+  $("btnRecalculer").onclick = () => recalculer(lireFormulaire());
+  $("btnDefaut").onclick = async () => recalculer(await api("/api/analyse/parametres"), true);
+  ouvrirTiroir("tiroirParametres");
+}
+
+function lireFormulaire() {
+  const f = $("formParams");
+  const nombre = v => v === "" || v == null ? null : Number(v);
+  const classes = (nom, n) => Array.from({ length: n }, (_, i) => ({
+    classe: f.querySelector(`[data-${nom}-classe="${i}"]`).value.trim(),
+    borne: i < n - 1 ? nombre(f.querySelector(`[data-${nom}-borne="${i}"]`).value) : null,
+  }));
+  const politiques = {};
+  f.querySelectorAll("tr[data-seg]").forEach(tr => {
+    const v = k => tr.querySelector(`[data-f="${k}"]`).value;
+    politiques[tr.dataset.seg] = {
+      libelle: v("libelle"), methode: v("methode"), couvertureJours: nombre(v("couvertureJours")),
+      tauxService: (nombre(v("tauxService")) ?? 95) / 100, emplacement: v("emplacement"),
+    };
+  });
+  const abc = classes("abc", parametres.classesAbc.length);
+  abc[abc.length - 1].borne = 100;
+  return {
+    critere: $("pCritere").value, classesAbc: abc, classesXyz: classes("xyz", parametres.classesXyz.length),
+    maille: $("pMaille").value, du: $("pDu").value || null, au: $("pAu").value || null,
+    tauxPossession: (nombre($("pTaux").value) ?? 20) / 100, coutCommande: nombre($("pCout").value) ?? 60,
+    delaiDefautJours: nombre($("pDelai").value) ?? 14, politiques, plancherEconomique: $("pPlancher").checked,
+  };
+}
+
+async function recalculer(p, defaut = false) {
+  const bouton = $("btnRecalculer");
+  bouton.disabled = true; bouton.textContent = "Calcul…";
+  $("erreurParams").textContent = "";
+  try {
+    resultat = await analyser(p);
+    parametres = resultat.parametres;
+    sauverParametresLocaux(defaut ? null : parametres);
+    filtreSegment = null;
+    fermerTiroirs();
+    afficher();
+  } catch (e) {
+    $("erreurParams").textContent = e.message;
+    bouton.disabled = false; bouton.textContent = "Recalculer l'analyse";
+  }
+}
+
+$("btnParametres").onclick = () => { if (parametres) ouvrirParametres(); };
+demarrer();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+package com.koob.domaine.modele.mapping;
+
+import com.koob.domaine.modele.NatureFichier;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Champs du modèle interne de koob, que l'utilisateur relie aux colonnes de ses extractions.
+ * Les synonymes servent à proposer automatiquement un mapping (français, anglais, champs techniques SAP / Sage).
+ */
+public enum ChampCible {
+
+    ARTICLE_CODE(NatureFichier.ARTICLES, "Code article", true,
+            "Identifiant de l'article, identique à celui du fichier des mouvements.",
+            "Article", "Code article", "Référence", "Matériel", "Material", "Item", "MATNR", "ITMREF", "AR_Ref"),
+    ARTICLE_SITE(NatureFichier.ARTICLES, "Site", true,
+            "Site de production ou dépôt. Une valeur fixe convient si l'extraction ne concerne qu'un site.",
+            "Division", "Site", "Dépôt", "Plant", "WERKS", "STOFCY", "DE_No"),
+    ARTICLE_DESIGNATION(NatureFichier.ARTICLES, "Désignation", false, "Libellé de l'article.",
+            "Désignation article", "Désignation", "Texte court article", "Libellé", "Description",
+            "Material Description", "MAKTX", "ITMDES1", "AR_Design"),
+    ARTICLE_UNITE(NatureFichier.ARTICLES, "Unité de base", false, "Unité dans laquelle sont exprimées les quantités.",
+            "Unité de qté base", "Unité de quantité de base", "Unité de base", "Unité", "UQB", "Base Unit of Measure",
+            "BUn", "MEINS", "STU", "AR_UniteVen"),
+    ARTICLE_FAMILLE(NatureFichier.ARTICLES, "Famille", false, "Regroupement d'articles pour l'analyse.",
+            "Groupe de marchandises", "Groupe marchandises", "Famille", "Famille article", "Material Group", "MATKL",
+            "TCLCOD", "FA_CodeFamille"),
+    ARTICLE_PRIX(NatureFichier.ARTICLES, "Prix unitaire", true,
+            "Prix de valorisation (standard, PMP...). Divisé par l'unité de prix si elle est renseignée.",
+            "Prix standard", "Prix moyen pondéré", "PMP", "Prix unitaire", "Prix", "Coût unitaire", "Standard price",
+            "Moving price", "Unit cost", "STPRS", "VERPR", "AVC", "AR_PrixAch"),
+    ARTICLE_UNITE_PRIX(NatureFichier.ARTICLES, "Unité de prix", false,
+            "Quantité à laquelle se rapporte le prix (ex. prix pour 100 pièces).",
+            "Unité de prix", "Price unit", "PEINH"),
+    ARTICLE_STOCK(NatureFichier.ARTICLES, "Stock actuel", false,
+            "Stock à la date de l'extraction. Sans lui, le stock passé est estimé en supposant qu'il n'a jamais été négatif.",
+            "Stock utilisable", "Stock actuel", "Stock disponible", "Stock total", "Stock", "Unrestricted",
+            "Unrestricted stock", "LABST", "QTYSTU_STOCK", "AS_QteSto"),
+    ARTICLE_DELAI(NatureFichier.ARTICLES, "Délai d'appro (jours)", false,
+            "Délai de livraison en jours calendaires. À défaut, le délai par défaut des paramètres d'analyse s'applique.",
+            "Délai de livraison prévu", "Délai de livraison", "Délai d'appro", "Délai appro", "Délai",
+            "Planned Deliv. Time", "PlDelTime", "Lead time", "PLIFZ", "OFS"),
+    ARTICLE_STOCK_SECURITE(NatureFichier.ARTICLES, "Stock de sécurité actuel", false,
+            "Stock de sécurité paramétré dans l'ERP. À défaut, il est estimé d'après le stock restant avant chaque réception.",
+            "Stock de sécurité", "Stock sécurité", "Safety Stock", "EISBE", "SAFSTO"),
+    ARTICLE_TAILLE_LOT(NatureFichier.ARTICLES, "Taille de lot actuelle", false,
+            "Taille de lot paramétrée dans l'ERP. À défaut, la quantité moyenne réceptionnée est utilisée.",
+            "Taille de lot fixe", "Taille de lot", "Quantité de commande", "Fixed lot size", "BSTFE", "REOMINQTY"),
+
+    MOUVEMENT_ARTICLE(NatureFichier.MOUVEMENTS, "Code article", true, "Article mouvementé.",
+            "Article", "Code article", "Référence", "Matériel", "Material", "Item", "MATNR", "ITMREF", "AR_Ref"),
+    MOUVEMENT_SITE(NatureFichier.MOUVEMENTS, "Site", true,
+            "Site du mouvement. Une valeur fixe convient si l'extraction ne concerne qu'un site.",
+            "Division", "Site", "Dépôt", "Plant", "WERKS", "STOFCY", "DE_No"),
+    MOUVEMENT_MAGASIN(NatureFichier.MOUVEMENTS, "Magasin / emplacement", false,
+            "Magasin central, bord de ligne... Permet d'analyser où le stock est consommé.",
+            "Magasin", "Emplacement", "Storage Location", "SLoc", "LGORT", "LOC", "Location"),
+    MOUVEMENT_DATE(NatureFichier.MOUVEMENTS, "Date", true, "Date comptable du mouvement.",
+            "Date comptable", "Date de comptabilisation", "Date du mouvement", "Date mouvement", "Date",
+            "Posting Date", "Pstng Date", "BUDAT", "IPTDAT", "DO_Date"),
+    MOUVEMENT_TYPE(NatureFichier.MOUVEMENTS, "Type de mouvement", false,
+            "Code du mouvement dans l'ERP, traduit en type interne par la table de correspondance.",
+            "Type de mouvement", "Type mouvement", "TMvt", "Code mouvement", "Movement Type", "MvT", "BWART", "TRSTYP",
+            "DO_Type"),
+    MOUVEMENT_QUANTITE(NatureFichier.MOUVEMENTS, "Quantité", true,
+            "Quantité en unité de base, signée ou non selon la convention de signe choisie.",
+            "Quantité", "Qté en unité de base", "Quantité en UQB", "Qté en UQB", "Qté", "Quantity",
+            "Qty in Un. of Entry", "MENGE", "QTYSTU", "DL_Qte"),
+    MOUVEMENT_SENS(NatureFichier.MOUVEMENTS, "Sens", false,
+            "Indicateur entrée / sortie, utilisé avec la convention de signe « selon le sens ».",
+            "Sens", "Débit/Crédit", "Code débit/crédit", "Debit/Credit ind.", "SHKZG");
+
+    private final NatureFichier nature;
+    private final String libelle;
+    private final boolean obligatoire;
+    private final String aide;
+    private final List<String> synonymes;
+
+    ChampCible(NatureFichier nature, String libelle, boolean obligatoire, String aide, String... synonymes) {
+        this.nature = nature;
+        this.libelle = libelle;
+        this.obligatoire = obligatoire;
+        this.aide = aide;
+        this.synonymes = List.of(synonymes);
+    }
+
+    public NatureFichier nature() {
+        return nature;
+    }
+
+    public String libelle() {
+        return libelle;
+    }
+
+    public boolean obligatoire() {
+        return obligatoire;
+    }
+
+    public String aide() {
+        return aide;
+    }
+
+    public List<String> synonymes() {
+        return synonymes;
+    }
+
+    public static List<ChampCible> de(NatureFichier nature) {
+        return Arrays.stream(values()).filter(c -> c.nature == nature).toList();
+    }
+}

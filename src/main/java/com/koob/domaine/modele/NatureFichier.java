@@ -1,0 +1,9 @@
+package com.koob.domaine.modele;
+
+/** Rôle d'un fichier dans une extraction. */
+public enum NatureFichier {
+    /** Données articles : désignation, unité, famille, prix (SAP : MARA / MARC / MBEW). */
+    ARTICLES,
+    /** Mouvements de stock (SAP : MB51 / MSEG). */
+    MOUVEMENTS
+}

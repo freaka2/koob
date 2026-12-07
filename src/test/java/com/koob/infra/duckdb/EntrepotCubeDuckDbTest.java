@@ -1,0 +1,103 @@
+package com.koob.infra.duckdb;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.MouvementStock;
+import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.cube.CelluleCube;
+import com.koob.domaine.modele.cube.Dimension;
+import com.koob.domaine.modele.cube.RequeteCube;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EntrepotCubeDuckDbTest {
+
+    private EntrepotCubeDuckDb entrepot;
+
+    @BeforeEach
+    void charger() {
+        entrepot = new EntrepotCubeDuckDb("jdbc:duckdb:");
+        entrepot.remplacer(
+                List.of(article("A", "ACIER", "2"), article("B", "ACIER", "10"), article("C", null, "1")),
+                List.of(
+                        mvt("A", "2025-01-10", TypeMouvement.CONSOMMATION, "-5"),
+                        mvt("A", "2025-02-10", TypeMouvement.CONSOMMATION, "-3"),
+                        mvt("B", "2025-01-15", TypeMouvement.CONSOMMATION, "-1"),
+                        mvt("C", "2025-01-20", TypeMouvement.CONSOMMATION, "-4"),
+                        mvt("A", "2025-01-05", TypeMouvement.RECEPTION, "20")));
+    }
+
+    @AfterEach
+    void fermer() throws Exception {
+        entrepot.close();
+    }
+
+    @Test
+    void agrege_par_famille_et_mois_en_filtrant_les_consommations() {
+        var requete = new RequeteCube(List.of(Dimension.FAMILLE, Dimension.MOIS), Set.of(TypeMouvement.CONSOMMATION),
+                null, null, false);
+
+        List<CelluleCube> cellules = entrepot.interroger(requete).cellules();
+
+        assertThat(cellules).extracting(c -> c.coordonnees().get(Dimension.FAMILLE) + "/" + c.coordonnees().get(Dimension.MOIS))
+                .containsExactly("(sans famille)/2025-01", "ACIER/2025-01", "ACIER/2025-02");
+        CelluleCube acierJanvier = cellules.get(1);
+        assertThat(acierJanvier.quantite()).isEqualByComparingTo("-6");
+        assertThat(acierJanvier.valeur()).isEqualByComparingTo("-20"); // 5 × 2 + 1 × 10
+        assertThat(acierJanvier.nbMouvements()).isEqualTo(2);
+    }
+
+    @Test
+    void ajoute_sous_totaux_et_total_general_avec_rollup() {
+        var requete = new RequeteCube(List.of(Dimension.FAMILLE, Dimension.ARTICLE), Set.of(TypeMouvement.CONSOMMATION),
+                null, null, true);
+
+        List<CelluleCube> cellules = entrepot.interroger(requete).cellules();
+
+        assertThat(cellules).extracting(c -> c.coordonnees().get(Dimension.FAMILLE) + "/" + c.coordonnees().get(Dimension.ARTICLE))
+                .containsExactly("(sans famille)/C", "(sans famille)/null", "ACIER/A", "ACIER/B", "ACIER/null", "null/null");
+        CelluleCube totalGeneral = cellules.getLast();
+        assertThat(totalGeneral.coordonnees().values()).containsOnlyNulls();
+        assertThat(totalGeneral.quantite()).isEqualByComparingTo("-13");
+        CelluleCube sousTotalAcier = cellules.get(4);
+        assertThat(sousTotalAcier.estSousTotal()).isTrue();
+        assertThat(sousTotalAcier.quantite()).isEqualByComparingTo("-9");
+    }
+
+    @Test
+    void filtre_par_periode_et_donne_un_total_sans_dimension() {
+        var requete = new RequeteCube(List.of(), Set.of(), LocalDate.of(2025, 1, 6), LocalDate.of(2025, 1, 31), false);
+
+        CelluleCube total = entrepot.interroger(requete).cellules().getFirst();
+
+        assertThat(total.nbMouvements()).isEqualTo(3);
+        assertThat(total.quantite()).isEqualByComparingTo("-10");
+    }
+
+    @Test
+    void decrit_son_contenu_et_se_remplace_entierement() {
+        assertThat(entrepot.etat().nbArticles()).isEqualTo(3);
+        assertThat(entrepot.etat().premiereDate()).isEqualTo(LocalDate.of(2025, 1, 5));
+
+        entrepot.remplacer(List.of(article("Z", "X", "1")), List.of());
+
+        assertThat(entrepot.etat().nbArticles()).isEqualTo(1);
+        assertThat(entrepot.etat().nbMouvements()).isZero();
+        assertThat(entrepot.etat().derniereDate()).isNull();
+    }
+
+    private static Article article(String code, String famille, String prix) {
+        return new Article(code, "1000", "Article " + code, "PC", famille, new BigDecimal(prix));
+    }
+
+    private static MouvementStock mvt(String code, String date, TypeMouvement type, String quantite) {
+        return new MouvementStock(code, "1000", "MAG1", LocalDate.parse(date), type, "x", new BigDecimal(quantite));
+    }
+}

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Données</title>
+<style>
+  :root { --fond:#f7f7f5; --carte:#fff; --texte:#1d1d1b; --doux:#6b6b66; --trait:#e2e1dc; --accent:#2f5d8a; --total:#eef2f6; --erreur:#a33a2b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fond:#161615; --carte:#1f1f1d; --texte:#ececea; --doux:#9a9a94; --trait:#33332f; --accent:#7fa8d1; --total:#25303b; --erreur:#e08a7c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte); font:14px/1.45 system-ui, sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 12px; } h3 { font-size:13px; margin:18px 0 8px; text-transform:uppercase; letter-spacing:.04em; color:var(--doux); }
+  .sous-titre, .aide { color:var(--doux); }
+  .sous-titre { margin:0 0 20px; } .aide { font-size:12px; margin:4px 0; }
+  section { background:var(--carte); border:1px solid var(--trait); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .ligne { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .deux { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button.secondaire { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  label { display:inline-flex; gap:5px; align-items:center; }
+  input, select { font:inherit; padding:4px 6px; background:var(--carte); color:var(--texte); border:1px solid var(--trait); border-radius:4px; max-width:100%; }
+  input[type=checkbox] { padding:0; }
+  #etat, #bilan { color:var(--doux); }
+  .erreur { color:var(--erreur); }
+  .tableau { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:5px 8px; border-bottom:1px solid var(--trait); text-align:left; vertical-align:top; }
+  #resultat th, #resultat td { white-space:nowrap; }
+  td.n, th.n { text-align:right; }
+  tr.total td { background:var(--total); font-weight:600; }
+  .oblig { color:var(--erreur); }
+  .champ select { width:100%; } .champ input { width:100%; margin-top:4px; }
+</style>
+</head>
+<body>
+<main>
+  <p style="margin:0 0 8px"><a href="/" style="color:var(--accent)">← Tableau de bord</a></p>
+  <h1>koob · Données</h1>
+  <p class="sous-titre">Import des extractions, mappings vers le modèle interne et exploration du cube</p>
+
+  <section>
+    <h2>Données</h2>
+    <p id="etat">Chargement…</p>
+    <form id="import" class="ligne">
+      <label>Mapping <select name="mapping" id="mappingImport"></select></label>
+      <label>Articles <input type="file" name="articles" required></label>
+      <label>Mouvements <input type="file" name="mouvements" required></label>
+      <button>Importer</button>
+      <button type="button" class="secondaire" id="exemple">Charger l'exemple SAP</button>
+    </form>
+    <p id="bilan"></p>
+  </section>
+
+  <section>
+    <h2>Mappings vers le modèle interne</h2>
+    <div class="ligne">
+      <label>Mapping <select id="mapEdite"></select></label>
+      <button class="secondaire" id="mapNouveau">Nouveau</button>
+      <button class="secondaire" id="mapDupliquer">Dupliquer</button>
+      <button class="secondaire" id="mapSupprimer">Supprimer</button>
+    </div>
+    <div class="ligne" style="margin-top:12px">
+      <label>Identifiant <input id="mId" placeholder="ex. sage-x3-usine-lyon"></label>
+      <label style="flex:1">Libellé <input id="mLibelle" style="flex:1"></label>
+    </div>
+    <p class="aide" id="mStatut"></p>
+
+    <div class="deux">
+      <div>
+        <h3>Fichier articles</h3>
+        <label class="aide">Fichier exemple <input type="file" data-nature="ARTICLES" class="apercu"></label>
+        <p class="aide" id="apercuARTICLES"></p>
+        <table id="champsARTICLES"></table>
+      </div>
+      <div>
+        <h3>Fichier mouvements</h3>
+        <label class="aide">Fichier exemple <input type="file" data-nature="MOUVEMENTS" class="apercu"></label>
+        <p class="aide" id="apercuMOUVEMENTS"></p>
+        <table id="champsMOUVEMENTS"></table>
+      </div>
+    </div>
+
+    <h3>Règles de lecture</h3>
+    <div class="ligne">
+      <label>Signe des quantités <select id="mConvention"></select></label>
+      <label id="blocSens">Valeurs « entrée » <input id="mSens" placeholder="ex. S, E, +" size="10"></label>
+      <label>Format de date <input id="mFormatDate" placeholder="automatique" size="12"></label>
+      <label>Nombres <select id="mFormatNombre">
+        <option value="AUTO">détection automatique</option>
+        <option value="VIRGULE_DECIMALE">virgule décimale (1.234,5)</option>
+        <option value="POINT_DECIMAL">point décimal (1,234.5)</option></select></label>
+      <label><input type="checkbox" id="mZeros"> Retirer les zéros de tête des codes article</label>
+    </div>
+
+    <h3>Types de mouvement</h3>
+    <p class="aide">Chaque code de l'ERP est traduit en type interne. Les codes non listés prennent le type par défaut.
+      Chargez un fichier mouvements exemple pour voir ses codes.</p>
+    <div class="ligne"><label>Type par défaut <select id="mTypeDefaut"></select></label>
+      <label>Ajouter un code <input id="nouveauCode" size="8"></label><button class="secondaire" id="ajouterCode">Ajouter</button></div>
+    <div class="tableau" style="margin-top:8px;max-height:320px;overflow-y:auto"><table id="tableTypes"></table></div>
+
+    <div class="ligne" style="margin-top:16px">
+      <button id="mapEnregistrer">Enregistrer le mapping</button>
+      <span id="mapMessage"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Cube des mouvements</h2>
+    <div class="ligne" id="dimensions"></div>
+    <div class="ligne" style="margin-top:10px" id="types"></div>
+    <div class="ligne" style="margin-top:10px">
+      <label>Du <input type="date" id="du"></label>
+      <label>Au <input type="date" id="au"></label>
+      <label><input type="checkbox" id="sousTotaux" checked> Sous-totaux</label>
+      <button id="interroger">Interroger</button>
+    </div>
+    <div class="tableau" style="margin-top:14px"><table id="resultat"></table></div>
+  </section>
+</main>
+<script>
+const DIMENSIONS = ["FAMILLE","ARTICLE","SITE","MAGASIN","TYPE_MOUVEMENT","ANNEE","MOIS"];
+const LIBELLES_CONVENTION = { SIGNEE: "déjà signées", SELON_TYPE: "selon le type de mouvement", SELON_SENS: "selon une colonne sens" };
+const FIXE = "__fixe__";
+const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
+const joli = s => s.toLowerCase().replaceAll("_", " ");
+
+let modele, mappings = [], courant = null, nouveau = false;
+const entetes = { ARTICLES: [], MOUVEMENTS: [] }, distincts = { ARTICLES: {}, MOUVEMENTS: {} };
+
+async function appel(url, options) {
+  const r = await fetch(url, options);
+  if (r.status === 204) return null;
+  const corps = await r.json();
+  if (!r.ok) throw new Error(corps.detail || r.statusText);
+  return corps;
+}
+
+/* ---------- Données ---------- */
+async function rafraichirEtat() {
+  const e = await appel("/api/etat");
+  $("etat").textContent = e.nbArticles === 0
+    ? "Aucune donnée : chargez l'exemple ou importez une extraction."
+    : `${nf.format(e.nbArticles)} articles · ${nf.format(e.nbMouvements)} mouvements · du ${e.premiereDate} au ${e.derniereDate}`;
+}
+function afficherBilan(b) {
+  $("bilan").className = "";
+  $("bilan").textContent = `Import terminé : ${b.nbArticles} articles, ${b.nbMouvements} mouvements, ${b.nbRejets} rejet(s).`
+    + (b.rejets.length ? " Premier rejet : " + b.rejets[0].motif : "");
+  rafraichirEtat(); interroger();
+}
+const erreurBilan = e => { $("bilan").className = "erreur"; $("bilan").textContent = e.message; };
+$("exemple").onclick = () => appel("/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
+$("import").onsubmit = ev => {
+  ev.preventDefault();
+  appel("/api/imports", { method: "POST", body: new FormData(ev.target) }).then(afficherBilan).catch(erreurBilan);
+};
+
+/* ---------- Mappings ---------- */
+async function chargerMappings(idSelectionne) {
+  mappings = await appel("/api/mappings");
+  const options = mappings.map(m => `<option value="${esc(m.id)}">${esc(m.libelle)}${m.predefini ? " — prédéfini" : ""}</option>`).join("");
+  $("mappingImport").innerHTML = options;
+  $("mapEdite").innerHTML = options;
+  const id = idSelectionne && mappings.some(m => m.id === idSelectionne) ? idSelectionne : mappings[0]?.id;
+  if (id) { $("mapEdite").value = id; $("mappingImport").value = id; editer(structuredClone(mappings.find(m => m.id === id)), false); }
+}
+
+function editer(mapping, estNouveau) {
+  courant = mapping; nouveau = estNouveau;
+  $("mapMessage").textContent = "";
+  afficher();
+}
+
+function afficher() {
+  $("mId").value = courant.id; $("mId").readOnly = !nouveau;
+  $("mLibelle").value = courant.libelle;
+  $("mStatut").textContent = courant.predefini
+    ? "Mapping prédéfini, livré avec koob : dupliquez-le pour l'adapter à vos exports."
+    : nouveau ? "Nouveau mapping : choisissez un identifiant (minuscules, chiffres, tirets)." : "Mapping utilisateur.";
+  $("mapEnregistrer").disabled = courant.predefini;
+  $("mapSupprimer").disabled = courant.predefini || nouveau;
+  $("mConvention").value = courant.conventionSigne;
+  $("mSens").value = (courant.valeursSensEntree || []).join(", ");
+  $("blocSens").style.display = courant.conventionSigne === "SELON_SENS" ? "" : "none";
+  $("mFormatDate").value = courant.formatDate || "";
+  $("mZeros").checked = !!courant.supprimerZerosCode;
+  $("mFormatNombre").value = courant.formatNombre || "AUTO";
+  $("mTypeDefaut").value = courant.typeParDefaut;
+  ["ARTICLES", "MOUVEMENTS"].forEach(afficherChamps);
+  afficherTypes();
+}
+
+function afficherChamps(nature) {
+  const lignes = modele.champs.filter(c => c.nature === nature).map(c => {
+    const source = courant.champs[c.code] || {};
+    const colonnes = [...entetes[nature]];
+    if (source.colonne && !colonnes.includes(source.colonne)) colonnes.unshift(source.colonne);
+    const choix = source.valeurFixe ? FIXE : (source.colonne || "");
+    const options = [`<option value="">— non mappé —</option>`, `<option value="${FIXE}">Valeur fixe…</option>`]
+      .concat(colonnes.map(col => `<option value="${esc(col)}">${esc(col)}${entetes[nature].length && !entetes[nature].includes(col) ? " (absente de l'exemple)" : ""}</option>`));
+    return `<tr><td>${esc(c.libelle)}${c.obligatoire ? ' <span class="oblig">*</span>' : ""}<div class="aide">${esc(c.aide)}</div></td>
+      <td class="champ" style="width:55%"><select data-champ="${c.code}">${options.join("")}</select>
+      <input data-fixe="${c.code}" placeholder="valeur" value="${esc(source.valeurFixe)}" style="display:${choix === FIXE ? "" : "none"}"></td></tr>`;
+  }).join("");
+  $("champs" + nature).innerHTML = lignes;
+  $("champs" + nature).querySelectorAll("select[data-champ]").forEach(s => {
+    const source = courant.champs[s.dataset.champ] || {};
+    s.value = source.valeurFixe ? FIXE : (source.colonne || "");
+    s.onchange = () => { synchroniser(); afficher(); };
+  });
+}
+
+function afficherTypes() {
+  const colonneType = courant.champs.MOUVEMENT_TYPE?.colonne;
+  const codes = new Set(Object.keys(courant.typesMouvement));
+  (distincts.MOUVEMENTS[colonneType] || []).forEach(c => codes.add(c));
+  const presents = new Set(distincts.MOUVEMENTS[colonneType] || []);
+  const tries = [...codes].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+  $("tableTypes").innerHTML = tries.length === 0
+    ? `<tr><td class="aide">Aucun code. ${colonneType ? "" : "Sans colonne « Type de mouvement », tous les mouvements prennent le type par défaut."}</td></tr>`
+    : `<thead><tr><th>Code ERP</th><th>Type interne</th><th></th></tr></thead><tbody>` + tries.map(code =>
+        `<tr><td>${esc(code)}</td><td><select data-code="${esc(code)}"><option value="">(type par défaut)</option>${
+          modele.typesMouvement.map(t => `<option value="${t}">${joli(t)}</option>`).join("")}</select></td>
+         <td class="aide">${presents.has(code) ? "présent dans l'exemple" : ""}</td></tr>`).join("") + "</tbody>";
+  $("tableTypes").querySelectorAll("select[data-code]").forEach(s => s.value = courant.typesMouvement[s.dataset.code] || "");
+}
+
+function synchroniser() {
+  const m = { ...courant, id: $("mId").value.trim(), libelle: $("mLibelle").value.trim(), champs: {}, typesMouvement: {},
+    formatDate: $("mFormatDate").value.trim() || null, typeParDefaut: $("mTypeDefaut").value,
+    conventionSigne: $("mConvention").value, supprimerZerosCode: $("mZeros").checked,
+    formatNombre: $("mFormatNombre").value,
+    valeursSensEntree: $("mSens").value.split(",").map(s => s.trim()).filter(Boolean) };
+  document.querySelectorAll("select[data-champ]").forEach(s => {
+    const code = s.dataset.champ;
+    if (s.value === FIXE) {
+      const valeur = document.querySelector(`input[data-fixe="${code}"]`).value.trim();
+      m.champs[code] = { colonne: null, valeurFixe: valeur || null };
+    } else if (s.value) m.champs[code] = { colonne: s.value, valeurFixe: null };
+  });
+  document.querySelectorAll("select[data-code]").forEach(s => { if (s.value) m.typesMouvement[s.dataset.code] = s.value; });
+  courant = m;
+}
+
+document.querySelectorAll("input.apercu").forEach(input => input.onchange = async () => {
+  const nature = input.dataset.nature, fichier = input.files[0];
+  if (!fichier) return;
+  const donnees = new FormData(); donnees.set("nature", nature); donnees.set("fichier", fichier);
+  try {
+    const a = await appel("/api/mappings/apercu", { method: "POST", body: donnees });
+    entetes[nature] = a.entetes; distincts[nature] = a.valeursDistinctes;
+    synchroniser();
+    let proposes = 0;
+    Object.entries(a.proposition).forEach(([champ, colonne]) => {
+      if (!courant.champs[champ]) { courant.champs[champ] = { colonne, valeurFixe: null }; proposes++; }
+    });
+    $("apercu" + nature).textContent = `${nf.format(a.nbLignes)} lignes, ${a.entetes.length} colonnes`
+      + (proposes ? ` · ${proposes} champ(s) proposé(s) automatiquement, à vérifier` : "");
+    afficher();
+  } catch (e) { $("apercu" + nature).textContent = e.message; }
+});
+
+$("mapEdite").onchange = () => editer(structuredClone(mappings.find(m => m.id === $("mapEdite").value)), false);
+$("mConvention").onchange = () => { synchroniser(); afficher(); };
+$("mapNouveau").onclick = () => editer({ id: "", libelle: "", description: "", predefini: false, champs: {}, typesMouvement: {},
+  typeParDefaut: "AUTRE", conventionSigne: "SIGNEE", valeursSensEntree: [], supprimerZerosCode: false, formatDate: null,
+  formatNombre: "AUTO" }, true);
+$("mapDupliquer").onclick = () => {
+  synchroniser();
+  editer({ ...structuredClone(courant), id: courant.id + "-copie", libelle: courant.libelle + " (copie)", predefini: false }, true);
+};
+$("ajouterCode").onclick = () => {
+  const code = $("nouveauCode").value.trim();
+  if (!code) return;
+  synchroniser(); courant.typesMouvement[code] = courant.typesMouvement[code] || courant.typeParDefaut;
+  $("nouveauCode").value = ""; afficherTypes();
+};
+$("mapEnregistrer").onclick = async () => {
+  synchroniser();
+  try {
+    const enregistre = await appel("/api/mappings/" + encodeURIComponent(courant.id),
+      { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(courant) });
+    await chargerMappings(enregistre.id);
+    $("mapMessage").className = ""; $("mapMessage").textContent = "Mapping enregistré.";
+  } catch (e) { $("mapMessage").className = "erreur"; $("mapMessage").textContent = e.message; }
+};
+$("mapSupprimer").onclick = async () => {
+  if (!confirm(`Supprimer le mapping « ${courant.libelle} » ?`)) return;
+  try { await appel("/api/mappings/" + encodeURIComponent(courant.id), { method: "DELETE" }); await chargerMappings(); }
+  catch (e) { $("mapMessage").className = "erreur"; $("mapMessage").textContent = e.message; }
+};
+
+/* ---------- Cube ---------- */
+function cases(conteneur, valeurs, cochees) {
+  conteneur.innerHTML = valeurs.map(v =>
+    `<label><input type="checkbox" value="${v}" ${cochees.includes(v) ? "checked" : ""}> ${joli(v)}</label>`).join("");
+}
+const cochees = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+
+async function interroger() {
+  const p = new URLSearchParams();
+  const dims = DIMENSIONS.filter(d => cochees("dimensions").includes(d));
+  if (dims.length) p.set("dimensions", dims.join(","));
+  if (cochees("types").length) p.set("types", cochees("types").join(","));
+  if ($("du").value) p.set("du", $("du").value);
+  if ($("au").value) p.set("au", $("au").value);
+  p.set("sousTotaux", $("sousTotaux").checked);
+  try {
+    const r = await appel("/api/cube?" + p);
+    const entete = r.dimensions.map(d => `<th>${joli(d)}</th>`).join("")
+      + `<th class="n">Quantité</th><th class="n">Valeur (€)</th><th class="n">Mouvements</th>`;
+    const lignes = r.cellules.map(c => {
+      const total = Object.values(c.coordonnees).some(v => v === null) || r.dimensions.length === 0;
+      return `<tr class="${total ? "total" : ""}">`
+        + r.dimensions.map(d => `<td>${esc(c.coordonnees[d] ?? "Total")}</td>`).join("")
+        + `<td class="n">${nf.format(c.quantite)}</td><td class="n">${nf.format(c.valeur)}</td><td class="n">${nf.format(c.nbMouvements)}</td></tr>`;
+    }).join("");
+    $("resultat").innerHTML = `<thead><tr>${entete}</tr></thead><tbody>${lignes}</tbody>`;
+  } catch (e) { $("resultat").innerHTML = `<tr><td class="erreur">${esc(e.message)}</td></tr>`; }
+}
+$("interroger").onclick = interroger;
+
+/* ---------- Démarrage ---------- */
+(async () => {
+  modele = await appel("/api/modele-interne");
+  $("mConvention").innerHTML = modele.conventionsSigne.map(c => `<option value="${c}">${LIBELLES_CONVENTION[c]}</option>`).join("");
+  $("mTypeDefaut").innerHTML = modele.typesMouvement.map(t => `<option value="${t}">${joli(t)}</option>`).join("");
+  cases($("dimensions"), DIMENSIONS, ["FAMILLE"]);
+  cases($("types"), modele.typesMouvement, ["CONSOMMATION"]);
+  await chargerMappings();
+  await rafraichirEtat();
+  interroger();
+})();
+</script>
+</body>
+</html>

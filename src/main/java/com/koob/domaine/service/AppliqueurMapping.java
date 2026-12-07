@@ -1,0 +1,161 @@
+package com.koob.domaine.service;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.Extraction;
+import com.koob.domaine.modele.ExtractionInvalideException;
+import com.koob.domaine.modele.MouvementStock;
+import com.koob.domaine.modele.Rejet;
+import com.koob.domaine.modele.Tableau;
+import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.mapping.ChampCible;
+import com.koob.domaine.modele.mapping.Mapping;
+import com.koob.domaine.modele.mapping.SourceChamp;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/** Traduit des tableaux bruts en articles et mouvements du modèle interne, selon un mapping. */
+final class AppliqueurMapping {
+
+    private final Mapping mapping;
+
+    AppliqueurMapping(Mapping mapping) {
+        List<String> anomalies = mapping.anomalies();
+        if (!anomalies.isEmpty()) {
+            throw new ExtractionInvalideException("Le mapping « " + mapping.libelle() + " » est incomplet : "
+                    + String.join(" ; ", anomalies));
+        }
+        this.mapping = mapping;
+    }
+
+    Extraction appliquer(Tableau articles, Tableau mouvements) {
+        List<Rejet> rejets = new ArrayList<>();
+        List<Article> listeArticles = lireArticles(articles, rejets);
+        List<MouvementStock> listeMouvements = lireMouvements(mouvements, rejets);
+        return new Extraction(listeArticles, listeMouvements, rejets);
+    }
+
+    private List<Article> lireArticles(Tableau tableau, List<Rejet> rejets) {
+        var code = lecteur(tableau, ChampCible.ARTICLE_CODE);
+        var site = lecteur(tableau, ChampCible.ARTICLE_SITE);
+        var designation = lecteur(tableau, ChampCible.ARTICLE_DESIGNATION);
+        var unite = lecteur(tableau, ChampCible.ARTICLE_UNITE);
+        var famille = lecteur(tableau, ChampCible.ARTICLE_FAMILLE);
+        var prix = lecteur(tableau, ChampCible.ARTICLE_PRIX);
+        var unitePrix = lecteur(tableau, ChampCible.ARTICLE_UNITE_PRIX);
+        var stock = lecteur(tableau, ChampCible.ARTICLE_STOCK);
+        var delai = lecteur(tableau, ChampCible.ARTICLE_DELAI);
+        var stockSecurite = lecteur(tableau, ChampCible.ARTICLE_STOCK_SECURITE);
+        var tailleLot = lecteur(tableau, ChampCible.ARTICLE_TAILLE_LOT);
+        List<Article> articles = new ArrayList<>();
+        for (Tableau.Ligne ligne : tableau.lignes()) {
+            try {
+                BigDecimal valeurPrix = Conversions.nombre(prix.apply(ligne), mapping.formatNombre());
+                String texteUnitePrix = unitePrix.apply(ligne);
+                if (!texteUnitePrix.isEmpty()) {
+                    BigDecimal diviseur = Conversions.nombre(texteUnitePrix, mapping.formatNombre());
+                    if (diviseur.signum() > 0) {
+                        valeurPrix = valeurPrix.divide(diviseur, 6, RoundingMode.HALF_UP);
+                    }
+                }
+                BigDecimal valeurDelai = nombreFacultatif(delai.apply(ligne));
+                articles.add(new Article(codeArticle(code.apply(ligne)), site.apply(ligne),
+                        videEnNull(designation.apply(ligne)), videEnNull(unite.apply(ligne)),
+                        videEnNull(famille.apply(ligne)), valeurPrix,
+                        nombreFacultatif(stock.apply(ligne)),
+                        valeurDelai == null ? null : valeurDelai.setScale(0, RoundingMode.HALF_UP).intValueExact(),
+                        nombreFacultatif(stockSecurite.apply(ligne)),
+                        positifOuNull(nombreFacultatif(tailleLot.apply(ligne)))));
+            } catch (IllegalArgumentException e) {
+                rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
+            }
+        }
+        return articles;
+    }
+
+    private List<MouvementStock> lireMouvements(Tableau tableau, List<Rejet> rejets) {
+        var code = lecteur(tableau, ChampCible.MOUVEMENT_ARTICLE);
+        var site = lecteur(tableau, ChampCible.MOUVEMENT_SITE);
+        var magasin = lecteur(tableau, ChampCible.MOUVEMENT_MAGASIN);
+        var date = lecteur(tableau, ChampCible.MOUVEMENT_DATE);
+        var type = lecteur(tableau, ChampCible.MOUVEMENT_TYPE);
+        var quantite = lecteur(tableau, ChampCible.MOUVEMENT_QUANTITE);
+        var sens = lecteur(tableau, ChampCible.MOUVEMENT_SENS);
+        List<MouvementStock> mouvements = new ArrayList<>();
+        for (Tableau.Ligne ligne : tableau.lignes()) {
+            try {
+                String codeOrigine = type.apply(ligne);
+                TypeMouvement typeMouvement = mapping.typeDe(codeOrigine);
+                BigDecimal q = signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
+                mouvements.add(new MouvementStock(codeArticle(code.apply(ligne)), site.apply(ligne),
+                        videEnNull(magasin.apply(ligne)), Conversions.date(date.apply(ligne), mapping.formatDate()),
+                        typeMouvement, videEnNull(codeOrigine), q));
+            } catch (IllegalArgumentException | DateTimeParseException e) {
+                rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
+            }
+        }
+        return mouvements;
+    }
+
+    private BigDecimal signer(BigDecimal quantite, TypeMouvement type, String sens) {
+        return switch (mapping.conventionSigne()) {
+            case SIGNEE -> quantite;
+            case SELON_TYPE -> switch (type) {
+                case RECEPTION -> quantite.abs();
+                case CONSOMMATION, VENTE -> quantite.abs().negate();
+                default -> quantite;
+            };
+            case SELON_SENS -> mapping.estEntreeSelonSens(sens) ? quantite.abs() : quantite.abs().negate();
+        };
+    }
+
+    /** Lecture d'un champ sur une ligne : colonne du fichier, valeur fixe, ou chaîne vide si le champ n'est pas mappé. */
+    private Function<Tableau.Ligne, String> lecteur(Tableau tableau, ChampCible champ) {
+        SourceChamp source = mapping.source(champ).orElse(null);
+        if (source == null) {
+            return ligne -> "";
+        }
+        if (source.estFixe()) {
+            String valeur = source.valeurFixe();
+            return ligne -> valeur;
+        }
+        int index = tableau.colonne(source.colonne());
+        if (index < 0) {
+            throw new ExtractionInvalideException("Colonne « " + source.colonne() + " » (champ " + champ.libelle()
+                    + ") introuvable dans " + tableau.nom() + ". Colonnes présentes : " + String.join(", ", tableau.entetes()));
+        }
+        return ligne -> ligne.valeur(index);
+    }
+
+    private String codeArticle(String brut) {
+        String code = brut.strip();
+        if (mapping.supprimerZerosCode() && code.matches("0+\\d+")) {
+            code = code.replaceFirst("^0+(?=\\d)", "");
+        }
+        return code;
+    }
+
+    private static String motif(RuntimeException e) {
+        if (e instanceof NumberFormatException) {
+            return "Nombre illisible" + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")");
+        }
+        return e.getMessage() == null ? "Ligne illisible" : e.getMessage();
+    }
+
+    private BigDecimal nombreFacultatif(String valeur) {
+        return valeur == null || valeur.isBlank() ? null : Conversions.nombre(valeur, mapping.formatNombre());
+    }
+
+    /** Une taille de lot à zéro signifie « non paramétrée » dans la plupart des ERP. */
+    private static BigDecimal positifOuNull(BigDecimal valeur) {
+        return valeur == null || valeur.signum() <= 0 ? null : valeur;
+    }
+
+    private static String videEnNull(String valeur) {
+        return valeur == null || valeur.isBlank() ? null : valeur;
+    }
+}
