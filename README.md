@@ -20,6 +20,19 @@ Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb
   Excel, paramétrage des classes et des politiques).
 - `/donnees.html` : import des extractions, éditeur de mappings, explorateur du cube.
 
+## Prise en main (responsable supply chain)
+
+1. **Charger l'exemple SAP** depuis l'accueil, ou importer vos fichiers depuis *Données & mappings* : koob
+   reconnaît le format (SAP, Sage, Dynamics, Oracle…) à partir des en-têtes. Sinon, remplissez les modèles
+   CSV koob depuis Excel.
+2. **Lire le surstock** : montant immobilisé au-delà du besoin, son coût annuel, la trésorerie récupérable.
+3. **Jouer avec « Et si… ? »** : taux de possession, coût d'une commande, taux de service ; enregistrer
+   chaque variante comme **scénario** pour les comparer.
+4. **Explorer** : matrice ABC/XYZ (clic = filtre), top 10, fiche d'une référence avec la courbe de stock
+   réelle vs simulée, implantation magasin / bord de ligne.
+5. **Adapter la méthode** dans *Paramètres de l'analyse* : bornes des classes, politique de chaque segment.
+6. **Agir** : exporter les paramètres cibles vers Excel pour les saisir dans l'ERP, imprimer la synthèse en PDF.
+
 ## Architecture hexagonale
 
 | Couche | Package | Rôle |
