@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Importer mes données</title>
+<style>
+:root {
+  --fond: #f4f5f7; --carte: #fff; --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb;
+  --accent: #2f5bea; --accent-doux: #e8eeff; --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee;
+  --ombre: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #0f1115; --carte: #181b21; --texte: #eceef2; --doux: #9aa2ae; --trait: #2a2f38;
+    --accent: #7b9bff; --accent-doux: #1d2540; --perte: #ff8a50; --perte-doux: #3a2117; --gain: #3fcf9b; --gain-doux: #14302a; --ombre: none; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); }
+header .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
+header .logo span { color: var(--accent); }
+header nav { display: flex; gap: 4px; }
+header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 32px 64px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+.sous { color: var(--doux); margin: 0 0 20px; }
+.etapes { display: flex; gap: 8px; margin-bottom: 20px; }
+.etapes div { flex: 1; padding: 10px 14px; border-radius: 10px; background: var(--carte); border: 1px solid var(--trait); color: var(--doux); font-size: 13px; }
+.etapes div b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.etapes div.active { border-color: var(--accent); color: var(--texte); box-shadow: var(--ombre); }
+.etapes div.faite { color: var(--gain); }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); padding: 22px 24px; margin-bottom: 18px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+h3 { font-size: 14px; margin: 18px 0 8px; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 8px 16px; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 7px; background: var(--fond); color: var(--texte); }
+.depots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.depot { border: 2px dashed var(--trait); border-radius: 14px; padding: 28px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.depot:hover, .depot.survol { border-color: var(--accent); background: var(--accent-doux); }
+.depot.pret { border-style: solid; border-color: var(--gain); background: var(--gain-doux); }
+.depot .icone { font-size: 30px; }
+.depot .titre { font-weight: 700; margin: 6px 0 4px; }
+.depot .aide, .aide { color: var(--doux); font-size: 12.5px; }
+.depot input { display: none; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 18px; }
+.actions .message { margin-right: auto; color: var(--doux); }
+.reconnu { padding: 14px 16px; border-radius: 10px; background: var(--gain-doux); margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 8px 6px; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: top; }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); font-weight: 600; }
+td.champ { width: 42%; }
+td.champ b { display: block; }
+td.champ .oblig { color: var(--perte); }
+td select { width: 100%; }
+.exemples { font-size: 12px; color: var(--doux); margin-top: 4px; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+tr.manquant td.champ b { color: var(--perte); }
+.choix { display: grid; gap: 8px; }
+.choix label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 10px; cursor: pointer; }
+.choix label:has(input:checked) { border-color: var(--accent); background: var(--accent-doux); }
+.grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.grille label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--doux); }
+.types { max-height: 420px; overflow-y: auto; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--accent-doux); color: var(--accent); }
+.erreur { color: var(--perte); }
+.bilan { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+.bilan div { background: var(--fond); border-radius: 10px; padding: 12px 14px; }
+.bilan b { display: block; font-size: 24px; }
+.cache { display: none !important; }
+@media (max-width: 900px) { .depots, .colonnes, .grille, .bilan { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/import.html" class="actif">Importer</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+</header>
+<main>
+  <h1>Importer mes données</h1>
+  <p class="sous">Déposez les extractions de votre ERP : koob lit les colonnes, vous indiquez à quoi elles correspondent, et l'analyse est prête.</p>
+
+  <div class="etapes" id="etapes">
+    <div data-e="1"><b>Étape 1</b>Déposer les fichiers</div>
+    <div data-e="2"><b>Étape 2</b>Associer les colonnes</div>
+    <div data-e="3"><b>Étape 3</b>Règles de lecture</div>
+    <div data-e="4"><b>Étape 4</b>Enregistrer et importer</div>
+  </div>
+
+  <!-- Étape 1 -->
+  <section class="carte" id="e1">
+    <h2>Vos deux extractions</h2>
+    <p class="aide">CSV, TXT ou liste SAP, séparateur quelconque, UTF-8 ou Windows. Une ligne d'en-têtes en haut du fichier.</p>
+    <div class="depots" style="margin-top:14px">
+      <label class="depot" id="depotARTICLES">
+        <div class="icone">📦</div><div class="titre">Fichier des articles</div>
+        <div class="aide" data-aide>Une ligne par article (et par site) : code, prix, stock, délai…</div>
+        <input type="file" accept=".csv,.txt,.tsv" data-nature="ARTICLES">
+      </label>
+      <label class="depot" id="depotMOUVEMENTS">
+        <div class="icone">🔁</div><div class="titre">Fichier des mouvements de stock</div>
+        <div class="aide" data-aide>Une ligne par mouvement : article, date, type, quantité. 12 mois idéalement.</div>
+        <input type="file" accept=".csv,.txt,.tsv" data-nature="MOUVEMENTS">
+      </label>
+    </div>
+    <div class="reconnu cache" id="reconnu"></div>
+    <div class="actions"><span class="message" id="m1"></span>
+      <button class="primaire" id="vers2" disabled>Associer les colonnes →</button></div>
+  </section>
+
+  <!-- Étape 2 -->
+  <section class="carte cache" id="e2">
+    <h2>À quoi correspond chaque colonne ?</h2>
+    <p class="aide">koob a pré-rempli ce qu'il a reconnu. Sous chaque choix, les premières valeurs du fichier permettent de vérifier.
+      Les champs marqués <span class="erreur">*</span> sont obligatoires ; une <b>valeur fixe</b> convient pour un fichier mono-site.</p>
+    <div class="colonnes">
+      <div><h3>Articles</h3><table><tbody id="champsARTICLES"></tbody></table></div>
+      <div><h3>Mouvements</h3><table><tbody id="champsMOUVEMENTS"></tbody></table></div>
+    </div>
+    <div class="actions"><span class="message" id="m2"></span>
+      <button id="retour1">← Fichiers</button><button class="primaire" id="vers3">Règles de lecture →</button></div>
+  </section>
+
+  <!-- Étape 3 -->
+  <section class="carte cache" id="e3">
+    <h2>Comment lire les quantités, les dates et les types ?</h2>
+    <h3>Signe des quantités</h3>
+    <div class="choix" id="choixSigne"></div>
+    <div id="blocSens" class="cache" style="margin-top:10px">
+      <p class="aide">Cochez les valeurs de la colonne sens qui signifient une <b>entrée</b> en stock :</p>
+      <div id="valeursSens" style="display:flex;gap:14px;flex-wrap:wrap"></div>
+    </div>
+
+    <h3>Dates, nombres, codes</h3>
+    <div class="grille">
+      <label>Format des dates <select id="formatDate">
+        <option value="">Automatique (JJ/MM/AAAA, JJ.MM.AAAA, AAAA-MM-JJ…)</option>
+        <option value="dd/MM/yyyy">JJ/MM/AAAA</option><option value="MM/dd/yyyy">MM/JJ/AAAA (américain)</option>
+        <option value="dd.MM.yyyy">JJ.MM.AAAA</option><option value="yyyy-MM-dd">AAAA-MM-JJ</option>
+        <option value="yyyyMMdd">AAAAMMJJ</option><option value="dd/MM/yy">JJ/MM/AA</option></select>
+        <span class="exemples" id="exDates"></span></label>
+      <label>Séparateur décimal <select id="formatNombre">
+        <option value="AUTO">Détection automatique</option>
+        <option value="VIRGULE_DECIMALE">Virgule (1 234,5)</option>
+        <option value="POINT_DECIMAL">Point (1,234.5)</option></select>
+        <span class="exemples" id="exNombres"></span></label>
+      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--texte)"><input type="checkbox" id="zeros">
+        Retirer les zéros de tête des codes article <span class="exemples" id="exCodes"></span></label>
+    </div>
+
+    <div id="blocTypes">
+      <h3>Types de mouvement</h3>
+      <p class="aide">Chaque valeur de la colonne « type » est traduite en type koob. koob a proposé une traduction : corrigez-la si besoin.
+        Seules les <b>consommations</b> et <b>ventes</b> comptent comme demande pour l'analyse ABC/XYZ.</p>
+      <div class="types"><table><thead><tr><th>Valeur dans le fichier</th><th>Type koob</th></tr></thead><tbody id="tableTypes"></tbody></table></div>
+      <div class="grille" style="margin-top:10px"><label>Valeurs non listées <select id="typeDefaut"></select></label></div>
+    </div>
+    <div class="actions"><span class="message" id="m3"></span>
+      <button id="retour2">← Colonnes</button><button class="primaire" id="vers4">Dernière étape →</button></div>
+  </section>
+
+  <!-- Étape 4 -->
+  <section class="carte cache" id="e4">
+    <h2>Enregistrer ce mapping et importer</h2>
+    <p class="aide">Le mapping est enregistré sur ce poste : la prochaine extraction de cet ERP sera reconnue automatiquement.</p>
+    <div class="grille" style="margin-top:12px">
+      <label style="grid-column: span 2">Nom du mapping <input id="libelle" placeholder="ex. Sage X3 — usine de Lyon"></label>
+      <label>Identifiant <input id="identifiant" placeholder="sage-x3-lyon"></label>
+    </div>
+    <p class="aide" style="margin-top:12px">L'import <b>remplace</b> les données actuellement chargées dans koob.</p>
+    <div id="resultat"></div>
+    <div class="actions"><span class="message" id="m4"></span>
+      <button id="retour3">← Règles</button><button class="primaire" id="importer">Enregistrer et importer</button></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const normaliser = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const TYPES = { RECEPTION: "Réception (entrée)", CONSOMMATION: "Consommation (sortie production)", VENTE: "Vente / livraison (sortie)",
+  TRANSFERT: "Transfert", AJUSTEMENT: "Ajustement / inventaire", AUTRE: "Autre / ignoré pour la demande" };
+const NATURES = ["ARTICLES", "MOUVEMENTS"];
+
+const etat = {
+  fichiers: {}, apercus: {}, modele: [], mappings: [],
+  champs: {},            // code champ -> { colonne } | { valeurFixe }
+  typesMouvement: {}, typeParDefaut: "AUTRE", conventionSigne: "SIGNEE", valeursSensEntree: [],
+  formatDate: "", formatNombre: "AUTO", supprimerZerosCode: false, base: null,
+};
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function aller(n) {
+  for (let i = 1; i <= 4; i++) $("e" + i).classList.toggle("cache", i !== n);
+  document.querySelectorAll("#etapes div").forEach(d => {
+    const e = +d.dataset.e;
+    d.classList.toggle("active", e === n);
+    d.classList.toggle("faite", e < n);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- Étape 1 : dépôt et lecture des colonnes ---------- */
+
+for (const nature of NATURES) {
+  const zone = $("depot" + nature), entree = zone.querySelector("input");
+  entree.onchange = () => entree.files[0] && charger(nature, entree.files[0]);
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("survol"); };
+  zone.ondragleave = () => zone.classList.remove("survol");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); if (e.dataTransfer.files[0]) charger(nature, e.dataTransfer.files[0]); };
+}
+
+async function charger(nature, fichier) {
+  const zone = $("depot" + nature);
+  zone.querySelector("[data-aide]").textContent = "Lecture de " + fichier.name + "…";
+  try {
+    const donnees = new FormData();
+    donnees.append("nature", nature);
+    donnees.append("fichier", fichier);
+    const apercu = await api("/api/mappings/apercu", { method: "POST", body: donnees });
+    etat.fichiers[nature] = fichier;
+    etat.apercus[nature] = apercu;
+    zone.classList.add("pret");
+    zone.querySelector("[data-aide]").innerHTML = `<b>${esc(fichier.name)}</b> · ${apercu.nbLignes.toLocaleString("fr-FR")} lignes · `
+      + `${apercu.entetes.length} colonnes : ${esc(apercu.entetes.slice(0, 6).join(", "))}${apercu.entetes.length > 6 ? "…" : ""}`;
+    $("m1").textContent = "";
+  } catch (e) {
+    zone.classList.remove("pret");
+    zone.querySelector("[data-aide]").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
+  }
+  const prets = NATURES.every(n => etat.apercus[n]);
+  $("vers2").disabled = !prets;
+  if (prets) reconnaitre();
+}
+
+function score(mapping) {
+  let trouves = 0, total = 0;
+  for (const [champ, source] of Object.entries(mapping.champs)) {
+    if (!source.colonne) continue;
+    const apercu = etat.apercus[champ.startsWith("ARTICLE_") ? "ARTICLES" : "MOUVEMENTS"];
+    total++;
+    if (apercu.entetes.some(e => normaliser(e) === normaliser(source.colonne))) trouves++;
+  }
+  return total ? trouves / total : 0;
+}
+
+function reconnaitre() {
+  const meilleur = etat.mappings.map(m => ({ m, s: score(m) })).sort((a, b) => b.s - a.s)[0];
+  const bloc = $("reconnu");
+  if (meilleur && meilleur.s >= 0.99) {
+    bloc.classList.remove("cache");
+    bloc.innerHTML = `<span>✅ Format reconnu : <b>${esc(meilleur.m.libelle)}</b>. Vous pouvez importer tout de suite ou vérifier l'association des colonnes.</span>
+      <button class="primaire" id="importDirect">Importer directement</button>`;
+    $("importDirect").onclick = () => { partirDe(meilleur.m); preparerEtape4(true); aller(4); };
+    etat.base = meilleur.m;
+  } else {
+    bloc.classList.add("cache");
+    etat.base = meilleur && meilleur.s >= 0.6 ? meilleur.m : null;
+  }
+  $("m1").textContent = etat.base && meilleur.s < 0.99
+    ? `Format proche de « ${etat.base.libelle} » : les colonnes reconnues sont pré-remplies.` : "";
+}
+
+/* Pré-remplissage : d'un mapping existant proche, sinon de la proposition par synonymes. */
+function partirDe(mapping) {
+  const colonnesDe = nature => etat.apercus[nature].entetes;
+  const trouver = (nature, nom) => colonnesDe(nature).find(e => normaliser(e) === normaliser(nom));
+  etat.champs = {};
+  for (const champ of etat.modele) {
+    const source = mapping?.champs?.[champ.code];
+    if (source?.valeurFixe) { etat.champs[champ.code] = { valeurFixe: source.valeurFixe }; continue; }
+    const colonne = source?.colonne && trouver(champ.nature, source.colonne);
+    const proposee = etat.apercus[champ.nature].proposition[champ.code];
+    if (colonne || proposee) etat.champs[champ.code] = { colonne: colonne || proposee };
+  }
+  etat.typesMouvement = { ...(mapping?.typesMouvement || {}) };
+  etat.typeParDefaut = mapping?.typeParDefaut || "AUTRE";
+  etat.conventionSigne = mapping?.conventionSigne || null;
+  etat.valeursSensEntree = [...(mapping?.valeursSensEntree || [])];
+  etat.formatDate = mapping?.formatDate || "";
+  etat.formatNombre = mapping?.formatNombre || "AUTO";
+  etat.supprimerZerosCode = !!mapping?.supprimerZerosCode;
+}
+
+$("vers2").onclick = () => { partirDe(etat.base); afficherChamps(); aller(2); };
+
+/* ---------- Étape 2 : association des colonnes ---------- */
+
+function exemples(nature, colonne) {
+  const apercu = etat.apercus[nature];
+  const i = apercu.entetes.indexOf(colonne);
+  if (i < 0) return [];
+  return apercu.premieresLignes.map(l => l[i]).filter(v => v != null && String(v).trim() !== "").slice(0, 4);
+}
+
+function afficherChamps() {
+  for (const nature of NATURES) {
+    const entetes = etat.apercus[nature].entetes;
+    $("champs" + nature).innerHTML = etat.modele.filter(c => c.nature === nature).map(c => {
+      const s = etat.champs[c.code] || {};
+      const valeur = s.valeurFixe != null ? "__fixe" : s.colonne || "";
+      return `<tr data-champ="${c.code}">
+        <td class="champ"><b>${esc(c.libelle)}${c.obligatoire ? ' <span class="oblig">*</span>' : ""}</b><span class="aide">${esc(c.aide)}</span></td>
+        <td><select data-role="source">
+            <option value="">— non utilisé —</option>
+            <option value="__fixe" ${valeur === "__fixe" ? "selected" : ""}>Valeur fixe…</option>
+            ${entetes.map(e => `<option ${e === valeur ? "selected" : ""}>${esc(e)}</option>`).join("")}
+          </select>
+          <input data-role="fixe" class="${valeur === "__fixe" ? "" : "cache"}" placeholder="ex. USINE1" value="${esc(s.valeurFixe ?? "")}" style="width:100%;margin-top:6px">
+          <div class="exemples">${valeur && valeur !== "__fixe" ? esc(exemples(nature, valeur).join(" · ")) : ""}</div></td></tr>`;
+    }).join("");
+  }
+  verifierChamps();
+}
+
+for (const nature of NATURES) {
+  $("champs" + nature).addEventListener("input", e => {
+    const tr = e.target.closest("tr[data-champ]"); if (!tr) return;
+    const code = tr.dataset.champ, select = tr.querySelector("[data-role=source]"), fixe = tr.querySelector("[data-role=fixe]");
+    fixe.classList.toggle("cache", select.value !== "__fixe");
+    if (select.value === "__fixe") etat.champs[code] = { valeurFixe: fixe.value };
+    else if (select.value) etat.champs[code] = { colonne: select.value };
+    else delete etat.champs[code];
+    tr.querySelector(".exemples").textContent = select.value && select.value !== "__fixe" ? exemples(nature, select.value).join(" · ") : "";
+    verifierChamps();
+  });
+}
+
+function manquants() {
+  return etat.modele.filter(c => c.obligatoire).filter(c => {
+    const s = etat.champs[c.code];
+    return !s || (s.valeurFixe != null ? !s.valeurFixe.trim() : !s.colonne);
+  });
+}
+
+function verifierChamps() {
+  const liste = manquants();
+  document.querySelectorAll("tr[data-champ]").forEach(tr => tr.classList.toggle("manquant", liste.some(c => c.code === tr.dataset.champ)));
+  $("m2").innerHTML = liste.length
+    ? `<span class="erreur">À associer : ${liste.map(c => esc(c.libelle) + " (" + (c.nature === "ARTICLES" ? "articles" : "mouvements") + ")").join(", ")}</span>`
+    : "✅ Tous les champs obligatoires sont associés.";
+  $("vers3").disabled = liste.length > 0;
+}
+
+$("retour1").onclick = () => aller(1);
+$("vers3").onclick = () => { afficherRegles(); aller(3); };
+
+/* ---------- Étape 3 : règles de lecture ---------- */
+
+function valeursColonne(code) {
+  const s = etat.champs[code];
+  if (!s?.colonne) return [];
+  const nature = code.startsWith("ARTICLE_") ? "ARTICLES" : "MOUVEMENTS";
+  return etat.apercus[nature].valeursDistinctes[s.colonne] || [];
+}
+
+function deviner(code) {
+  const c = normaliser(code);
+  const regles = [
+    [/^(101|102|103|105|122|161|501|511|521|531|561|20|18|13)$|recep|receipt|achat|purchase|entreeachat|grpo|poreceipt|output|completion|bonderecep/, "RECEPTION"],
+    [/^(201|221|231|241|251|261|281|291|60)$|consom|consum|issue|wip|sortieprod|kanban|productionline/, "CONSOMMATION"],
+    [/^(601|631|651|15|3|6)$|vente|sale|livraison|deliver|shipment|expedition|salesorder|bl/, "VENTE"],
+    [/^(301|303|305|309|311|313|315|321|341|343|411|641|643|67)$|transf|virement|move|subinventory/, "TRANSFERT"],
+    [/^(551|553|555|701|711|59)$|ajust|adjust|adjmt|invent|count|perte|loss|profit|correction|misc|divers|ecart/, "AJUSTEMENT"],
+  ];
+  for (const [motif, type] of regles) if (motif.test(c)) return type;
+  return null;
+}
+
+function afficherRegles() {
+  const quantites = valeursColonne("MOUVEMENT_QUANTITE");
+  const negatifs = quantites.some(v => /^\s*-|-\s*$/.test(v));
+  const avecSens = !!etat.champs.MOUVEMENT_SENS;
+  const deuxColonnes = !!etat.champs.MOUVEMENT_QUANTITE_SORTIE;
+  if (!etat.conventionSigne) etat.conventionSigne = avecSens ? "SELON_SENS" : negatifs ? "SIGNEE" : "SELON_TYPE";
+  const options = deuxColonnes
+    ? [["SIGNEE", "Deux colonnes entrée / sortie", "La quantité vaut « Quantité » − « Quantité sortie » ; rien d'autre à régler."]]
+    : [["SIGNEE", "Les quantités sont déjà signées", "Sorties négatives, entrées positives (ex. SAP MB51, Business Central)."
+          + (negatifs ? " <span class='badge'>des valeurs négatives ont été trouvées</span>" : "")],
+       ["SELON_TYPE", "Le signe dépend du type de mouvement", "Quantités toujours positives : réceptions = entrées, consommations et ventes = sorties."],
+       ["SELON_SENS", "Une colonne indique le sens", "Quantités positives et colonne « sens » (ex. SAP SHKZG : S = entrée, H = sortie)."
+          + (avecSens ? "" : " <span class='aide'>(associez d'abord le champ Sens à l'étape 2)</span>")]];
+  if (deuxColonnes) etat.conventionSigne = "SIGNEE";
+  $("choixSigne").innerHTML = options.map(([v, titre, aide]) => `<label><input type="radio" name="signe" value="${v}"
+      ${etat.conventionSigne === v ? "checked" : ""} ${v === "SELON_SENS" && !avecSens ? "disabled" : ""}>
+      <span><b>${titre}</b><br><span class="aide">${aide}</span></span></label>`).join("");
+  $("choixSigne").onchange = e => { etat.conventionSigne = e.target.value; afficherSens(); };
+  afficherSens();
+
+  // Dates : motif américain si le 2e nombre dépasse 12
+  const dates = valeursColonne("MOUVEMENT_DATE");
+  $("exDates").textContent = "ex. " + dates.slice(0, 3).join(" · ");
+  if (!etat.formatDate && dates.some(d => { const m = d.match(/^(\d{1,2})\/(\d{1,2})\/\d{4}/); return m && +m[2] > 12; })) etat.formatDate = "MM/dd/yyyy";
+  $("formatDate").value = etat.formatDate;
+  $("formatDate").onchange = e => { etat.formatDate = e.target.value; };
+  $("exNombres").textContent = "ex. " + quantites.slice(0, 4).join(" · ");
+  $("formatNombre").value = etat.formatNombre;
+  $("formatNombre").onchange = e => { etat.formatNombre = e.target.value; };
+  const codes = valeursColonne("ARTICLE_CODE");
+  if (!etat.base && codes.some(c => /^0+\d/.test(c))) etat.supprimerZerosCode = true;
+  $("exCodes").textContent = codes.length ? "ex. " + codes.slice(0, 3).join(" · ") : "";
+  $("zeros").checked = etat.supprimerZerosCode;
+  $("zeros").onchange = e => { etat.supprimerZerosCode = e.target.checked; };
+
+  // Types de mouvement
+  const valeursType = valeursColonne("MOUVEMENT_TYPE");
+  $("blocTypes").classList.toggle("cache", !etat.champs.MOUVEMENT_TYPE);
+  const choix = courant => Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === courant ? "selected" : ""}>${v}</option>`).join("");
+  $("tableTypes").innerHTML = valeursType.map(v => {
+    if (!etat.typesMouvement[v]) etat.typesMouvement[v] = deviner(v) || etat.typeParDefaut;
+    return `<tr><td><code>${esc(v)}</code></td><td><select data-code="${esc(v)}">${choix(etat.typesMouvement[v])}</select></td></tr>`;
+  }).join("") || `<tr><td colspan="2" class="aide">Aucune valeur lue dans la colonne type.</td></tr>`;
+  $("tableTypes").onchange = e => { etat.typesMouvement[e.target.dataset.code] = e.target.value; verifierRegles(); };
+  $("typeDefaut").innerHTML = choix(etat.typeParDefaut);
+  $("typeDefaut").onchange = e => { etat.typeParDefaut = e.target.value; };
+  verifierRegles();
+}
+
+function afficherSens() {
+  const visible = etat.conventionSigne === "SELON_SENS";
+  $("blocSens").classList.toggle("cache", !visible);
+  if (!visible) return;
+  const valeurs = valeursColonne("MOUVEMENT_SENS");
+  if (!etat.valeursSensEntree.length) etat.valeursSensEntree = valeurs.filter(v => /^(s|e|\+|in|entree|entrée|debit|d)$/i.test(v.trim()));
+  $("valeursSens").innerHTML = valeurs.map(v => `<label><input type="checkbox" value="${esc(v)}" ${etat.valeursSensEntree.includes(v) ? "checked" : ""}> ${esc(v)}</label>`).join("");
+  $("valeursSens").onchange = () => {
+    etat.valeursSensEntree = [...$("valeursSens").querySelectorAll("input:checked")].map(i => i.value);
+    verifierRegles();
+  };
+  verifierRegles();
+}
+
+function verifierRegles() {
+  const messages = [];
+  if (etat.champs.MOUVEMENT_TYPE) {
+    const demande = Object.values(etat.typesMouvement).filter(t => t === "CONSOMMATION" || t === "VENTE").length;
+    if (!demande) messages.push("aucun type n'est traduit en consommation ou vente : l'analyse ne verra aucune demande");
+  } else if (etat.conventionSigne === "SELON_TYPE") {
+    messages.push("sans colonne type, choisissez des quantités signées ou une colonne sens");
+  }
+  if (etat.conventionSigne === "SELON_SENS" && !etat.valeursSensEntree.length) messages.push("cochez au moins une valeur « entrée »");
+  $("m3").innerHTML = messages.length ? `<span class="erreur">Attention : ${messages.join(" ; ")}.</span>` : "✅ Règles cohérentes.";
+  if (!etat.champs.MOUVEMENT_TYPE && !messages.length) {
+    $("m3").innerHTML = "Sans colonne type, toutes les sorties seront comptées comme consommations.";
+  }
+}
+
+$("retour2").onclick = () => aller(2);
+$("vers4").onclick = () => { preparerEtape4(false); aller(4); };
+
+/* ---------- Étape 4 : enregistrement et import ---------- */
+
+function slug(texte) {
+  return normaliserLibre(texte).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "mon-erp";
+}
+function normaliserLibre(s) { return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+
+let mappingDirect = null;
+function preparerEtape4(direct) {
+  mappingDirect = direct ? etat.base : null;
+  $("libelle").disabled = $("identifiant").disabled = direct;
+  $("resultat").innerHTML = "";
+  if (direct) {
+    $("libelle").value = etat.base.libelle;
+    $("identifiant").value = etat.base.id;
+    $("importer").textContent = "Importer";
+  } else {
+    const libelle = etat.base && !etat.base.predefini ? etat.base.libelle : (etat.base ? etat.base.libelle + " (personnalisé)" : "Mon ERP");
+    $("libelle").value = $("libelle").value || libelle;
+    $("identifiant").value = etat.base && !etat.base.predefini ? etat.base.id : slug($("libelle").value);
+    $("importer").textContent = "Enregistrer et importer";
+  }
+}
+$("libelle").oninput = () => { if (!mappingDirect && !(etat.base && !etat.base.predefini)) $("identifiant").value = slug($("libelle").value); };
+$("retour3").onclick = () => aller(mappingDirect ? 1 : 3);
+
+function construireMapping() {
+  const id = $("identifiant").value.trim();
+  const existant = etat.mappings.find(m => m.id === id);
+  if (existant?.predefini) throw new Error(`« ${id} » est un mapping fourni avec koob : choisissez un autre identifiant.`);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error("Identifiant : lettres minuscules, chiffres et tirets uniquement.");
+  return {
+    id, libelle: $("libelle").value.trim() || id, description: "Créé avec l'assistant d'import le " + new Date().toLocaleDateString("fr-FR") + ".",
+    predefini: false, champs: etat.champs, formatDate: etat.formatDate || null,
+    typesMouvement: etat.champs.MOUVEMENT_TYPE ? etat.typesMouvement : {}, typeParDefaut: etat.typeParDefaut,
+    conventionSigne: etat.conventionSigne, valeursSensEntree: etat.valeursSensEntree,
+    supprimerZerosCode: etat.supprimerZerosCode, formatNombre: etat.formatNombre,
+  };
+}
+
+$("importer").onclick = async () => {
+  const bouton = $("importer");
+  $("m4").textContent = "";
+  bouton.disabled = true;
+  try {
+    let id;
+    if (mappingDirect) {
+      id = mappingDirect.id;
+    } else {
+      const mapping = construireMapping();
+      bouton.textContent = "Enregistrement…";
+      await api("/api/mappings/" + encodeURIComponent(mapping.id), {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mapping) });
+      id = mapping.id;
+    }
+    bouton.textContent = "Import en cours…";
+    const donnees = new FormData();
+    donnees.append("mapping", id);
+    donnees.append("articles", etat.fichiers.ARTICLES);
+    donnees.append("mouvements", etat.fichiers.MOUVEMENTS);
+    const bilan = await api("/api/imports", { method: "POST", body: donnees });
+    const total = bilan.nbArticles + bilan.nbMouvements + bilan.nbRejets;
+    $("resultat").innerHTML = `
+      <div class="bilan">
+        <div><span class="aide">Articles importés</span><b>${bilan.nbArticles.toLocaleString("fr-FR")}</b></div>
+        <div><span class="aide">Mouvements importés</span><b>${bilan.nbMouvements.toLocaleString("fr-FR")}</b></div>
+        <div><span class="aide">Lignes rejetées</span><b class="${bilan.nbRejets ? "erreur" : ""}">${bilan.nbRejets.toLocaleString("fr-FR")}</b>
+          <span class="aide">${total ? (100 * bilan.nbRejets / total).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %" : ""}</span></div>
+      </div>
+      ${bilan.rejets.length ? `<details ${bilan.nbRejets > bilan.nbMouvements / 10 ? "open" : ""}><summary>Voir les rejets</summary><table>
+        <thead><tr><th>Fichier</th><th>Ligne</th><th>Motif</th></tr></thead><tbody>
+        ${bilan.rejets.slice(0, 20).map(r => `<tr><td>${esc(r.fichier)}</td><td>${r.ligne}</td><td>${esc(r.motif)}</td></tr>`).join("")}
+        </tbody></table><p class="aide">Beaucoup de rejets ? Revenez à l'étape 3 (format des dates, séparateur décimal) puis réimportez.</p></details>` : ""}
+      <p style="margin-top:14px"><a href="/"><b>Voir l'analyse ABC/XYZ →</b></a></p>`;
+    bouton.textContent = "Réimporter";
+    etat.mappings = await api("/api/mappings");
+  } catch (e) {
+    $("m4").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
+    bouton.textContent = mappingDirect ? "Importer" : "Enregistrer et importer";
+  } finally {
+    bouton.disabled = false;
+  }
+};
+
+/* ---------- Démarrage ---------- */
+
+(async () => {
+  try {
+    const [modele, mappings] = await Promise.all([api("/api/modele-interne"), api("/api/mappings")]);
+    etat.modele = modele.champs;
+    etat.mappings = mappings;
+  } catch (e) {
+    $("m1").innerHTML = `<span class="erreur">Serveur koob injoignable : ${esc(e.message)}</span>`;
+  }
+  aller(1);
+})();
+</script>
+</body>
+</html>

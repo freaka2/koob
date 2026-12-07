@@ -63,4 +63,19 @@ class ServiceMappingTest {
                 Map.of(), null, null, Set.of(), false, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("incomplet");
     }
+
+    @Test
+    void reconnait_les_en_tetes_anglais_et_d_autres_erp() {
+        Tableau bc = Doublures.tableau("bc", List.of("Posting Date", "Entry Type", "Item No.", "Location Code", "Quantity"));
+        assertThat(ServiceMapping.proposer(bc, ChampCible.de(NatureFichier.MOUVEMENTS))).containsAllEntriesOf(Map.of(
+                ChampCible.MOUVEMENT_ARTICLE, "Item No.", ChampCible.MOUVEMENT_DATE, "Posting Date",
+                ChampCible.MOUVEMENT_TYPE, "Entry Type", ChampCible.MOUVEMENT_MAGASIN, "Location Code",
+                ChampCible.MOUVEMENT_QUANTITE, "Quantity"));
+
+        Tableau odoo = Doublures.tableau("odoo", List.of("Référence interne", "Nom", "Catégorie de produit", "Coût", "Quantité en stock"));
+        assertThat(ServiceMapping.proposer(odoo, ChampCible.de(NatureFichier.ARTICLES))).containsAllEntriesOf(Map.of(
+                ChampCible.ARTICLE_CODE, "Référence interne", ChampCible.ARTICLE_DESIGNATION, "Nom",
+                ChampCible.ARTICLE_FAMILLE, "Catégorie de produit", ChampCible.ARTICLE_PRIX, "Coût",
+                ChampCible.ARTICLE_STOCK, "Quantité en stock"));
+    }
 }
