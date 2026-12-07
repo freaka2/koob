@@ -1,0 +1,67 @@
+package com.koob.domaine.modele.analyse;
+
+import com.koob.domaine.modele.analyse.Parametrage.Emplacement;
+import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
+
+/**
+ * Résultat de l'analyse pour un article : classement, paramètres actuels, paramètres cibles et gains.
+ *
+ * @param partValeurCumulee   part cumulée du critère ABC jusqu'à cet article inclus (courbe de Pareto), en %
+ * @param coefficientVariation écart-type / moyenne de la demande par maille ; nul si pas de consommation
+ * @param stockFinal          stock en fin de période (relevé dans l'ERP, ou reconstitué)
+ * @param stockEstime         vrai si le stock a été reconstitué faute de stock actuel dans l'extraction
+ */
+public record AnalyseArticle(String code, String site, String designation, String famille, String unite, double prix,
+                             String classeAbc, String classeXyz, String segment, double partValeurCumulee,
+                             double consommationAnnuelle, double valeurConsommationAnnuelle,
+                             Double coefficientVariation, int nbSorties, boolean sansConsommation,
+                             double stockFinal, boolean stockEstime, String magasinActuel,
+                             Parametres actuel, String sourceLotActuel, String sourceSecuriteActuelle,
+                             Parametres cible, String politique, MethodeLot methode, double tauxService,
+                             Emplacement emplacementCible, double pointCommande, double stockMaxCible,
+                             Gains gains) {
+
+    /**
+     * Paramètres de gestion d'un article, actuels ou cibles.
+     *
+     * @param tailleLot       quantité par réception ; nulle si inconnue
+     * @param frequenceAn     réceptions (ou commandes) par an
+     * @param stockSecurite   stock de sécurité ; nul si inconnu
+     * @param stockMoyen      stock moyen en quantité
+     * @param couvertureJours stock moyen / consommation journalière, en jours ouvrés ; nulle sans consommation
+     * @param coutPossession  coût annuel de possession du stock moyen, en euros
+     * @param coutPassation   coût annuel des commandes, en euros
+     */
+    public record Parametres(Double tailleLot, double frequenceAn, Double stockSecurite, double stockMoyen,
+                             Double couvertureJours, double coutPossession, double coutPassation) {
+
+        public double coutTotal() {
+            return coutPossession + coutPassation;
+        }
+    }
+
+    /**
+     * Gains attendus en passant aux paramètres cibles.
+     *
+     * @param surstockQuantite    stock final au-delà du stock maximal cible (sécurité + lot)
+     * @param surstockValeur      valeur de ce surstock, immobilisée sans nécessité
+     * @param economieSurstockAn  coût annuel de possession évité en résorbant le surstock
+     * @param economiePossession  baisse du coût de possession du stock moyen (négative si la cible stocke plus)
+     * @param economiePassation   baisse du coût des commandes (négative si la cible commande plus souvent)
+     * @param gainAnnuel          économie annuelle totale (possession + passation)
+     * @param tresorerieLiberee   baisse de la valeur du stock moyen, ponctuelle
+     * @param dormant             stock sans aucune consommation sur la période
+     */
+    public record Gains(double surstockQuantite, double surstockValeur, double economieSurstockAn,
+                        double economiePossession, double economiePassation, double gainAnnuel,
+                        double tresorerieLiberee, boolean dormant) {
+
+        /** Seuils de matérialité : en dessous, changer le paramétrage ne vaut pas l'effort. */
+        public static final double SURSTOCK_SIGNIFICATIF = 500;
+        public static final double GAIN_SIGNIFICATIF = 100;
+
+        public boolean aModifier() {
+            return surstockValeur >= SURSTOCK_SIGNIFICATIF || gainAnnuel >= GAIN_SIGNIFICATIF;
+        }
+    }
+}

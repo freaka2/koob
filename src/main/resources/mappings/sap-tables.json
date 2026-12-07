@@ -1,0 +1,31 @@
+{
+  "id": "sap-tables",
+  "libelle": "SAP — tables MSEG + MARA/MBEW (noms techniques)",
+  "description": "Extraction directe des tables (SE16N, requête SQ01...) : quantités MENGE non signées, sens donné par SHKZG (S = entrée, H = sortie).",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "MATNR" },
+    "ARTICLE_SITE": { "colonne": "WERKS" },
+    "ARTICLE_DESIGNATION": { "colonne": "MAKTX" },
+    "ARTICLE_UNITE": { "colonne": "MEINS" },
+    "ARTICLE_FAMILLE": { "colonne": "MATKL" },
+    "ARTICLE_PRIX": { "colonne": "STPRS" },
+    "ARTICLE_UNITE_PRIX": { "colonne": "PEINH" },
+    "ARTICLE_STOCK": { "colonne": "LABST" },
+    "ARTICLE_DELAI": { "colonne": "PLIFZ" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "EISBE" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "BSTFE" },
+    "MOUVEMENT_ARTICLE": { "colonne": "MATNR" },
+    "MOUVEMENT_SITE": { "colonne": "WERKS" },
+    "MOUVEMENT_MAGASIN": { "colonne": "LGORT" },
+    "MOUVEMENT_DATE": { "colonne": "BUDAT_MKPF" },
+    "MOUVEMENT_TYPE": { "colonne": "BWART" },
+    "MOUVEMENT_QUANTITE": { "colonne": "MENGE" },
+    "MOUVEMENT_SENS": { "colonne": "SHKZG" }
+  },
+  "typesMouvement": { "101": "RECEPTION", "102": "RECEPTION", "103": "RECEPTION", "104": "RECEPTION", "105": "RECEPTION", "106": "RECEPTION", "122": "RECEPTION", "123": "RECEPTION", "161": "RECEPTION", "162": "RECEPTION", "501": "RECEPTION", "502": "RECEPTION", "511": "RECEPTION", "512": "RECEPTION", "521": "RECEPTION", "522": "RECEPTION", "531": "RECEPTION", "532": "RECEPTION", "561": "RECEPTION", "562": "RECEPTION", "201": "CONSOMMATION", "202": "CONSOMMATION", "221": "CONSOMMATION", "222": "CONSOMMATION", "231": "CONSOMMATION", "232": "CONSOMMATION", "241": "CONSOMMATION", "242": "CONSOMMATION", "251": "CONSOMMATION", "252": "CONSOMMATION", "261": "CONSOMMATION", "262": "CONSOMMATION", "281": "CONSOMMATION", "282": "CONSOMMATION", "291": "CONSOMMATION", "292": "CONSOMMATION", "601": "VENTE", "602": "VENTE", "631": "VENTE", "632": "VENTE", "651": "VENTE", "652": "VENTE", "301": "TRANSFERT", "302": "TRANSFERT", "303": "TRANSFERT", "304": "TRANSFERT", "305": "TRANSFERT", "306": "TRANSFERT", "309": "TRANSFERT", "310": "TRANSFERT", "311": "TRANSFERT", "312": "TRANSFERT", "313": "TRANSFERT", "314": "TRANSFERT", "315": "TRANSFERT", "316": "TRANSFERT", "321": "TRANSFERT", "322": "TRANSFERT", "341": "TRANSFERT", "342": "TRANSFERT", "343": "TRANSFERT", "344": "TRANSFERT", "411": "TRANSFERT", "412": "TRANSFERT", "641": "TRANSFERT", "642": "TRANSFERT", "643": "TRANSFERT", "644": "TRANSFERT", "551": "AJUSTEMENT", "552": "AJUSTEMENT", "553": "AJUSTEMENT", "554": "AJUSTEMENT", "555": "AJUSTEMENT", "556": "AJUSTEMENT", "701": "AJUSTEMENT", "702": "AJUSTEMENT", "711": "AJUSTEMENT", "712": "AJUSTEMENT" },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SELON_SENS",
+  "valeursSensEntree": ["S"],
+  "supprimerZerosCode": true,
+  "formatNombre": "POINT_DECIMAL"
+}

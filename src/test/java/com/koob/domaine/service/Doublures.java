@@ -1,0 +1,149 @@
+package com.koob.domaine.service;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.MouvementStock;
+import com.koob.domaine.modele.Tableau;
+import com.koob.domaine.modele.mapping.ChampCible;
+import com.koob.domaine.modele.mapping.ConventionSigne;
+import com.koob.domaine.modele.mapping.Mapping;
+import com.koob.domaine.modele.mapping.SourceChamp;
+import com.koob.domaine.modele.cube.EtatEntrepot;
+import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.port.sortant.DepotMappings;
+import com.koob.domaine.port.sortant.EntrepotCube;
+
+import com.koob.domaine.modele.CleArticle;
+import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.analyse.FluxJournalier;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+
+/** Doublures en mémoire des ports sortants, pour tester le domaine sans infrastructure. */
+final class Doublures {
+
+    private Doublures() {
+    }
+
+    @SafeVarargs
+    static Tableau tableau(String nom, List<String> entetes, List<String>... lignes) {
+        List<Tableau.Ligne> liste = new ArrayList<>();
+        for (int i = 0; i < lignes.length; i++) {
+            liste.add(new Tableau.Ligne(i + 2L, lignes[i]));
+        }
+        return new Tableau(nom, entetes, liste);
+    }
+
+    /** Articles : Code, Prix ; mouvements : Code, Date, Qte ; site fixe 1000 ; quantités signées. */
+    static Mapping mappingSimple() {
+        Map<ChampCible, SourceChamp> champs = new LinkedHashMap<>();
+        champs.put(ChampCible.ARTICLE_CODE, SourceChamp.colonne("Code"));
+        champs.put(ChampCible.ARTICLE_SITE, SourceChamp.fixe("1000"));
+        champs.put(ChampCible.ARTICLE_PRIX, SourceChamp.colonne("Prix"));
+        champs.put(ChampCible.MOUVEMENT_ARTICLE, SourceChamp.colonne("Code"));
+        champs.put(ChampCible.MOUVEMENT_SITE, SourceChamp.fixe("1000"));
+        champs.put(ChampCible.MOUVEMENT_DATE, SourceChamp.colonne("Date"));
+        champs.put(ChampCible.MOUVEMENT_QUANTITE, SourceChamp.colonne("Qte"));
+        return new Mapping("simple", "Simple", null, false, champs, null, Map.of(), null, ConventionSigne.SIGNEE,
+                Set.of(), false, null);
+    }
+
+    static final class Depot implements DepotMappings {
+        final Map<String, Mapping> mappings = new LinkedHashMap<>();
+
+        Depot(Mapping... initiaux) {
+            Arrays.stream(initiaux).forEach(m -> mappings.put(m.id(), m));
+        }
+
+        @Override
+        public List<Mapping> lister() {
+            return List.copyOf(mappings.values());
+        }
+
+        @Override
+        public Optional<Mapping> obtenir(String id) {
+            return Optional.ofNullable(mappings.get(id));
+        }
+
+        @Override
+        public void enregistrer(Mapping mapping) {
+            mappings.put(mapping.id(), mapping);
+        }
+
+        @Override
+        public void supprimer(String id) {
+            mappings.remove(id);
+        }
+    }
+
+    static final class Entrepot implements EntrepotCube {
+        List<Article> articles = new ArrayList<>();
+        List<MouvementStock> mouvements = new ArrayList<>();
+        int remplacements;
+
+        @Override
+        public void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
+            this.articles = articles;
+            this.mouvements = mouvements;
+            remplacements++;
+        }
+
+        @Override
+        public ResultatCube interroger(RequeteCube requete) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public EtatEntrepot etat() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Article> articles() {
+            return articles;
+        }
+
+        /** Agrège les mouvements en mémoire, comme le ferait l'entrepôt réel. */
+        @Override
+        public void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) {
+            Map<CleArticle, Map<LocalDate, List<MouvementStock>>> parJour = new TreeMap<>(
+                    Comparator.comparing(CleArticle::code).thenComparing(CleArticle::site));
+            mouvements.forEach(m -> parJour.computeIfAbsent(m.cleArticle(), c -> new TreeMap<>())
+                    .computeIfAbsent(m.date(), d -> new ArrayList<>()).add(m));
+            parJour.forEach((cle, jours) -> jours.forEach((date, liste) -> {
+                double net = 0, conso = 0, recu = 0;
+                int nbRec = 0, nbSorties = 0;
+                for (MouvementStock m : liste) {
+                    double q = m.quantite().doubleValue();
+                    net += q;
+                    if (m.type() == TypeMouvement.CONSOMMATION || m.type() == TypeMouvement.VENTE) {
+                        conso -= q;
+                        if (q < 0) {
+                            nbSorties++;
+                        }
+                    }
+                    if (m.type() == TypeMouvement.RECEPTION && q > 0) {
+                        recu += q;
+                        nbRec++;
+                    }
+                }
+                consommateur.accept(new FluxJournalier(cle, date, net, conso, recu, nbRec, nbSorties));
+            }));
+        }
+
+        @Override
+        public Map<CleArticle, String> magasinsDeConsommation() {
+            return Map.of();
+        }
+    }
+}

@@ -1,0 +1,100 @@
+package com.koob.domaine.modele.analyse;
+
+import com.koob.domaine.modele.analyse.Parametrage.CritereAbc;
+import com.koob.domaine.modele.analyse.Parametrage.Emplacement;
+import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
+import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
+import com.koob.domaine.modele.analyse.Parametrage.PolitiqueCible;
+import com.koob.domaine.modele.analyse.Parametrage.Seuil;
+
+import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Tout ce que l'utilisateur peut régler dans l'analyse : ses classes ABC et XYZ, la période,
+ * les paramètres économiques et la politique cible de chaque segment.
+ *
+ * @param tauxPossession   coût annuel de possession, en fraction de la valeur du stock (ex. 0,20)
+ * @param coutCommande     coût de passation d'une commande ou d'un lancement, en euros
+ * @param delaiDefautJours délai d'appro (jours calendaires) des articles qui n'en ont pas
+ * @param politiques       politique par segment, clé = classe ABC + classe XYZ (ex. « AX »)
+ * @param plancherEconomique la taille de lot cible ne descend jamais sous la quantité économique :
+ *                           un réappro plus fréquent coûterait plus en commandes qu'il ne fait gagner en stock
+ */
+public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List<Seuil> classesXyz, MailleTemps maille,
+                                LocalDate du, LocalDate au, double tauxPossession, double coutCommande,
+                                int delaiDefautJours, Map<String, PolitiqueCible> politiques,
+                                boolean plancherEconomique) {
+
+    /** Appliquée aux segments sans politique explicite (classes personnalisées). */
+    public static final PolitiqueCible POLITIQUE_PAR_DEFAUT =
+            new PolitiqueCible("Quantité économique + stock de sécurité", MethodeLot.EOQ, null, 0.95, Emplacement.MAGASIN);
+
+    public ParametresAnalyse {
+        critere = critere == null ? CritereAbc.VALEUR : critere;
+        maille = maille == null ? MailleTemps.MOIS : maille;
+        classesAbc = verifierClasses(classesAbc, "ABC", 100.0);
+        classesXyz = verifierClasses(classesXyz, "XYZ", null);
+        if (du != null && au != null && du.isAfter(au)) {
+            throw new IllegalArgumentException("La date de début est après la date de fin");
+        }
+        if (tauxPossession <= 0 || tauxPossession > 1) {
+            throw new IllegalArgumentException("Le taux de possession doit être compris entre 0 et 100 %");
+        }
+        if (coutCommande < 0) {
+            throw new IllegalArgumentException("Le coût de commande ne peut pas être négatif");
+        }
+        if (delaiDefautJours <= 0) {
+            throw new IllegalArgumentException("Le délai par défaut doit être positif");
+        }
+        politiques = politiques == null ? Map.of() : Map.copyOf(politiques);
+    }
+
+    public PolitiqueCible politique(String segment) {
+        return politiques.getOrDefault(segment, POLITIQUE_PAR_DEFAUT);
+    }
+
+    /** Matrice 3 × 3 classique, à adapter par l'utilisateur. */
+    public static ParametresAnalyse parDefaut() {
+        Map<String, PolitiqueCible> p = new LinkedHashMap<>();
+        p.put("AX", new PolitiqueCible("Kanban, flux tiré hebdomadaire", MethodeLot.COUVERTURE, 5, 0.97, Emplacement.BORD_DE_LIGNE));
+        p.put("AY", new PolitiqueCible("Réappro bimensuelle sur prévision", MethodeLot.COUVERTURE, 10, 0.95, Emplacement.BORD_DE_LIGNE));
+        p.put("AZ", new PolitiqueCible("Commande à la demande (MRP)", MethodeLot.LOT_POUR_LOT, null, 0.90, Emplacement.MAGASIN));
+        p.put("BX", new PolitiqueCible("Quantité économique, point de commande", MethodeLot.EOQ, null, 0.97, Emplacement.BORD_DE_LIGNE));
+        p.put("BY", new PolitiqueCible("Quantité économique + stock de sécurité", MethodeLot.EOQ, null, 0.95, Emplacement.MAGASIN));
+        p.put("BZ", new PolitiqueCible("MRP, stock de sécurité réduit", MethodeLot.LOT_POUR_LOT, null, 0.90, Emplacement.MAGASIN));
+        p.put("CX", new PolitiqueCible("Gros lots économiques", MethodeLot.EOQ, null, 0.99, Emplacement.MAGASIN));
+        p.put("CY", new PolitiqueCible("Double bac", MethodeLot.COUVERTURE, 40, 0.98, Emplacement.MAGASIN));
+        // Articles peu coûteux : commander à chaque besoin coûterait plus en passation qu'en stock.
+        p.put("CZ", new PolitiqueCible("Lot économique, revue d'obsolescence", MethodeLot.EOQ, null, 0.90, Emplacement.MAGASIN));
+        return new ParametresAnalyse(CritereAbc.VALEUR,
+                List.of(new Seuil("A", 80.0), new Seuil("B", 95.0), new Seuil("C", null)),
+                List.of(new Seuil("X", 0.5), new Seuil("Y", 1.0), new Seuil("Z", null)),
+                MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true);
+    }
+
+    /** Classes non vides, noms uniques, bornes croissantes ; la dernière prend tout le reste. */
+    private static List<Seuil> verifierClasses(List<Seuil> classes, String nom, Double borneFinale) {
+        if (classes == null || classes.isEmpty()) {
+            throw new IllegalArgumentException("Au moins une classe " + nom + " est nécessaire");
+        }
+        if (new HashSet<>(classes.stream().map(Seuil::classe).toList()).size() != classes.size()) {
+            throw new IllegalArgumentException("Les classes " + nom + " doivent avoir des noms distincts");
+        }
+        double precedente = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < classes.size() - 1; i++) {
+            Double borne = classes.get(i).borne();
+            if (borne == null || borne <= precedente) {
+                throw new IllegalArgumentException("Les bornes " + nom + " doivent être renseignées et croissantes");
+            }
+            precedente = borne;
+        }
+        Seuil derniere = classes.getLast();
+        List<Seuil> resultat = new java.util.ArrayList<>(classes.subList(0, classes.size() - 1));
+        resultat.add(new Seuil(derniere.classe(), borneFinale));
+        return List.copyOf(resultat);
+    }
+}

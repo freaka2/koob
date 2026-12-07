@@ -1,0 +1,166 @@
+package com.koob.domaine.service;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Ce que les mouvements d'un article disent de sa gestion passée sur la période analysée :
+ * stock jour par jour, consommation, réceptions, régularité de la demande.
+ *
+ * <p>Le stock d'un jour = stock final − somme des mouvements postérieurs. Le stock final est celui de
+ * l'extraction ; s'il est absent, on le choisit pour que le stock le plus bas de l'historique soit nul
+ * (hypothèse prudente : on ne descend jamais sous zéro).</p>
+ */
+final class HistoriqueArticle {
+
+    private static final double EPSILON = 1e-9;
+
+    final Article article;
+    final double prix;
+    final boolean stockEstime;
+
+    private final LocalDate[] dates;
+    private final double[] niveaux;
+    private final double niveauInitial;
+
+    final Map<LocalDate, Double> consoParJour = new HashMap<>();
+    double consoTotale;
+    int nbSorties;
+    int nbJoursAvecConso;
+    int nbReceptions;
+    double qteRecue;
+    double stockMoyen;
+    Double stockAvantReception;
+    double stockFinal;
+    int nbMailles;
+    double moyenneMaille;
+    double ecartTypeMaille;
+
+    HistoriqueArticle(Article article, List<FluxJournalier> flux, LocalDate du, LocalDate au, MailleTemps maille) {
+        this.article = article;
+        this.prix = article.prixUnitaire().doubleValue();
+        int n = flux.size();
+        dates = new LocalDate[n];
+        niveaux = new double[n];
+
+        double[] apres = new double[n];
+        double cumul = 0;
+        for (int i = n - 1; i >= 0; i--) {
+            apres[i] = cumul;
+            cumul += flux.get(i).net();
+        }
+        double totalNet = cumul;
+        double fin;
+        if (article.stockActuel() != null) {
+            fin = article.stockActuel().doubleValue();
+            stockEstime = false;
+        } else {
+            double plusBas = -totalNet;
+            for (double a : apres) {
+                plusBas = Math.min(plusBas, -a);
+            }
+            fin = -plusBas;
+            stockEstime = true;
+        }
+        for (int i = 0; i < n; i++) {
+            dates[i] = flux.get(i).date();
+            niveaux[i] = fin - apres[i];
+        }
+        niveauInitial = fin - totalNet;
+
+        double sommeAvantReception = 0;
+        for (FluxJournalier f : flux) {
+            if (f.date().isBefore(du) || f.date().isAfter(au)) {
+                continue;
+            }
+            consoTotale += f.consommation();
+            nbSorties += f.nbSorties();
+            if (f.consommation() > EPSILON) {
+                consoParJour.merge(f.date(), f.consommation(), Double::sum);
+                nbJoursAvecConso++;
+            }
+            if (f.nbReceptions() > 0) {
+                nbReceptions += f.nbReceptions();
+                qteRecue += f.recu();
+                sommeAvantReception += Math.max(0, niveau(f.date().minusDays(1)));
+            }
+        }
+        consoTotale = Math.max(0, consoTotale);
+        stockAvantReception = nbReceptions == 0 ? null : sommeAvantReception / joursDeReception(flux, du, au);
+
+        double somme = 0;
+        int jours = 0;
+        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
+            somme += Math.max(0, niveau(d));
+            jours++;
+        }
+        stockMoyen = jours == 0 ? 0 : somme / jours;
+        stockFinal = Math.max(0, niveau(au));
+        calculerMailles(du, au, maille);
+    }
+
+    /** Stock en fin de journée. */
+    double niveau(LocalDate jour) {
+        int index = Arrays.binarySearch(dates, jour);
+        if (index < 0) {
+            index = -index - 2;
+        }
+        return index < 0 ? niveauInitial : niveaux[index];
+    }
+
+    boolean sansConsommation() {
+        return consoTotale <= EPSILON;
+    }
+
+    private static int joursDeReception(List<FluxJournalier> flux, LocalDate du, LocalDate au) {
+        return (int) flux.stream()
+                .filter(f -> f.nbReceptions() > 0 && !f.date().isBefore(du) && !f.date().isAfter(au))
+                .count();
+    }
+
+    private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
+        Map<Object, Double> parMaille = new LinkedHashMap<>();
+        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
+            parMaille.merge(cle(d, maille), consoParJour.getOrDefault(d, 0.0), Double::sum);
+        }
+        nbMailles = parMaille.size();
+        if (nbMailles == 0) {
+            return;
+        }
+        double somme = 0;
+        for (double v : parMaille.values()) {
+            somme += Math.max(0, v);
+        }
+        moyenneMaille = somme / nbMailles;
+        if (nbMailles < 2) {
+            return;
+        }
+        double carres = 0;
+        for (double v : parMaille.values()) {
+            carres += Math.pow(Math.max(0, v) - moyenneMaille, 2);
+        }
+        ecartTypeMaille = Math.sqrt(carres / (nbMailles - 1));
+    }
+
+    private static Object cle(LocalDate jour, MailleTemps maille) {
+        return maille == MailleTemps.SEMAINE
+                ? jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                : YearMonth.from(jour);
+    }
+
+    /** Coefficient de variation de la demande par maille ; nul sans consommation. */
+    Double coefficientVariation() {
+        return moyenneMaille <= EPSILON ? null : ecartTypeMaille / moyenneMaille;
+    }
+}

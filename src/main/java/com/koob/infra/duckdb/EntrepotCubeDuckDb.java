@@ -1,0 +1,327 @@
+package com.koob.infra.duckdb;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.CleArticle;
+import com.koob.domaine.modele.MouvementStock;
+import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.cube.CelluleCube;
+import com.koob.domaine.modele.cube.Dimension;
+import com.koob.domaine.modele.cube.EtatEntrepot;
+import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.port.sortant.EntrepotCube;
+import org.duckdb.DuckDBAppender;
+import org.duckdb.DuckDBConnection;
+
+import java.math.RoundingMode;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.function.Consumer;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Entrepôt en étoile sur DuckDB (base fichier locale, ou en mémoire avec l'URL {@code jdbc:duckdb:}) :
+ * table de faits {@code fait_mouvement} et dimension {@code dim_article}.
+ * Les cubes sont calculés à la demande par GROUP BY / ROLLUP, le moteur colonnaire de DuckDB
+ * rendant inutile la pré-agrégation à ces volumes.
+ */
+public final class EntrepotCubeDuckDb implements EntrepotCube, AutoCloseable {
+
+    private static final int TAILLE_LOT = 10_000;
+    private static final String COLONNES_ARTICLE =
+            "code, site, designation, unite, famille, prix_unitaire, stock_actuel, delai_jours, stock_securite, taille_lot";
+
+    /** Expressions SQL des dimensions : construites uniquement à partir de l'énumération, jamais d'une saisie. */
+    private static final Map<Dimension, String> EXPRESSIONS = new EnumMap<>(Map.of(
+            Dimension.ARTICLE, "m.code_article",
+            Dimension.FAMILLE, "coalesce(a.famille, '(sans famille)')",
+            Dimension.SITE, "m.site",
+            Dimension.MAGASIN, "coalesce(m.magasin, '(sans magasin)')",
+            Dimension.TYPE_MOUVEMENT, "m.type",
+            Dimension.ANNEE, "CAST(year(m.date_mvt) AS VARCHAR)",
+            Dimension.MOIS, "strftime(m.date_mvt, '%Y-%m')"));
+
+    private final Connection connexion;
+
+    public EntrepotCubeDuckDb(String urlJdbc) {
+        try {
+            this.connexion = DriverManager.getConnection(urlJdbc);
+            creerSchema();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Ouverture de la base DuckDB impossible : " + urlJdbc, e);
+        }
+    }
+
+    private void creerSchema() throws SQLException {
+        try (Statement st = connexion.createStatement()) {
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS dim_article (
+                        code          VARCHAR NOT NULL,
+                        site          VARCHAR NOT NULL,
+                        designation   VARCHAR,
+                        unite         VARCHAR,
+                        famille       VARCHAR,
+                        prix_unitaire DECIMAL(18, 6) NOT NULL)""");
+            // Colonnes ajoutées après la première version : migration des bases existantes.
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS stock_actuel DECIMAL(18, 3)");
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS delai_jours INTEGER");
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS stock_securite DECIMAL(18, 3)");
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS taille_lot DECIMAL(18, 3)");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS fait_mouvement (
+                        code_article VARCHAR NOT NULL,
+                        site         VARCHAR NOT NULL,
+                        magasin      VARCHAR,
+                        date_mvt     DATE NOT NULL,
+                        type         VARCHAR NOT NULL,
+                        code_origine VARCHAR,
+                        quantite     DECIMAL(18, 3) NOT NULL)""");
+        }
+    }
+
+    @Override
+    public synchronized void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
+        try {
+            connexion.setAutoCommit(false);
+            try (Statement st = connexion.createStatement()) {
+                st.execute("DELETE FROM fait_mouvement");
+                st.execute("DELETE FROM dim_article");
+            }
+            try (PreparedStatement ps = connexion.prepareStatement(
+                    "INSERT INTO dim_article (" + COLONNES_ARTICLE + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                int n = 0;
+                for (Article a : articles) {
+                    ps.setString(1, a.code());
+                    ps.setString(2, a.site());
+                    ps.setString(3, a.designation());
+                    ps.setString(4, a.unite());
+                    ps.setString(5, a.famille());
+                    ps.setBigDecimal(6, a.prixUnitaire());
+                    ps.setBigDecimal(7, a.stockActuel());
+                    if (a.delaiJours() == null) {
+                        ps.setNull(8, Types.INTEGER);
+                    } else {
+                        ps.setInt(8, a.delaiJours());
+                    }
+                    ps.setBigDecimal(9, a.stockSecurite());
+                    ps.setBigDecimal(10, a.tailleLot());
+                    ps.addBatch();
+                    if (++n % TAILLE_LOT == 0) {
+                        ps.executeBatch();
+                    }
+                }
+                ps.executeBatch();
+            }
+            // L'appender DuckDB écrit par blocs colonnaires : des centaines de milliers de lignes par seconde,
+            // là où un INSERT par ligne plafonne à quelques milliers.
+            try (DuckDBAppender appender = connexion.unwrap(DuckDBConnection.class)
+                    .createAppender(DuckDBConnection.DEFAULT_SCHEMA, "fait_mouvement")) {
+                for (MouvementStock m : mouvements) {
+                    appender.beginRow();
+                    appender.append(m.codeArticle());
+                    appender.append(m.site());
+                    texteOuNull(appender, m.magasin());
+                    appender.append(m.date());
+                    appender.append(m.type().name());
+                    texteOuNull(appender, m.codeOrigine());
+                    appender.append(m.quantite().setScale(3, RoundingMode.HALF_UP));
+                    appender.endRow();
+                }
+            }
+            connexion.commit();
+        } catch (SQLException e) {
+            annuler();
+            throw new IllegalStateException("Chargement de l'entrepôt DuckDB impossible", e);
+        } finally {
+            retablirAutoCommit();
+        }
+    }
+
+    @Override
+    public synchronized ResultatCube interroger(RequeteCube requete) {
+        List<Dimension> dimensions = requete.dimensions();
+        List<String> expressions = dimensions.stream().map(EXPRESSIONS::get).toList();
+        List<String> parametres = new ArrayList<>();
+
+        StringBuilder sql = new StringBuilder("SELECT ");
+        for (int i = 0; i < expressions.size(); i++) {
+            sql.append(expressions.get(i)).append(" AS d").append(i).append(", ");
+        }
+        sql.append("""
+                coalesce(sum(m.quantite), 0) AS quantite,
+                coalesce(round(sum(m.quantite * a.prix_unitaire), 2), 0) AS valeur,
+                count(*) AS nb
+                FROM fait_mouvement m
+                LEFT JOIN dim_article a ON a.code = m.code_article AND a.site = m.site
+                WHERE 1 = 1""");
+        if (!requete.types().isEmpty()) {
+            sql.append(" AND m.type IN (")
+                    .append(requete.types().stream().map(t -> "?").collect(Collectors.joining(", ")))
+                    .append(')');
+            requete.types().stream().map(TypeMouvement::name).sorted().forEach(parametres::add);
+        }
+        if (requete.du() != null) {
+            sql.append(" AND m.date_mvt >= CAST(? AS DATE)");
+            parametres.add(requete.du().toString());
+        }
+        if (requete.au() != null) {
+            sql.append(" AND m.date_mvt <= CAST(? AS DATE)");
+            parametres.add(requete.au().toString());
+        }
+        if (!expressions.isEmpty()) {
+            String liste = String.join(", ", expressions);
+            sql.append(requete.sousTotaux() ? " GROUP BY ROLLUP (" + liste + ")" : " GROUP BY " + liste);
+            sql.append(" ORDER BY ");
+            for (int i = 0; i < expressions.size(); i++) {
+                sql.append(i == 0 ? "" : ", ").append("d").append(i).append(" NULLS LAST");
+            }
+        }
+
+        try (PreparedStatement ps = connexion.prepareStatement(sql.toString())) {
+            for (int i = 0; i < parametres.size(); i++) {
+                ps.setString(i + 1, parametres.get(i));
+            }
+            List<CelluleCube> cellules = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<Dimension, String> coordonnees = new LinkedHashMap<>();
+                    for (int i = 0; i < dimensions.size(); i++) {
+                        coordonnees.put(dimensions.get(i), rs.getString("d" + i));
+                    }
+                    cellules.add(new CelluleCube(coordonnees, rs.getBigDecimal("quantite"),
+                            rs.getBigDecimal("valeur"), rs.getLong("nb")));
+                }
+            }
+            return new ResultatCube(dimensions, cellules);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Interrogation du cube impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized EtatEntrepot etat() {
+        String sql = """
+                SELECT (SELECT count(*) FROM dim_article),
+                       (SELECT count(*) FROM fait_mouvement),
+                       (SELECT CAST(min(date_mvt) AS VARCHAR) FROM fait_mouvement),
+                       (SELECT CAST(max(date_mvt) AS VARCHAR) FROM fait_mouvement)""";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return new EtatEntrepot(rs.getLong(1), rs.getLong(2), date(rs.getString(3)), date(rs.getString(4)));
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture de l'état de l'entrepôt impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized List<Article> articles() {
+        String sql = "SELECT " + COLONNES_ARTICLE + " FROM dim_article ORDER BY code, site";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            List<Article> articles = new ArrayList<>();
+            while (rs.next()) {
+                Object delai = rs.getObject("delai_jours");
+                articles.add(new Article(rs.getString("code"), rs.getString("site"), rs.getString("designation"),
+                        rs.getString("unite"), rs.getString("famille"), rs.getBigDecimal("prix_unitaire"),
+                        rs.getBigDecimal("stock_actuel"), delai == null ? null : ((Number) delai).intValue(),
+                        rs.getBigDecimal("stock_securite"), rs.getBigDecimal("taille_lot")));
+            }
+            return articles;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des articles impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) {
+        String sql = """
+                SELECT code_article, site, CAST(date_mvt AS VARCHAR) AS jour,
+                       sum(quantite) AS net,
+                       sum(CASE WHEN type IN ('CONSOMMATION', 'VENTE') THEN -quantite ELSE 0 END) AS conso,
+                       sum(CASE WHEN type = 'RECEPTION' AND quantite > 0 THEN quantite ELSE 0 END) AS recu,
+                       count(*) FILTER (WHERE type = 'RECEPTION' AND quantite > 0) AS nb_rec,
+                       count(*) FILTER (WHERE type IN ('CONSOMMATION', 'VENTE') AND quantite < 0) AS nb_sorties
+                FROM fait_mouvement
+                GROUP BY code_article, site, date_mvt
+                ORDER BY code_article, site, date_mvt""";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            CleArticle courante = null;
+            while (rs.next()) {
+                String code = rs.getString(1);
+                String site = rs.getString(2);
+                if (courante == null || !courante.code().equals(code) || !courante.site().equals(site)) {
+                    courante = new CleArticle(code, site);
+                }
+                consommateur.accept(new FluxJournalier(courante, LocalDate.parse(rs.getString(3)),
+                        rs.getDouble(4), rs.getDouble(5), rs.getDouble(6), rs.getInt(7), rs.getInt(8)));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des flux journaliers impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized Map<CleArticle, String> magasinsDeConsommation() {
+        String sql = """
+                SELECT code_article, site, arg_max(magasin, sortie) FROM (
+                    SELECT code_article, site, magasin, -sum(quantite) AS sortie
+                    FROM fait_mouvement
+                    WHERE type IN ('CONSOMMATION', 'VENTE') AND magasin IS NOT NULL
+                    GROUP BY ALL)
+                GROUP BY code_article, site""";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            Map<CleArticle, String> resultat = new HashMap<>();
+            while (rs.next()) {
+                resultat.put(new CleArticle(rs.getString(1), rs.getString(2)), rs.getString(3));
+            }
+            return resultat;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des magasins de consommation impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized void close() throws SQLException {
+        connexion.close();
+    }
+
+    private static void texteOuNull(DuckDBAppender appender, String valeur) throws SQLException {
+        if (valeur == null) {
+            appender.appendNull();
+        } else {
+            appender.append(valeur);
+        }
+    }
+
+    private static LocalDate date(String texte) {
+        return texte == null ? null : LocalDate.parse(texte);
+    }
+
+    private void annuler() {
+        try {
+            connexion.rollback();
+        } catch (SQLException ignoree) {
+            // l'erreur d'origine est remontée
+        }
+    }
+
+    private void retablirAutoCommit() {
+        try {
+            connexion.setAutoCommit(true);
+        } catch (SQLException ignoree) {
+            // connexion inutilisable : l'erreur sera remontée au prochain appel
+        }
+    }
+}

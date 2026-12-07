@@ -1,0 +1,31 @@
+{
+  "id": "sap-mb51",
+  "libelle": "SAP — liste MB51 + données article (en-têtes français)",
+  "description": "Export de la liste MB51 (quantités signées) et d'un export article MARA/MAKT/MARC/MBEW, en-têtes en français.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "Article" },
+    "ARTICLE_SITE": { "colonne": "Division" },
+    "ARTICLE_DESIGNATION": { "colonne": "Désignation article" },
+    "ARTICLE_UNITE": { "colonne": "Unité de qté base" },
+    "ARTICLE_FAMILLE": { "colonne": "Groupe de marchandises" },
+    "ARTICLE_PRIX": { "colonne": "Prix standard" },
+    "ARTICLE_UNITE_PRIX": { "colonne": "Unité de prix" },
+    "ARTICLE_STOCK": { "colonne": "Stock utilisable" },
+    "ARTICLE_DELAI": { "colonne": "Délai de livraison prévu" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "Stock de sécurité" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "Taille de lot fixe" },
+    "MOUVEMENT_ARTICLE": { "colonne": "Article" },
+    "MOUVEMENT_SITE": { "colonne": "Division" },
+    "MOUVEMENT_MAGASIN": { "colonne": "Magasin" },
+    "MOUVEMENT_DATE": { "colonne": "Date comptable" },
+    "MOUVEMENT_TYPE": { "colonne": "Type de mouvement" },
+    "MOUVEMENT_QUANTITE": { "colonne": "Quantité" }
+  },
+  "formatDate": "dd.MM.yyyy",
+  "typesMouvement": { "101": "RECEPTION", "102": "RECEPTION", "103": "RECEPTION", "104": "RECEPTION", "105": "RECEPTION", "106": "RECEPTION", "122": "RECEPTION", "123": "RECEPTION", "161": "RECEPTION", "162": "RECEPTION", "501": "RECEPTION", "502": "RECEPTION", "511": "RECEPTION", "512": "RECEPTION", "521": "RECEPTION", "522": "RECEPTION", "531": "RECEPTION", "532": "RECEPTION", "561": "RECEPTION", "562": "RECEPTION", "201": "CONSOMMATION", "202": "CONSOMMATION", "221": "CONSOMMATION", "222": "CONSOMMATION", "231": "CONSOMMATION", "232": "CONSOMMATION", "241": "CONSOMMATION", "242": "CONSOMMATION", "251": "CONSOMMATION", "252": "CONSOMMATION", "261": "CONSOMMATION", "262": "CONSOMMATION", "281": "CONSOMMATION", "282": "CONSOMMATION", "291": "CONSOMMATION", "292": "CONSOMMATION", "601": "VENTE", "602": "VENTE", "631": "VENTE", "632": "VENTE", "651": "VENTE", "652": "VENTE", "301": "TRANSFERT", "302": "TRANSFERT", "303": "TRANSFERT", "304": "TRANSFERT", "305": "TRANSFERT", "306": "TRANSFERT", "309": "TRANSFERT", "310": "TRANSFERT", "311": "TRANSFERT", "312": "TRANSFERT", "313": "TRANSFERT", "314": "TRANSFERT", "315": "TRANSFERT", "316": "TRANSFERT", "321": "TRANSFERT", "322": "TRANSFERT", "341": "TRANSFERT", "342": "TRANSFERT", "343": "TRANSFERT", "344": "TRANSFERT", "411": "TRANSFERT", "412": "TRANSFERT", "641": "TRANSFERT", "642": "TRANSFERT", "643": "TRANSFERT", "644": "TRANSFERT", "551": "AJUSTEMENT", "552": "AJUSTEMENT", "553": "AJUSTEMENT", "554": "AJUSTEMENT", "555": "AJUSTEMENT", "556": "AJUSTEMENT", "701": "AJUSTEMENT", "702": "AJUSTEMENT", "711": "AJUSTEMENT", "712": "AJUSTEMENT" },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "valeursSensEntree": [],
+  "supprimerZerosCode": true,
+  "formatNombre": "VIRGULE_DECIMALE"
+}
