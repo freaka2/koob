@@ -1,0 +1,34 @@
+{
+  "id": "dynamics-fo",
+  "libelle": "Microsoft Dynamics 365 Finance & Supply Chain — transactions de stock",
+  "description": "Mouvements : transactions de stock (InventTrans, écran « Transactions » ou entité de données) exportées en CSV, quantités signées, date physique. Articles : produits lancés avec site, prix de revient, stock physique et couverture (minimum, quantité standard de commande). Libellés anglais.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "Item number" },
+    "ARTICLE_SITE": { "colonne": "Site" },
+    "ARTICLE_DESIGNATION": { "colonne": "Product name" },
+    "ARTICLE_UNITE": { "colonne": "Inventory unit" },
+    "ARTICLE_FAMILLE": { "colonne": "Item group" },
+    "ARTICLE_PRIX": { "colonne": "Cost price" },
+    "ARTICLE_UNITE_PRIX": { "colonne": "Price unit" },
+    "ARTICLE_STOCK": { "colonne": "Physical inventory" },
+    "ARTICLE_DELAI": { "colonne": "Lead time" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "Minimum" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "Standard order quantity" },
+    "MOUVEMENT_ARTICLE": { "colonne": "Item number" },
+    "MOUVEMENT_SITE": { "colonne": "Site" },
+    "MOUVEMENT_MAGASIN": { "colonne": "Warehouse" },
+    "MOUVEMENT_DATE": { "colonne": "Physical date" },
+    "MOUVEMENT_TYPE": { "colonne": "Reference" },
+    "MOUVEMENT_QUANTITE": { "colonne": "Quantity" }
+  },
+  "typesMouvement": {
+    "Purchase order": "RECEPTION", "Sales order": "VENTE", "Production line": "CONSOMMATION",
+    "Production": "RECEPTION", "Kanban": "CONSOMMATION", "Transfer order shipment": "TRANSFERT",
+    "Transfer order receive": "TRANSFERT", "Transfer": "TRANSFERT", "Inventory journal": "AJUSTEMENT",
+    "Profit/Loss": "AJUSTEMENT", "Counting": "AJUSTEMENT", "Quarantine order": "TRANSFERT"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "AUTO"
+}

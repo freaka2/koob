@@ -61,4 +61,11 @@ class ConversionsTest {
     void refuse_une_date_illisible() {
         assertThatThrownBy(() -> Conversions.date("31.02.2025")).isInstanceOf(DateTimeParseException.class);
     }
+
+    @Test
+    void ignore_l_heure_des_horodatages_iso_et_des_formats_imposes() {
+        assertThat(Conversions.date("2025-03-03T00:00:00")).isEqualTo(LocalDate.of(2025, 3, 3));
+        assertThat(Conversions.date("2025-04-01 09:12:00")).isEqualTo(LocalDate.of(2025, 4, 1));
+        assertThat(Conversions.date("1/15/2025 10:00", "M/d/yyyy")).isEqualTo(LocalDate.of(2025, 1, 15));
+    }
 }

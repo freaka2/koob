@@ -1,0 +1,6 @@
+Item number,Site,Warehouse,Physical date,Reference,Quantity
+M0001,1,11,2025-03-03T00:00:00,Purchase order,20
+M0001,1,11,2025-03-10T00:00:00,Production line,-6
+M0002,1,11,2025-03-04T00:00:00,Purchase order,500
+M0002,1,13,2025-03-11T00:00:00,Production line,-120
+M0002,1,11,2025-03-12T00:00:00,Counting,-2

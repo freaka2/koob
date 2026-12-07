@@ -1,0 +1,3 @@
+Item number,Site,Product name,Inventory unit,Item group,Cost price,Price unit,Physical inventory,Lead time,Minimum,Standard order quantity
+M0001,1,Motor housing,ea,RawMat,250.00,1,14,30,5,20
+M0002,1,Bearing 6204,ea,RawMat,1200.00,100,450,14,100,500

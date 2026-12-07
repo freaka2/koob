@@ -69,7 +69,16 @@ public record Mapping(String id, String libelle, String description, boolean pre
         if (codeSource == null || codeSource.isBlank()) {
             return typeParDefaut;
         }
-        return typesMouvement.getOrDefault(codeSource.strip(), typeParDefaut);
+        String code = codeSource.strip();
+        TypeMouvement type = typesMouvement.get(code);
+        if (type != null) {
+            return type;
+        }
+        // Libellés exportés avec une casse variable selon l'ERP (« Purchase », « PURCHASE »…)
+        return typesMouvement.entrySet().stream()
+                .filter(e -> e.getKey().equalsIgnoreCase(code))
+                .map(Map.Entry::getValue)
+                .findFirst().orElse(typeParDefaut);
     }
 
     public boolean estEntreeSelonSens(String valeurSens) {

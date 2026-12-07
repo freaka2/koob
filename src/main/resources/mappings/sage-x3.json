@@ -1,0 +1,34 @@
+{
+  "id": "sage-x3",
+  "libelle": "Sage X3 — journal des mouvements STOJOU + articles",
+  "description": "Mouvements : table STOJOU (requêteur ou export SQL), quantités QTYSTU signées en unité de stock. Articles : ITMMASTER + ITMFACILIT + ITMMVT (coût moyen AVC, stock physique PHYSTO). Codes TRSTYP du menu local 704 : vérifiez-les dans votre dossier.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "ITMREF" },
+    "ARTICLE_SITE": { "colonne": "STOFCY" },
+    "ARTICLE_DESIGNATION": { "colonne": "ITMDES1" },
+    "ARTICLE_UNITE": { "colonne": "STU" },
+    "ARTICLE_FAMILLE": { "colonne": "TCLCOD" },
+    "ARTICLE_PRIX": { "colonne": "AVC" },
+    "ARTICLE_STOCK": { "colonne": "PHYSTO" },
+    "ARTICLE_DELAI": { "colonne": "OFS" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "SAFSTO" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "REOMINQTY" },
+    "MOUVEMENT_ARTICLE": { "colonne": "ITMREF" },
+    "MOUVEMENT_SITE": { "colonne": "STOFCY" },
+    "MOUVEMENT_MAGASIN": { "colonne": "LOC" },
+    "MOUVEMENT_DATE": { "colonne": "IPTDAT" },
+    "MOUVEMENT_TYPE": { "colonne": "TRSTYP" },
+    "MOUVEMENT_QUANTITE": { "colonne": "QTYSTU" }
+  },
+  "typesMouvement": {
+    "1": "AJUSTEMENT", "2": "AJUSTEMENT", "3": "RECEPTION", "4": "VENTE", "5": "TRANSFERT",
+    "6": "RECEPTION", "7": "CONSOMMATION", "8": "TRANSFERT", "10": "AJUSTEMENT", "11": "CONSOMMATION",
+    "Entrée diverse": "AJUSTEMENT", "Sortie diverse": "AJUSTEMENT", "Réception": "RECEPTION", "Livraison": "VENTE",
+    "Changement de stock": "TRANSFERT", "Production": "RECEPTION", "Consommation": "CONSOMMATION",
+    "Transfert inter-sites": "TRANSFERT", "Inventaire": "AJUSTEMENT"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "AUTO"
+}

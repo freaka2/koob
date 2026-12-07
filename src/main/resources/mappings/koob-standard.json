@@ -1,0 +1,32 @@
+{
+  "id": "koob-standard",
+  "libelle": "Modèle koob — fichiers standard (tout ERP, Excel)",
+  "description": "Le plus simple pour démarrer avec n'importe quel ERP : remplissez les deux modèles CSV téléchargeables depuis la page Données (une ligne par article, une ligne par mouvement, quantités signées : + entrée, − sortie). Types acceptés : RECEPTION, CONSOMMATION, VENTE, TRANSFERT, AJUSTEMENT.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "Code article" },
+    "ARTICLE_SITE": { "colonne": "Site" },
+    "ARTICLE_DESIGNATION": { "colonne": "Désignation" },
+    "ARTICLE_UNITE": { "colonne": "Unité" },
+    "ARTICLE_FAMILLE": { "colonne": "Famille" },
+    "ARTICLE_PRIX": { "colonne": "Prix unitaire" },
+    "ARTICLE_STOCK": { "colonne": "Stock actuel" },
+    "ARTICLE_DELAI": { "colonne": "Délai (jours)" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "Stock de sécurité" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "Taille de lot" },
+    "MOUVEMENT_ARTICLE": { "colonne": "Code article" },
+    "MOUVEMENT_SITE": { "colonne": "Site" },
+    "MOUVEMENT_MAGASIN": { "colonne": "Magasin" },
+    "MOUVEMENT_DATE": { "colonne": "Date" },
+    "MOUVEMENT_TYPE": { "colonne": "Type" },
+    "MOUVEMENT_QUANTITE": { "colonne": "Quantité" }
+  },
+  "typesMouvement": {
+    "RECEPTION": "RECEPTION", "CONSOMMATION": "CONSOMMATION", "VENTE": "VENTE",
+    "TRANSFERT": "TRANSFERT", "AJUSTEMENT": "AJUSTEMENT",
+    "Réception": "RECEPTION", "Consommation": "CONSOMMATION", "Transfert": "TRANSFERT", "Ajustement": "AJUSTEMENT"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "AUTO"
+}

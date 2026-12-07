@@ -16,7 +16,8 @@ Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb
 `~/.koob/mappings` ; rien ne quitte le poste.
 
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
-  courbe de stock simulée par référence, paramétrage des classes et des politiques).
+  courbe de stock simulée par référence, simulateur « Et si… ? », liste complète filtrable exportable vers
+  Excel, paramétrage des classes et des politiques).
 - `/donnees.html` : import des extractions, éditeur de mappings, explorateur du cube.
 
 ## Architecture hexagonale
@@ -33,9 +34,24 @@ Ces règles sont vérifiées par `ArchitectureTest` (ArchUnit).
 
 Chaque import se fait avec un **mapping** : pour chaque champ du modèle interne (`GET /api/modele-interne`),
 une colonne du fichier ou une valeur fixe, plus la table des codes mouvement ERP → type interne, la
-convention de signe, le format des dates et des nombres. Deux mappings SAP sont fournis
-(`sap-mb51` : en-têtes français MB51 ; `sap-tables` : noms techniques MATNR, BWART, SHKZG…) ;
-l'utilisateur crée les siens (Sage, autre ERP) depuis la page Données.
+convention de signe (quantités signées, signe selon le type, colonne sens, ou deux colonnes entrée / sortie),
+le format des dates et des nombres. Mappings fournis :
+
+| ERP | Mapping | Mouvements | Articles |
+|---|---|---|---|
+| SAP ECC / S/4HANA | `sap-mb51` | liste MB51 (en-têtes français) | MARA / MARC / MBEW |
+| SAP ECC / S/4HANA | `sap-tables` | MSEG (MENGE + SHKZG) | MARA / MARC / MBEW (noms techniques) |
+| SAP Business One | `sap-business-one` | OINM (InQty / OutQty) | OITM / OITW |
+| Sage X3 | `sage-x3` | STOJOU | ITMMASTER / ITMFACILIT / ITMMVT |
+| Sage 100 | `sage-100` | F_DOCLIGNE (sens selon DO_Type) | F_ARTICLE / F_ARTSTOCK / F_ARTFOURNISS |
+| Dynamics 365 Business Central | `dynamics-bc` | écritures comptables article | fiche article |
+| Dynamics 365 Finance & Supply Chain | `dynamics-fo` | transactions de stock (InventTrans) | produits lancés + couverture |
+| Oracle E-Business Suite | `oracle-ebs` | MTL_MATERIAL_TRANSACTIONS | MTL_SYSTEM_ITEMS_B + coûts + stock |
+| Tout ERP | `koob-standard` | modèle CSV `/modeles/koob-mouvements.csv` | modèle CSV `/modeles/koob-articles.csv` |
+
+Les codes de mouvement varient selon le paramétrage de chaque entreprise : dupliquez le mapping fourni
+depuis la page Données pour l'ajuster. Chaque mapping est testé sur un extrait au format de l'ERP
+(`src/test/resources/erp`).
 
 Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`), UTF-8 ou Windows-1252.
 

@@ -1,0 +1,34 @@
+{
+  "id": "dynamics-bc",
+  "libelle": "Microsoft Dynamics 365 Business Central — écritures article",
+  "description": "Mouvements : page « Écritures comptables article » (Item Ledger Entries) exportée vers Excel puis CSV, quantités signées. Articles : liste des articles (coût unitaire, stock, stock de sécurité, quantité de réappro). Libellés anglais ou français acceptés ; site fixe « BC », le code magasin sert d'emplacement.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "No." },
+    "ARTICLE_SITE": { "valeurFixe": "BC" },
+    "ARTICLE_DESIGNATION": { "colonne": "Description" },
+    "ARTICLE_UNITE": { "colonne": "Base Unit of Measure" },
+    "ARTICLE_FAMILLE": { "colonne": "Item Category Code" },
+    "ARTICLE_PRIX": { "colonne": "Unit Cost" },
+    "ARTICLE_STOCK": { "colonne": "Inventory" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "Safety Stock Quantity" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "Reorder Quantity" },
+    "MOUVEMENT_ARTICLE": { "colonne": "Item No." },
+    "MOUVEMENT_SITE": { "valeurFixe": "BC" },
+    "MOUVEMENT_MAGASIN": { "colonne": "Location Code" },
+    "MOUVEMENT_DATE": { "colonne": "Posting Date" },
+    "MOUVEMENT_TYPE": { "colonne": "Entry Type" },
+    "MOUVEMENT_QUANTITE": { "colonne": "Quantity" }
+  },
+  "typesMouvement": {
+    "Purchase": "RECEPTION", "Sale": "VENTE", "Positive Adjmt.": "AJUSTEMENT", "Negative Adjmt.": "AJUSTEMENT",
+    "Transfer": "TRANSFERT", "Consumption": "CONSOMMATION", "Output": "RECEPTION",
+    "Assembly Consumption": "CONSOMMATION", "Assembly Output": "RECEPTION",
+    "Achat": "RECEPTION", "Vente": "VENTE", "Ajust. positif": "AJUSTEMENT", "Ajust. négatif": "AJUSTEMENT",
+    "Transfert": "TRANSFERT", "Consommation": "CONSOMMATION", "Production": "RECEPTION",
+    "Consommation assemblage": "CONSOMMATION", "Production assemblage": "RECEPTION"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "AUTO"
+}

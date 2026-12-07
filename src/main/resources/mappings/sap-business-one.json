@@ -1,0 +1,33 @@
+{
+  "id": "sap-business-one",
+  "libelle": "SAP Business One — journal d'entrepôt OINM + articles OITM",
+  "description": "Mouvements : table OINM (requête ou rapport « Journal d'entrepôt »), deux colonnes InQty / OutQty, type de transaction TransType. Articles : OITM / OITW (prix moyen AvgPrice, stock OnHand, délai LeadTime, niveau minimum MinLevel, quantité minimale de commande MinOrdrQty). Base mono-société : site fixe « B1 », l'entrepôt sert de magasin.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "ItemCode" },
+    "ARTICLE_SITE": { "valeurFixe": "B1" },
+    "ARTICLE_DESIGNATION": { "colonne": "ItemName" },
+    "ARTICLE_UNITE": { "colonne": "InvntryUom" },
+    "ARTICLE_FAMILLE": { "colonne": "ItmsGrpCod" },
+    "ARTICLE_PRIX": { "colonne": "AvgPrice" },
+    "ARTICLE_STOCK": { "colonne": "OnHand" },
+    "ARTICLE_DELAI": { "colonne": "LeadTime" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "MinLevel" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "MinOrdrQty" },
+    "MOUVEMENT_ARTICLE": { "colonne": "ItemCode" },
+    "MOUVEMENT_SITE": { "valeurFixe": "B1" },
+    "MOUVEMENT_MAGASIN": { "colonne": "Warehouse" },
+    "MOUVEMENT_DATE": { "colonne": "DocDate" },
+    "MOUVEMENT_TYPE": { "colonne": "TransType" },
+    "MOUVEMENT_QUANTITE": { "colonne": "InQty" },
+    "MOUVEMENT_QUANTITE_SORTIE": { "colonne": "OutQty" }
+  },
+  "typesMouvement": {
+    "13": "VENTE", "14": "VENTE", "15": "VENTE", "16": "VENTE",
+    "18": "RECEPTION", "19": "RECEPTION", "20": "RECEPTION", "21": "RECEPTION",
+    "59": "AJUSTEMENT", "60": "CONSOMMATION", "67": "TRANSFERT", "10000071": "AJUSTEMENT"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "AUTO"
+}

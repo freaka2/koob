@@ -52,6 +52,11 @@
       <button>Importer</button>
       <button type="button" class="secondaire" id="exemple">Charger l'exemple SAP</button>
     </form>
+    <p id="aideMapping" style="color:var(--doux, #667);max-width:900px;margin:6px 0"></p>
+    <p style="margin:6px 0">Votre ERP n'est pas dans la liste ? Remplissez les modèles koob depuis Excel :
+      <a href="/modeles/koob-articles.csv" download>articles.csv</a> ·
+      <a href="/modeles/koob-mouvements.csv" download>mouvements.csv</a>
+      (mapping « Modèle koob »), ou créez votre propre mapping ci-dessous.</p>
     <p id="bilan"></p>
   </section>
 
@@ -167,9 +172,16 @@ async function chargerMappings(idSelectionne) {
   mappings = await appel("/api/mappings");
   const options = mappings.map(m => `<option value="${esc(m.id)}">${esc(m.libelle)}${m.predefini ? " — prédéfini" : ""}</option>`).join("");
   $("mappingImport").innerHTML = options;
+  $("mappingImport").onchange = aideMapping;
   $("mapEdite").innerHTML = options;
   const id = idSelectionne && mappings.some(m => m.id === idSelectionne) ? idSelectionne : mappings[0]?.id;
   if (id) { $("mapEdite").value = id; $("mappingImport").value = id; editer(structuredClone(mappings.find(m => m.id === id)), false); }
+  aideMapping();
+}
+
+function aideMapping() {
+  const m = mappings.find(x => x.id === $("mappingImport").value);
+  $("aideMapping").textContent = m?.description || "";
 }
 
 function editer(mapping, estNouveau) {

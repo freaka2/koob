@@ -1,0 +1,32 @@
+{
+  "id": "sage-100",
+  "libelle": "Sage 100 Gestion commerciale — lignes de documents F_DOCLIGNE",
+  "description": "Mouvements : lignes de documents qui mouvementent le stock (F_DOCLIGNE : BL, bons de réception, mouvements d'entrée / de sortie), quantités DL_Qte non signées, sens déduit du type de document DO_Type. Articles : F_ARTICLE + stock total F_ARTSTOCK + F_ARTFOURNISS (délai, quantité minimale). Base mono-site : site fixe « SAGE », le dépôt DE_No sert de magasin. Excluez les virements de dépôt à dépôt (DO_Type 23) : leurs quantités ne sont pas signées.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "AR_Ref" },
+    "ARTICLE_SITE": { "valeurFixe": "SAGE" },
+    "ARTICLE_DESIGNATION": { "colonne": "AR_Design" },
+    "ARTICLE_UNITE": { "colonne": "AR_UniteVen" },
+    "ARTICLE_FAMILLE": { "colonne": "FA_CodeFamille" },
+    "ARTICLE_PRIX": { "colonne": "AR_PrixAch" },
+    "ARTICLE_STOCK": { "colonne": "AS_QteSto" },
+    "ARTICLE_DELAI": { "colonne": "AF_DelaiAppro" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "AS_QteMini" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "AF_QteMini" },
+    "MOUVEMENT_ARTICLE": { "colonne": "AR_Ref" },
+    "MOUVEMENT_SITE": { "valeurFixe": "SAGE" },
+    "MOUVEMENT_MAGASIN": { "colonne": "DE_No" },
+    "MOUVEMENT_DATE": { "colonne": "DO_Date" },
+    "MOUVEMENT_TYPE": { "colonne": "DO_Type" },
+    "MOUVEMENT_QUANTITE": { "colonne": "DL_Qte" }
+  },
+  "typesMouvement": {
+    "3": "VENTE", "6": "VENTE", "7": "VENTE",
+    "13": "RECEPTION", "16": "RECEPTION", "17": "RECEPTION",
+    "20": "AJUSTEMENT", "21": "CONSOMMATION"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SELON_TYPE",
+  "supprimerZerosCode": false,
+  "formatNombre": "VIRGULE_DECIMALE"
+}

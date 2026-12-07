@@ -1,0 +1,43 @@
+{
+  "id": "oracle-ebs",
+  "libelle": "Oracle E-Business Suite — transactions matières MTL_MATERIAL_TRANSACTIONS",
+  "description": "Mouvements : MTL_MATERIAL_TRANSACTIONS jointe aux articles (SEGMENT1) et aux organisations, quantité primaire signée, type de transaction par nom ou identifiant. Articles : MTL_SYSTEM_ITEMS_B (délai complet, stock de sécurité, multiple de lot fixe), coût CST_ITEM_COSTS, stock disponible MTL_ONHAND_QUANTITIES.",
+  "champs": {
+    "ARTICLE_CODE": { "colonne": "SEGMENT1" },
+    "ARTICLE_SITE": { "colonne": "ORGANIZATION_CODE" },
+    "ARTICLE_DESIGNATION": { "colonne": "DESCRIPTION" },
+    "ARTICLE_UNITE": { "colonne": "PRIMARY_UOM_CODE" },
+    "ARTICLE_FAMILLE": { "colonne": "ITEM_TYPE" },
+    "ARTICLE_PRIX": { "colonne": "ITEM_COST" },
+    "ARTICLE_STOCK": { "colonne": "ON_HAND" },
+    "ARTICLE_DELAI": { "colonne": "FULL_LEAD_TIME" },
+    "ARTICLE_STOCK_SECURITE": { "colonne": "SAFETY_STOCK" },
+    "ARTICLE_TAILLE_LOT": { "colonne": "FIXED_LOT_MULTIPLIER" },
+    "MOUVEMENT_ARTICLE": { "colonne": "SEGMENT1" },
+    "MOUVEMENT_SITE": { "colonne": "ORGANIZATION_CODE" },
+    "MOUVEMENT_MAGASIN": { "colonne": "SUBINVENTORY_CODE" },
+    "MOUVEMENT_DATE": { "colonne": "TRANSACTION_DATE" },
+    "MOUVEMENT_TYPE": { "colonne": "TRANSACTION_TYPE_NAME" },
+    "MOUVEMENT_QUANTITE": { "colonne": "PRIMARY_QUANTITY" }
+  },
+  "typesMouvement": {
+    "PO Receipt": "RECEPTION", "Return to Vendor": "RECEPTION", "Intransit Receipt": "RECEPTION",
+    "Int Req Intr Rcpt": "RECEPTION", "WIP Completion": "RECEPTION", "WIP Assy Return": "RECEPTION",
+    "WIP Issue": "CONSOMMATION", "WIP Return": "CONSOMMATION",
+    "Sales order issue": "VENTE", "RMA Receipt": "VENTE",
+    "Subinventory Transfer": "TRANSFERT", "Direct Org Transfer": "TRANSFERT", "Intransit Shipment": "TRANSFERT",
+    "Int Order Intr Ship": "TRANSFERT", "Move Order Transfer": "TRANSFERT",
+    "Cycle Count Adjust": "AJUSTEMENT", "Physical Inv Adjust": "AJUSTEMENT",
+    "Miscellaneous issue": "AJUSTEMENT", "Miscellaneous receipt": "AJUSTEMENT",
+    "Account issue": "CONSOMMATION", "Account receipt": "AJUSTEMENT",
+    "Account alias issue": "CONSOMMATION", "Account alias receipt": "AJUSTEMENT",
+    "18": "RECEPTION", "36": "RECEPTION", "44": "RECEPTION", "17": "RECEPTION",
+    "35": "CONSOMMATION", "43": "CONSOMMATION", "33": "VENTE", "15": "VENTE",
+    "2": "TRANSFERT", "3": "TRANSFERT", "4": "AJUSTEMENT", "8": "AJUSTEMENT",
+    "32": "AJUSTEMENT", "42": "AJUSTEMENT", "1": "CONSOMMATION", "31": "CONSOMMATION"
+  },
+  "typeParDefaut": "AUTRE",
+  "conventionSigne": "SIGNEE",
+  "supprimerZerosCode": false,
+  "formatNombre": "POINT_DECIMAL"
+}

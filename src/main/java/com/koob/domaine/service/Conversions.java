@@ -73,11 +73,7 @@ public final class Conversions {
      * @throws DateTimeParseException si aucun format ne convient
      */
     public static LocalDate date(String brut) {
-        String s = brut.strip();
-        int espace = s.indexOf(' ');
-        if (espace > 0) {
-            s = s.substring(0, espace);
-        }
+        String s = sansHeure(brut);
         for (DateTimeFormatter format : FORMATS_DATE) {
             try {
                 return LocalDate.parse(s, format);
@@ -94,7 +90,19 @@ public final class Conversions {
             return date(brut);
         }
         String format = motif.replace('y', 'u');
-        return LocalDate.parse(brut.strip(), DateTimeFormatter.ofPattern(format).withResolverStyle(ResolverStyle.STRICT));
+        String s = format.contains(" ") || format.contains("H") ? brut.strip() : sansHeure(brut);
+        return LocalDate.parse(s, DateTimeFormatter.ofPattern(format).withResolverStyle(ResolverStyle.STRICT));
+    }
+
+    /** Retire une heure éventuelle : « 15/01/2025 08:30 », « 2025-01-15T08:30:00Z ». */
+    private static String sansHeure(String brut) {
+        String s = brut.strip();
+        int t = s.indexOf('T');
+        if (t == 10 && s.length() > 11 && Character.isDigit(s.charAt(11))) {
+            s = s.substring(0, t);
+        }
+        int espace = s.indexOf(' ');
+        return espace > 0 ? s.substring(0, espace) : s;
     }
 
     private static long compter(String texte, char caractere) {

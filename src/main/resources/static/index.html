@@ -141,7 +141,30 @@ svg text { fill: var(--doux); font-size: 11px; }
 .vide p { color: var(--doux); max-width: 520px; margin: 0 auto 24px; }
 .chargement { text-align: center; padding: 120px 0; color: var(--doux); }
 .erreur { color: var(--perte); }
-@media (max-width: 1050px) { .hero, .bas, .comparaison { grid-template-columns: 1fr; } }
+/* Simulateur */
+.simulateur { display: grid; grid-template-columns: 220px repeat(3, 1fr); gap: 24px; align-items: center; margin-bottom: 20px; }
+.simulateur h2 { margin: 0; }
+.curseur label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--doux); }
+.curseur label b { color: var(--texte); font-size: 14px; }
+.curseur input[type=range] { width: 100%; accent-color: var(--accent); }
+.curseur small { color: var(--doux); font-size: 11.5px; }
+.etat-calcul { font-size: 12px; color: var(--accent); min-height: 16px; }
+/* Explorateur */
+.outils { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.outils input[type=search], .outils select { font: inherit; padding: 6px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
+.outils input[type=search] { min-width: 260px; }
+.outils .compte { color: var(--doux); margin-left: auto; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; color: var(--doux); }
+#corpsTout td { padding: 7px 10px; font-size: 13px; }
+.emplacement { font-size: 12px; white-space: nowrap; }
+.emplacement.change { color: var(--accent); font-weight: 650; }
+details.methode { margin-top: 20px; }
+details.methode summary { cursor: pointer; font-weight: 650; font-size: 15px; }
+details.methode dl { display: grid; grid-template-columns: 220px 1fr; gap: 8px 20px; margin: 16px 0 0; }
+details.methode dt { font-weight: 650; }
+details.methode dd { margin: 0; color: var(--doux); }
+details.methode code { background: var(--fond); padding: 1px 6px; border-radius: 5px; color: var(--texte); }
+@media (max-width: 1050px) { .hero, .bas, .comparaison, .simulateur { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -295,6 +318,20 @@ function afficher() {
       </div>
     </section>
 
+    <section class="carte simulateur">
+      <div><h2>Et si… ?</h2><p class="sous" style="margin:4px 0 0">Bougez un curseur : toute l'analyse est recalculée.</p>
+        <div class="etat-calcul" id="etatCalcul"></div></div>
+      <div class="curseur"><label>Taux de possession annuel <b class="num" id="vTaux"></b></label>
+        <input type="range" id="sTaux" min="5" max="40" step="1">
+        <small>coût du capital, stockage, assurance, obsolescence</small></div>
+      <div class="curseur"><label>Coût de passation d'une commande <b class="num" id="vCout"></b></label>
+        <input type="range" id="sCout" min="10" max="300" step="5">
+        <small>temps acheteur, réception, contrôle, facture</small></div>
+      <div class="curseur"><label>Taux de service, tous segments <b class="num" id="vService"></b></label>
+        <input type="range" id="sService" min="-8" max="2" step="0.5">
+        <small>décalage appliqué aux taux de chaque politique</small></div>
+    </section>
+
     <section class="comparaison">
       ${duo("Stock moyen", "valeur immobilisée en moyenne", s.valeurStockMoyenActuel, s.valeurStockMoyenCible)}
       ${duo("Coût annuel de gestion", "possession + passation de commandes", s.coutTotalActuel, s.coutTotalCible)}
@@ -336,7 +373,52 @@ function afficher() {
         <p class="sous" id="sousPareto"></p>
         <div id="pareto"></div>
       </div>
-    </section>`;
+    </section>
+
+    <section class="carte" style="margin-top:20px">
+      <h2>Toutes les références</h2>
+      <p class="sous">Recherchez, filtrez, triez, puis exportez vers Excel la liste des paramètres cibles à appliquer dans l'ERP.</p>
+      <div class="outils">
+        <input type="search" id="recherche" placeholder="Code, désignation, famille…">
+        <select id="fSegment"><option value="">Tous les segments</option></select>
+        <select id="fEmplacement"><option value="">Tous les emplacements cibles</option>
+          <option value="BORD_DE_LIGNE">Bord de ligne</option><option value="MAGASIN">Magasin</option></select>
+        <select id="fEtat"><option value="">Toutes</option><option value="modifier">À modifier</option>
+          <option value="surstock">En surstock</option><option value="dormant">Dormantes</option></select>
+        <select id="fTri">
+          <option value="surstock">Tri : surstock</option><option value="gain">Tri : gain annuel</option>
+          <option value="treso">Tri : trésorerie</option><option value="conso">Tri : valeur consommée</option>
+          <option value="code">Tri : code</option></select>
+        <button id="btnExport">Exporter (CSV Excel)</button>
+        <span class="compte num" id="compteTout"></span>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Référence</th><th>Seg.</th><th>Politique cible</th><th>Emplacement</th>
+          <th>Lot</th><th>Cdes / an</th><th>Stock sécu.</th><th>Couv. (j)</th>
+          <th class="d">Surstock</th><th class="d">Gain / an</th><th class="d">Trésorerie</th></tr></thead>
+        <tbody id="corpsTout"></tbody>
+      </table></div>
+      <div class="pager"><button id="pPrec">‹ Précédent</button><span id="pInfo" class="num"></span><button id="pSuiv">Suivant ›</button></div>
+    </section>
+
+    <details class="carte methode">
+      <summary>Comment koob calcule-t-il ces chiffres ?</summary>
+      <dl>
+        <dt>Classe ABC</dt><dd>Références triées par valeur consommée décroissante ; une référence est en A tant que le cumul,
+          elle comprise, reste sous ${resultat.parametres.classesAbc[0].borne} % de la valeur totale, en B jusqu'à ${resultat.parametres.classesAbc[1]?.borne ?? 100} %, en C au-delà.</dd>
+        <dt>Classe XYZ</dt><dd>Coefficient de variation (écart-type / moyenne) de la demande par ${resultat.parametres.maille === "SEMAINE" ? "semaine" : "mois"} :
+          X ≤ ${fmt1.format(resultat.parametres.classesXyz[0].borne)}, Y ≤ ${resultat.parametres.classesXyz[1]?.borne != null ? fmt1.format(resultat.parametres.classesXyz[1].borne) : "∞"}, Z au-delà. X = demande régulière, Z = erratique.</dd>
+        <dt>Stock de sécurité cible</dt><dd><code>z(taux de service) × σ demande journalière × √délai</code>, délai en jours ouvrés.</dd>
+        <dt>Taille de lot cible</dt><dd>Quantité économique de Wilson <code>√(2 × demande annuelle × coût de commande / (prix × taux de possession))</code>,
+          ou couverture de N jours de demande, ou lot pour lot, selon la politique du segment${resultat.parametres.plancherEconomique ? " ; jamais en dessous de la quantité économique" : ""}.</dd>
+        <dt>Stock maximum cible</dt><dd><code>stock de sécurité + lot</code> ; le stock moyen cible vaut <code>stock de sécurité + lot / 2</code>.</dd>
+        <dt>Surstock</dt><dd>Stock final au-delà du stock maximum cible, valorisé au prix unitaire. Son coût annuel = valeur × taux de possession.</dd>
+        <dt>Paramètres actuels</dt><dd>Lus dans l'ERP quand ils y sont (stock de sécurité, lot fixe) ; sinon observés dans l'historique
+          (taille moyenne des réceptions, nombre de réceptions par an).</dd>
+        <dt>Gain annuel</dt><dd>Écart de coût de possession (stock moyen × prix × taux) + écart de coût de passation (commandes / an × coût d'une commande).</dd>
+        <dt>Trésorerie libérée</dt><dd>Baisse de la valeur du stock moyen : gain ponctuel, en une fois.</dd>
+      </dl>
+    </details>`;
 
   $("alerteEstime").style.display = s.stocksEstimes ? "block" : "none";
   compter($("heroMontant"), s.surstockValeur, euros, 1600);
@@ -357,6 +439,151 @@ function afficher() {
   afficherTop();
   afficherMatrice();
   afficherPareto();
+  installerSimulateur();
+  installerExplorateur();
+}
+
+/* ---------- Simulateur « Et si… ? » ---------- */
+
+let politiquesReference = null;  // taux de service avant décalage
+let decalageService = 0;
+let minuterieSimulation = null;
+
+function installerSimulateur() {
+  if (!politiquesReference || decalageService === 0) politiquesReference = structuredClone(parametres.politiques);
+  const sTaux = $("sTaux"), sCout = $("sCout"), sService = $("sService");
+  sTaux.value = Math.round(parametres.tauxPossession * 100);
+  sCout.value = parametres.coutCommande;
+  sService.value = decalageService;
+  const libelles = () => {
+    $("vTaux").textContent = sTaux.value + " %";
+    $("vCout").textContent = sCout.value + " €";
+    $("vService").textContent = (sService.value > 0 ? "+" : "") + fmt1.format(sService.value) + " pt";
+  };
+  libelles();
+  [sTaux, sCout, sService].forEach(s => {
+    s.oninput = libelles;
+    s.onchange = () => {
+      clearTimeout(minuterieSimulation);
+      minuterieSimulation = setTimeout(() => simuler(+sTaux.value, +sCout.value, +sService.value), 150);
+    };
+  });
+}
+
+async function simuler(taux, cout, decalage) {
+  const p = structuredClone(parametres);
+  p.tauxPossession = taux / 100;
+  p.coutCommande = cout;
+  p.politiques = structuredClone(politiquesReference);
+  for (const pol of Object.values(p.politiques)) {
+    pol.tauxService = Math.round(Math.min(0.999, Math.max(0.5, pol.tauxService + decalage / 100)) * 1000) / 1000;
+  }
+  $("etatCalcul").textContent = "Recalcul…";
+  try {
+    const defilement = window.scrollY;
+    resultat = await analyser(p);
+    parametres = resultat.parametres;
+    decalageService = decalage;
+    sauverParametresLocaux(parametres);
+    afficher();
+    window.scrollTo(0, defilement);
+    $("etatCalcul").textContent = "Analyse recalculée.";
+  } catch (e) {
+    $("etatCalcul").textContent = "Échec : " + e.message;
+  }
+}
+
+/* ---------- Explorateur de toutes les références ---------- */
+
+const TAILLE_PAGE = 25;
+let pageTout = 0;
+
+function installerExplorateur() {
+  const segments = [...new Set(resultat.articles.map(a => a.segment))].sort();
+  $("fSegment").insertAdjacentHTML("beforeend", segments.map(s => `<option>${esc(s)}</option>`).join(""));
+  ["recherche", "fSegment", "fEmplacement", "fEtat", "fTri"].forEach(id => {
+    $(id).oninput = () => { pageTout = 0; afficherTout(); };
+  });
+  $("pPrec").onclick = () => { pageTout = Math.max(0, pageTout - 1); afficherTout(); };
+  $("pSuiv").onclick = () => { pageTout++; afficherTout(); };
+  $("btnExport").onclick = exporter;
+  $("corpsTout").onclick = e => { const tr = e.target.closest("tr[data-i]"); if (tr) ouvrirArticle(resultat.articles[+tr.dataset.i]); };
+  afficherTout();
+}
+
+function articlesFiltres() {
+  const q = $("recherche").value.trim().toLowerCase();
+  const seg = $("fSegment").value, empl = $("fEmplacement").value, etat = $("fEtat").value;
+  const cles = {
+    surstock: a => -a.gains.surstockValeur, gain: a => -a.gains.gainAnnuel, treso: a => -a.gains.tresorerieLiberee,
+    conso: a => -a.valeurConsommationAnnuelle, code: a => a.code,
+  };
+  const cle = cles[$("fTri").value];
+  return resultat.articles
+    .filter(a => !q || [a.code, a.designation, a.famille, a.site].some(v => (v || "").toLowerCase().includes(q)))
+    .filter(a => !seg || a.segment === seg)
+    .filter(a => !empl || a.emplacementCible === empl)
+    .filter(a => etat !== "modifier" || a.gains.surstockValeur >= 500 || a.gains.gainAnnuel >= 100)
+    .filter(a => etat !== "surstock" || a.gains.surstockValeur > 0)
+    .filter(a => etat !== "dormant" || a.gains.dormant)
+    .sort((a, b) => { const x = cle(a), y = cle(b); return x < y ? -1 : x > y ? 1 : 0; });
+}
+
+function afficherTout() {
+  const liste = articlesFiltres();
+  const pages = Math.max(1, Math.ceil(liste.length / TAILLE_PAGE));
+  pageTout = Math.min(pageTout, pages - 1);
+  const page = liste.slice(pageTout * TAILLE_PAGE, (pageTout + 1) * TAILLE_PAGE);
+  const somme = f => liste.reduce((t, a) => t + f(a), 0);
+  $("compteTout").textContent = `${liste.length} réf. · surstock ${euros(somme(a => a.gains.surstockValeur))} · gain ${euros(somme(a => a.gains.gainAnnuel))}/an`;
+  $("corpsTout").innerHTML = page.map(a => {
+    const cible = EMPLACEMENTS[a.emplacementCible] || a.emplacementCible;
+    return `<tr data-i="${resultat.articles.indexOf(a)}">
+      <td class="ref"><b>${esc(a.code)}</b><small>${esc(a.designation || "")} · ${esc(a.site)}</small></td>
+      <td><span class="badge">${esc(a.segment)}</span>${a.gains.dormant ? '<span class="badge dormant">dormant</span>' : ""}</td>
+      <td style="font-size:12.5px">${esc(a.politique)}</td>
+      <td class="emplacement">${esc(a.magasinActuel || "—")} → ${cible}</td>
+      <td class="num">${fleche(a.actuel.tailleLot, a.cible.tailleLot)}</td>
+      <td class="num">${fleche(a.actuel.frequenceAn, a.cible.frequenceAn)}</td>
+      <td class="num">${fleche(a.actuel.stockSecurite, a.cible.stockSecurite)}</td>
+      <td class="num">${fleche(a.actuel.couvertureJours, a.cible.couvertureJours)}</td>
+      <td class="d num surstock">${a.gains.surstockValeur > 0 ? euros(a.gains.surstockValeur) : "—"}</td>
+      <td class="d num" style="color:${a.gains.gainAnnuel >= 0 ? "var(--gain)" : "var(--perte)"};font-weight:650">${euros(a.gains.gainAnnuel)}</td>
+      <td class="d num">${euros(a.gains.tresorerieLiberee)}</td></tr>`;
+  }).join("") || `<tr><td colspan="11" style="text-align:center;color:var(--doux);padding:24px">Aucune référence ne correspond.</td></tr>`;
+  $("pInfo").textContent = `page ${pageTout + 1} / ${pages}`;
+  $("pPrec").disabled = pageTout === 0;
+  $("pSuiv").disabled = pageTout >= pages - 1;
+}
+
+function exporter() {
+  const nombre = v => v == null || Number.isNaN(v) ? "" : String(Math.round(v * 1000) / 1000).replace(".", ",");
+  const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const entetes = ["Code article", "Site", "Désignation", "Famille", "Unité", "Prix unitaire", "Classe ABC", "Classe XYZ",
+    "Segment", "Politique cible", "Méthode", "Taux de service", "Emplacement actuel", "Emplacement cible",
+    "Consommation annuelle", "Valeur consommée annuelle", "Coefficient de variation", "Stock final",
+    "Lot actuel", "Lot cible", "Commandes/an actuel", "Commandes/an cible", "Stock sécurité actuel", "Stock sécurité cible",
+    "Point de commande cible", "Stock maximum cible", "Couverture actuelle (j)", "Couverture cible (j)",
+    "Surstock (qté)", "Surstock (€)", "Coût du surstock (€/an)", "Économie possession (€/an)", "Économie passation (€/an)",
+    "Gain annuel (€)", "Trésorerie libérée (€)", "Dormant"];
+  const lignes = articlesFiltres().map(a => [
+    texte(a.code), texte(a.site), texte(a.designation), texte(a.famille), texte(a.unite), nombre(a.prix),
+    a.classeAbc, a.classeXyz, a.segment, texte(a.politique), a.methode, nombre(a.tauxService),
+    texte(a.magasinActuel), EMPLACEMENTS[a.emplacementCible] || a.emplacementCible,
+    nombre(a.consommationAnnuelle), nombre(a.valeurConsommationAnnuelle), nombre(a.coefficientVariation), nombre(a.stockFinal),
+    nombre(a.actuel.tailleLot), nombre(a.cible.tailleLot), nombre(a.actuel.frequenceAn), nombre(a.cible.frequenceAn),
+    nombre(a.actuel.stockSecurite), nombre(a.cible.stockSecurite), nombre(a.pointCommande), nombre(a.stockMaxCible),
+    nombre(a.actuel.couvertureJours), nombre(a.cible.couvertureJours),
+    nombre(a.gains.surstockQuantite), nombre(a.gains.surstockValeur), nombre(a.gains.economieSurstockAn),
+    nombre(a.gains.economiePossession), nombre(a.gains.economiePassation), nombre(a.gains.gainAnnuel),
+    nombre(a.gains.tresorerieLiberee), a.gains.dormant ? "oui" : "non"].join(";"));
+  const csv = "﻿" + [entetes.map(texte).join(";"), ...lignes].join("\r\n");
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  lien.download = `koob-parametres-cibles-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(lien);
+  lien.click();
+  setTimeout(() => { URL.revokeObjectURL(lien.href); lien.remove(); }, 1000);
 }
 
 function duo(titre, sousTitre, actuel, cible) {
@@ -672,6 +899,8 @@ async function recalculer(p, defaut = false) {
     resultat = await analyser(p);
     parametres = resultat.parametres;
     sauverParametresLocaux(defaut ? null : parametres);
+    decalageService = 0;
+    politiquesReference = null;
     filtreSegment = null;
     fermerTiroirs();
     afficher();

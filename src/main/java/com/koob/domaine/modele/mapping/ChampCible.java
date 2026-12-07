@@ -66,7 +66,11 @@ public enum ChampCible {
     MOUVEMENT_QUANTITE(NatureFichier.MOUVEMENTS, "Quantité", true,
             "Quantité en unité de base, signée ou non selon la convention de signe choisie.",
             "Quantité", "Qté en unité de base", "Quantité en UQB", "Qté en UQB", "Qté", "Quantity",
-            "Qty in Un. of Entry", "MENGE", "QTYSTU", "DL_Qte"),
+            "Qty in Un. of Entry", "MENGE", "QTYSTU", "DL_Qte", "InQty", "Quantité entrée", "Qté entrée"),
+    MOUVEMENT_QUANTITE_SORTIE(NatureFichier.MOUVEMENTS, "Quantité sortie", false,
+            "Pour les journaux à deux colonnes (entrée / sortie, ex. SAP Business One OINM) : la quantité du mouvement "
+                    + "vaut alors Quantité − Quantité sortie, et la convention de signe est ignorée.",
+            "OutQty", "Quantité sortie", "Qté sortie"),
     MOUVEMENT_SENS(NatureFichier.MOUVEMENTS, "Sens", false,
             "Indicateur entrée / sortie, utilisé avec la convention de signe « selon le sens ».",
             "Sens", "Débit/Crédit", "Code débit/crédit", "Debit/Credit ind.", "SHKZG");

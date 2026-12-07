@@ -85,12 +85,16 @@ final class AppliqueurMapping {
         var type = lecteur(tableau, ChampCible.MOUVEMENT_TYPE);
         var quantite = lecteur(tableau, ChampCible.MOUVEMENT_QUANTITE);
         var sens = lecteur(tableau, ChampCible.MOUVEMENT_SENS);
+        boolean deuxColonnes = mapping.source(ChampCible.MOUVEMENT_QUANTITE_SORTIE).isPresent();
+        var sortie = lecteur(tableau, ChampCible.MOUVEMENT_QUANTITE_SORTIE);
         List<MouvementStock> mouvements = new ArrayList<>();
         for (Tableau.Ligne ligne : tableau.lignes()) {
             try {
                 String codeOrigine = type.apply(ligne);
                 TypeMouvement typeMouvement = mapping.typeDe(codeOrigine);
-                BigDecimal q = signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
+                BigDecimal q = deuxColonnes
+                        ? nombreOuZero(quantite.apply(ligne)).subtract(nombreOuZero(sortie.apply(ligne)))
+                        : signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
                 mouvements.add(new MouvementStock(codeArticle(code.apply(ligne)), site.apply(ligne),
                         videEnNull(magasin.apply(ligne)), Conversions.date(date.apply(ligne), mapping.formatDate()),
                         typeMouvement, videEnNull(codeOrigine), q));
@@ -99,6 +103,10 @@ final class AppliqueurMapping {
             }
         }
         return mouvements;
+    }
+
+    private BigDecimal nombreOuZero(String brut) {
+        return brut == null || brut.isBlank() ? BigDecimal.ZERO : Conversions.nombre(brut, mapping.formatNombre());
     }
 
     private BigDecimal signer(BigDecimal quantite, TypeMouvement type, String sens) {
