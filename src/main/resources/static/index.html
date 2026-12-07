@@ -350,6 +350,22 @@ function afficher() {
         <small>décalage appliqué aux taux de chaque politique</small></div>
     </section>
 
+    <section class="carte" style="margin-bottom:20px">
+      <div class="entete-top">
+        <div><h2>Scénarios</h2>
+          <p class="sous" style="margin:0">Enregistrez le paramétrage en cours pour comparer plusieurs politiques côte à côte.</p></div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <input id="nomScenario" placeholder="Nom du scénario" style="font:inherit;padding:6px 10px;border:1px solid var(--trait);border-radius:8px;background:var(--fond);color:var(--texte)">
+          <button class="primaire" id="btnScenario">Enregistrer</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto"><table class="scenarios">
+        <thead><tr><th>Scénario</th><th class="d">Possession</th><th class="d">Coût cde</th><th class="d">Service</th>
+          <th class="d">Surstock</th><th class="d">Gain / an</th><th class="d">Trésorerie</th><th class="d">Stock moyen cible</th><th class="d">Coût annuel cible</th><th></th></tr></thead>
+        <tbody id="corpsScenarios"></tbody>
+      </table></div>
+    </section>
+
     <section class="comparaison">
       ${duo("Stock moyen", "valeur immobilisée en moyenne", s.valeurStockMoyenActuel, s.valeurStockMoyenCible)}
       ${duo("Coût annuel de gestion", "possession + passation de commandes", s.coutTotalActuel, s.coutTotalCible)}
@@ -474,6 +490,82 @@ function afficher() {
   installerExplorateur();
   installerImplantation();
   installerGuide();
+  installerScenarios();
+}
+
+/* ---------- Scénarios ---------- */
+
+const CLE_SCENARIOS = "koob.scenarios";
+function lireScenarios() {
+  try { return JSON.parse(localStorage.getItem(CLE_SCENARIOS) || "[]"); } catch (_) { return []; }
+}
+function ecrireScenarios(liste) {
+  try { localStorage.setItem(CLE_SCENARIOS, JSON.stringify(liste)); } catch (_) {}
+}
+function resumeScenario(nom, p, s) {
+  const taux = Object.values(p.politiques).map(x => x.tauxService);
+  return {
+    nom, parametres: p, decalage: decalageService,
+    tauxPossession: p.tauxPossession, coutCommande: p.coutCommande,
+    serviceMoyen: taux.reduce((t, x) => t + x, 0) / (taux.length || 1),
+    surstock: s.surstockValeur, gain: s.gainAnnuel, treso: s.tresorerieLiberee,
+    stockMoyenCible: s.valeurStockMoyenCible, coutCible: s.coutTotalCible,
+  };
+}
+
+function installerScenarios() {
+  $("btnScenario").onclick = () => {
+    const liste = lireScenarios();
+    const nom = $("nomScenario").value.trim() || `Scénario ${liste.length + 1}`;
+    ecrireScenarios([...liste.filter(x => x.nom !== nom), resumeScenario(nom, parametres, resultat.synthese)]);
+    $("nomScenario").value = "";
+    afficherScenarios();
+  };
+  $("corpsScenarios").onclick = async e => {
+    const b = e.target.closest("button[data-i]"); if (!b) return;
+    const liste = lireScenarios(), sc = liste[+b.dataset.i];
+    if (b.dataset.op === "suppr") { liste.splice(+b.dataset.i, 1); ecrireScenarios(liste); afficherScenarios(); return; }
+    b.disabled = true; b.textContent = "…";
+    resultat = await analyser(sc.parametres);
+    parametres = resultat.parametres;
+    decalageService = sc.decalage || 0;
+    politiquesReference = null;
+    if (decalageService !== 0) {
+      politiquesReference = structuredClone(parametres.politiques);
+      for (const pol of Object.values(politiquesReference)) pol.tauxService = Math.round((pol.tauxService - decalageService / 100) * 1000) / 1000;
+    }
+    sauverParametresLocaux(parametres);
+    const defilement = window.scrollY;
+    afficher();
+    window.scrollTo(0, defilement);
+  };
+  afficherScenarios();
+}
+
+function afficherScenarios() {
+  const courant = resumeScenario("En cours", parametres, resultat.synthese);
+  const ligne = (sc, i) => {
+    const ecart = (v, ref, inverse) => {
+      if (i == null || Math.abs(v - ref) < 1) return "";
+      const mieux = inverse ? v < ref : v > ref;
+      return ` <small style="color:${mieux ? "var(--gain)" : "var(--perte)"}">${v > ref ? "+" : "−"}${euros(Math.abs(v - ref))}</small>`;
+    };
+    return `<tr>
+      <td><b>${esc(sc.nom)}</b></td>
+      <td class="d num">${fmt0.format(sc.tauxPossession * 100)} %</td>
+      <td class="d num">${fmt0.format(sc.coutCommande)} €</td>
+      <td class="d num">${fmt1.format(sc.serviceMoyen * 100)} %</td>
+      <td class="d num surstock">${euros(sc.surstock)}${ecart(sc.surstock, courant.surstock)}</td>
+      <td class="d num gain">${euros(sc.gain)}${ecart(sc.gain, courant.gain)}</td>
+      <td class="d num">${euros(sc.treso)}${ecart(sc.treso, courant.treso)}</td>
+      <td class="d num">${euros(sc.stockMoyenCible)}${ecart(sc.stockMoyenCible, courant.stockMoyenCible, true)}</td>
+      <td class="d num">${euros(sc.coutCible)}${ecart(sc.coutCible, courant.coutCible, true)}</td>
+      <td class="d" style="white-space:nowrap">${i == null ? '<span style="color:var(--doux);font-size:12px">affiché</span>'
+        : `<button data-i="${i}" data-op="appliquer">Appliquer</button> <button data-i="${i}" data-op="suppr" title="Supprimer">×</button>`}</td></tr>`;
+  };
+  const liste = lireScenarios();
+  $("corpsScenarios").innerHTML = ligne(courant, null) + liste.map((sc, i) => ligne(sc, i)).join("")
+    + (liste.length ? "" : `<tr><td colspan="10" style="color:var(--doux);font-size:12.5px">Aucun scénario enregistré : bougez un curseur ou changez une politique, puis enregistrez.</td></tr>`);
 }
 
 function installerGuide() {
