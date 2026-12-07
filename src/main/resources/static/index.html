@@ -217,7 +217,7 @@ function euros(v) {
   if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
   return fmt0.format(v) + " €";
 }
-function qte(v) { return v == null ? "—" : (Math.abs(v) >= 100 ? fmt0.format(v) : fmt1.format(v)); }
+function qte(v) { return v == null ? "—" : Math.abs(v) < 0.05 ? "0" : (Math.abs(v) >= 100 ? fmt0.format(v) : fmt1.format(v)); }
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function dateFr(iso) { return iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : ""; }
 
@@ -227,6 +227,10 @@ let tri = "surstock";
 let filtreSegment = null;
 
 function compter(el, cible, format, duree = 1400) {
+  // Valeur finale garantie : onglet en arrière-plan (animations suspendues), impression, mouvement réduit
+  el.dataset.final = format(cible);
+  setTimeout(() => { el.textContent = el.dataset.final; }, duree + 200);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = el.dataset.final; return; }
   const debut = performance.now();
   const pas = t => {
     const p = Math.min(1, (t - debut) / duree);
@@ -312,6 +316,7 @@ function afficher() {
       <button title="Masquer" id="guideFermer">×</button>
     </div>
     <div class="alerte" id="alerteEstime">Certains stocks finaux ne figurent pas dans l'extraction : ils ont été estimés à partir des mouvements.</div>
+    <div class="alerte" id="alerteCourt">Historique court (${s.joursOuvres} jours ouvrés) : les consommations annuelles sont extrapolées et la régularité (XYZ) est peu fiable. Pour des résultats solides, importez au moins 6 à 12 mois de mouvements.</div>
     <section class="hero">
       <div class="carte principal">
         <div class="etiquette">Surstock identifié</div>
@@ -481,6 +486,7 @@ function afficher() {
     </details>`;
 
   $("alerteEstime").style.display = s.stocksEstimes ? "block" : "none";
+  $("alerteCourt").style.display = s.joursOuvres < 120 ? "block" : "none";
   compter($("heroMontant"), s.surstockValeur, euros, 1600);
   compter($("heroCout"), s.economieSurstockAn, euros, 1600);
   compter($("kGain"), s.gainAnnuel, euros);
@@ -1121,6 +1127,7 @@ async function recalculer(p, defaut = false) {
 }
 
 $("btnParametres").onclick = () => { if (parametres) ouvrirParametres(); };
+window.addEventListener("beforeprint", () => document.querySelectorAll("[data-final]").forEach(el => { el.textContent = el.dataset.final; }));
 $("btnImprimer").onclick = () => {
   const details = document.querySelector("details.methode");
   if (details) details.open = true;
