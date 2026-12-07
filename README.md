@@ -33,7 +33,8 @@ Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb
 5. **Adapter la méthode** dans *Paramètres de l'analyse* : bornes des classes, politique de chaque segment.
 6. **Fiabiliser l'appro** (facultatif) : importer les réceptions de commandes d'achat dans *Données* ; koob mesure
    le délai réel et l'irrégularité de chaque fournisseur, et en tient compte dans le stock de sécurité.
-7. **Agir** : exporter les paramètres cibles vers Excel pour les saisir dans l'ERP, imprimer la synthèse en PDF,
+7. **Agir** : exporter les paramètres cibles vers Excel, ou directement la liste des **corrections à saisir dans
+   l'ERP** (délai de livraison PLIFZ, stock de sécurité EISBE, taille de lot BSTFE), imprimer la synthèse en PDF,
    présenter le diagnostic à la direction (bouton *▶ Présenter*).
 
 ## Architecture hexagonale

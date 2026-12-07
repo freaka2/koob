@@ -510,6 +510,7 @@ function afficher() {
           <option value="treso">Tri : trésorerie</option><option value="conso">Tri : valeur consommée</option>
           <option value="code">Tri : code</option></select>
         <button id="btnExport">Exporter (CSV Excel)</button>
+        <button id="btnCorrections" class="secondaire" title="Une ligne par paramètre à modifier dans l'ERP, avec le champ SAP">Corrections à saisir dans l'ERP</button>
         <span class="compte num" id="compteTout"></span>
       </div>
       <div style="overflow-x:auto"><table>
@@ -963,6 +964,43 @@ function afficherTout() {
   $("pInfo").textContent = `page ${pageTout + 1} / ${pages}`;
   $("pPrec").disabled = pageTout === 0;
   $("pSuiv").disabled = pageTout >= pages - 1;
+}
+
+/**
+ * Corrections de paramétrage ERP : une ligne par paramètre dont la valeur cible s'écarte nettement de l'actuelle,
+ * pour les références filtrées. Champs SAP indiqués pour la saisie (MM02, vue MRP).
+ */
+function exporterCorrections() {
+  const nombre = v => v == null || Number.isNaN(v) ? "" : String(Math.round(v * 1000) / 1000).replace(".", ",");
+  const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const ecart = (actuel, cible) => actuel == null ? cible > 0 : Math.abs(cible - actuel) >= 1 && Math.abs(cible - actuel) > 0.1 * Math.abs(actuel);
+  const lignes = [];
+  for (const a of articlesFiltres()) {
+    if (a.sansConsommation) continue;
+    const ajouter = (parametre, champ, actuel, cible, motif) =>
+      lignes.push([texte(a.code), texte(a.site), texte(a.designation), texte(parametre), champ, nombre(actuel), nombre(cible), texte(motif),
+        nombre(a.gains.gainAnnuel), nombre(a.gains.tresorerieLiberee)].join(";"));
+    const ap = a.appro;
+    if (ap && ap.prisEnCompte && ap.delaiErpJours != null && Math.abs(ap.delaiObserveJours - ap.delaiErpJours) >= 2) {
+      ajouter("Délai de livraison prévu (jours)", "PLIFZ", ap.delaiErpJours, Math.round(ap.delaiObserveJours),
+        `Délai réel moyen sur ${ap.nbLivraisons} livraisons de ${ap.fournisseur} (± ${fmt1.format(ap.ecartTypeDelaiJours)} j)`);
+    }
+    if (ecart(a.actuel.stockSecurite, a.cible.stockSecurite)) {
+      ajouter("Stock de sécurité", "EISBE", a.actuel.stockSecurite, a.cible.stockSecurite,
+        `Taux de service visé ${pct2.format(a.tauxService)}${ap?.prisEnCompte ? ", aléa fournisseur compris" : ""}`);
+    }
+    if (a.cible.tailleLot != null && ecart(a.actuel.tailleLot, a.cible.tailleLot)) {
+      ajouter("Taille de lot fixe", "BSTFE", a.actuel.tailleLot, a.cible.tailleLot, `${a.politique} (${METHODES[a.methode] || a.methode})`);
+    }
+  }
+  const entetes = ["Code article", "Site", "Désignation", "Paramètre", "Champ SAP", "Valeur actuelle", "Valeur proposée", "Motif",
+    "Gain annuel de la référence (€)", "Trésorerie libérée de la référence (€)"];
+  const csv = "﻿" + [entetes.map(texte).join(";"), ...lignes].join("\r\n");
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  lien.download = `koob-corrections-erp-${new Date().toISOString().slice(0, 10)}.csv`;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(lien.href), 1000);
 }
 
 function exporter() {
