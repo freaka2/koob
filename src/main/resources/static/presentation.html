@@ -164,6 +164,13 @@ function construire(r, etat, duree) {
   const besoin = Math.max(0, s.valeurStockActuel - s.surstockValeur);
   const actif = Math.max(0, s.surstockValeur - s.stockDormantValeur);
   const classeA = r.parametres.classesAbc[0].classe;
+  const pct1 = v => (v * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %";
+  // Références en rupture, les plus importantes d'abord (valeur consommée)
+  const ruptures = s.tauxServiceObserveGlobal == null ? [] : articles
+    .filter(a => a.tauxServiceObserve != null && a.cyclesEnRupture > 0)
+    .sort((a, b) => b.valeurConsommationAnnuelle - a.valeurConsommationAnnuelle);
+  const observe = s.tauxServiceObserveGlobal;
+  const meilleurService = observe != null && observe < service - 0.001;
 
   // Plan en trois vagues, sur des ensembles disjoints
   const dansTop = new Set(top10.map(a => a.code + "|" + a.site));
@@ -213,6 +220,21 @@ function construire(r, etat, duree) {
         <span><i class="pastille" style="background:var(--dormant)"></i><b class="violet">${euros(s.stockDormantValeur)}</b> sans aucune sortie sur la période (${s.nbArticlesDormants} réf.) : risque de dépréciation</span>
       </div>
     </section>`,
+    // 3 bis. Le paradoxe : surstock ET ruptures (seulement si le service observé est mesurable)
+    ...(ruptures.length ? [`<section class="diapo">
+      <div class="surtitre">Et pourtant</div>
+      <h1><span class="perte">${ruptures.length} références</span> ont quand même manqué</h1>
+      <p class="phrase apparait d1"><b class="num">${fmt0.format(somme(ruptures, a => a.cyclesEnRupture))} réapprovisionnements</b> sont arrivés sur un stock déjà épuisé.
+        Service obtenu : <b class="perte num">${pct1(s.tauxServiceObserveGlobal)}</b> des cycles sans rupture, pondéré par la valeur consommée.</p>
+      <div class="liste">${ruptures.slice(0, 5).map((a, i) => `
+        <div class="ligne apparait" style="transition-delay:${0.4 + i * 0.15}s">
+          <div class="rang">${i + 1}</div>
+          <div class="nom"><b>${esc(a.designation || a.code)}</b><span>${esc(a.code)} · site ${esc(a.site)} · classe ${esc(a.segment)} · stock disponible ${pct1(a.disponibiliteObservee)} des jours</span></div>
+          <div class="montant num perte" style="white-space:nowrap">${a.cyclesEnRupture} <small style="font-size:.5em;font-weight:600">rupture${a.cyclesEnRupture > 1 ? "s" : ""}</small></div>
+          <div class="piste"><div data-largeur="${100 * a.cyclesEnRupture / (ruptures[0].cyclesEnRupture || 1)}%" style="background:var(--perte)"></div></div>
+        </div>`).join("")}</div>
+      <p class="phrase apparait d4" style="margin-top:22px">Le stock n'est pas insuffisant : il est <b>mal réparti</b>. Trop là où il ne sert pas, pas assez là où il manque.</p>
+    </section>`] : []),
     // 4. Coût de l'inaction
     `<section class="diapo">
       <div class="surtitre">Le coût de l'inaction</div>
@@ -224,13 +246,15 @@ function construire(r, etat, duree) {
     // 5. La cible
     `<section class="diapo">
       <div class="surtitre">Avec la bonne politique pour chaque référence</div>
-      <h1>Moins de stock, <span class="gain">sans dégrader le service</span></h1>
+      <h1>Moins de stock, <span class="gain">${meilleurService ? "et moins de ruptures" : "sans dégrader le service"}</span></h1>
       <div class="duel">
         <div class="apparait d1"><div class="libelle">Couverture de stock</div><div class="avant num">${fmt0.format(couvActuelle)} jours</div>
           <div class="apres gain num" data-compter="${couvCible}" data-format="jours"></div><div class="note">stock moyen cible</div></div>
         <div class="apparait d2"><div class="libelle">Trésorerie libérée (BFR)</div><div class="avant num">${euros(s.valeurStockMoyenActuel)} de stock moyen</div>
           <div class="apres gain num" data-compter="${s.tresorerieLiberee}"></div><div class="note">ponctuel, sur 3 à 6 mois</div></div>
-        <div class="apparait d3"><div class="libelle">Taux de service visé</div><div class="avant" style="text-decoration:none">pondéré par la valeur consommée</div>
+        <div class="apparait d3"><div class="libelle">Taux de service visé</div>${observe != null
+            ? `<div class="avant num">${pct1(observe)} obtenu aujourd'hui</div>`
+            : `<div class="avant" style="text-decoration:none">pondéré par la valeur consommée</div>`}
           <div class="apres accent num" data-compter="${service}" data-format="pct"></div><div class="note">par cycle · ${s.tauxRemplissageGlobal != null ? `remplissage attendu ${(s.tauxRemplissageGlobal * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %` : "stock de sécurité calculé article par article"}</div></div>
       </div>
       <p class="phrase apparait d4" style="margin-top:26px">Et <b class="gain num">${euros(s.gainAnnuel)}</b> d'économies récurrentes chaque année.</p>

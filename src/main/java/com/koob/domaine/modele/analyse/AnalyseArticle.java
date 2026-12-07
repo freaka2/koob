@@ -16,6 +16,10 @@ import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
  *                            1 − σ_délai × G(SS / σ_délai) / lot ; nul sans consommation
  * @param ecartTypeDelai      σ_délai : écart-type de la demande pendant le délai d'appro (σ jour × √délai ouvré)
  * @param delaiOuvres         délai d'appro retenu, en jours ouvrés
+ * @param tauxServiceObserve  service par cycle obtenu sur la période avec la gestion actuelle : part des réceptions
+ *                            arrivées avant que le stock soit épuisé ; nul si le stock a été reconstitué ou sans réception
+ * @param disponibiliteObservee part des jours ouvrés de la période terminés avec du stock ; nulle si stock reconstitué
+ * @param cyclesEnRupture     réceptions arrivées sur un stock épuisé
  */
 public record AnalyseArticle(String code, String site, String designation, String famille, String unite, double prix,
                              String classeAbc, String classeXyz, String segment, double partValeurCumulee,
@@ -25,7 +29,8 @@ public record AnalyseArticle(String code, String site, String designation, Strin
                              Parametres actuel, String sourceLotActuel, String sourceSecuriteActuelle,
                              Parametres cible, String politique, MethodeLot methode, double tauxService,
                              boolean tauxServicePersonnalise, Double tauxRemplissage, double ecartTypeDelai,
-                             double delaiOuvres, Emplacement emplacementCible, double pointCommande, double stockMaxCible,
+                             double delaiOuvres, Double tauxServiceObserve, Double disponibiliteObservee,
+                             int cyclesEnRupture, Emplacement emplacementCible, double pointCommande, double stockMaxCible,
                              Gains gains) {
 
     /**

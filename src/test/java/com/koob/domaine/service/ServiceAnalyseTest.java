@@ -238,6 +238,30 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void mesure_le_service_obtenu_avec_la_gestion_actuelle() {
+        // Stock initial 30 ; réception le 6/1 (veille : 30, servie à temps), stock épuisé le 7/1,
+        // réception le 9/1 sur un stock vide (cycle en rupture), stock final 80.
+        for (String code : List.of("OBS", "EST")) {
+            article(code, "1", code.equals("OBS") ? "80" : null, null);
+            mvt(code, LocalDate.of(2025, 1, 6), TypeMouvement.RECEPTION, 100);
+            mvt(code, LocalDate.of(2025, 1, 7), TypeMouvement.CONSOMMATION, -130);
+            mvt(code, LocalDate.of(2025, 1, 9), TypeMouvement.RECEPTION, 100);
+            mvt(code, LocalDate.of(2025, 1, 10), TypeMouvement.CONSOMMATION, -20);
+        }
+
+        ResultatAnalyse r = analyser(parametres(MailleTemps.MOIS, Map.of()));
+
+        AnalyseArticle obs = article(r, "OBS");
+        assertThat(obs.cyclesEnRupture()).isEqualTo(1);
+        assertThat(obs.tauxServiceObserve()).isEqualTo(0.5);
+        assertThat(obs.disponibiliteObservee()).isCloseTo(128.0 / 130, within(1e-9)); // 7 et 8 janvier à zéro
+        // Stock reconstitué : son plus bas est nul par construction, la mesure n'aurait pas de sens
+        assertThat(article(r, "EST").tauxServiceObserve()).isNull();
+        assertThat(article(r, "EST").disponibiliteObservee()).isNull();
+        assertThat(r.synthese().tauxServiceObserveGlobal()).isEqualTo(0.5);
+    }
+
+    @Test
     void verifie_les_parametres() {
         assertThatThrownBy(() -> new ParametresAnalyse(null, List.of(new Seuil("A", 90.0), new Seuil("B", 80.0), new Seuil("C", null)),
                 List.of(new Seuil("X", null)), null, null, null, 0.2, 50, 14, null, true, null))

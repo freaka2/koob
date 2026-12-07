@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Classe les articles en ABC/XYZ selon les seuils de l'utilisateur, calcule pour chacun
@@ -300,6 +301,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 actuel, sourceLot, sourceSecurite, cible,
                 sansConso ? "Sans consommation : écouler, retourner ou déprécier" : politique.libelle(),
                 politique.methode(), tauxService, tauxArticle != null, tauxRemplissage, sigmaDelai, delaiOuvres,
+                h.tauxServiceObserve(), h.disponibiliteObservee(), h.cyclesEnRupture,
                 politique.emplacement(), pointCommande, stockMaxCible,
                 gains);
     }
@@ -311,8 +313,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
     private static Synthese synthese(List<AnalyseArticle> articles, LocalDate du, LocalDate au, int joursOuvres) {
         double stockActuel = 0, moyenActuel = 0, moyenCible = 0, surstock = 0, ecoSurstock = 0, dormant = 0;
         double ecoPossession = 0, ecoPassation = 0, tresorerie = 0, coutActuel = 0, coutCible = 0;
-        double serviceXValeur = 0, remplissageXValeur = 0, valeurConsommee = 0, serviceSimple = 0, remplissageSimple = 0;
-        int aModifier = 0, enSurstock = 0, dormants = 0, personnalises = 0, nbConsommes = 0;
+
+        int aModifier = 0, enSurstock = 0, dormants = 0, personnalises = 0;
         boolean estimes = false;
         for (AnalyseArticle a : articles) {
             Gains g = a.gains();
@@ -340,23 +342,38 @@ public final class ServiceAnalyse implements AnalyserStocks {
             if (a.tauxServicePersonnalise()) {
                 personnalises++;
             }
-            if (!a.sansConsommation()) {
-                serviceXValeur += a.tauxService() * a.valeurConsommationAnnuelle();
-                remplissageXValeur += a.tauxRemplissage() * a.valeurConsommationAnnuelle();
-                valeurConsommee += a.valeurConsommationAnnuelle();
-                serviceSimple += a.tauxService();
-                remplissageSimple += a.tauxRemplissage();
-                nbConsommes++;
-            }
         }
-        // Pondéré par la valeur consommée ; à défaut de prix, moyenne simple des articles consommés
-        double tauxGlobal = valeurConsommee > EPSILON ? serviceXValeur / valeurConsommee
-                : nbConsommes > 0 ? serviceSimple / nbConsommes : 0;
-        double remplissageGlobal = valeurConsommee > EPSILON ? remplissageXValeur / valeurConsommee
-                : nbConsommes > 0 ? remplissageSimple / nbConsommes : 0;
+        Double tauxGlobal = moyennePonderee(articles, AnalyseArticle::tauxService);
+        Double remplissageGlobal = moyennePonderee(articles, AnalyseArticle::tauxRemplissage);
         return new Synthese(du, au, joursOuvres, articles.size(), aModifier, stockActuel, moyenActuel, moyenCible,
                 surstock, ecoSurstock, enSurstock, dormant, dormants, ecoPossession, ecoPassation,
-                ecoPossession + ecoPassation, tresorerie, coutActuel, coutCible, estimes, tauxGlobal, remplissageGlobal, personnalises);
+                ecoPossession + ecoPassation, tresorerie, coutActuel, coutCible, estimes,
+                tauxGlobal == null ? 0 : tauxGlobal, remplissageGlobal == null ? 0 : remplissageGlobal, personnalises,
+                moyennePonderee(articles, AnalyseArticle::tauxServiceObserve),
+                moyennePonderee(articles, AnalyseArticle::disponibiliteObservee));
+    }
+
+    /**
+     * Moyenne d'un taux sur les articles consommés qui en ont un, pondérée par la valeur consommée ;
+     * à défaut de prix, moyenne simple. Nulle si aucun article n'a de valeur.
+     */
+    static Double moyennePonderee(List<AnalyseArticle> articles, Function<AnalyseArticle, Double> taux) {
+        double sommePonderee = 0, poids = 0, sommeSimple = 0;
+        int n = 0;
+        for (AnalyseArticle a : articles) {
+            Double t = a.sansConsommation() ? null : taux.apply(a);
+            if (t == null) {
+                continue;
+            }
+            sommePonderee += t * a.valeurConsommationAnnuelle();
+            poids += a.valeurConsommationAnnuelle();
+            sommeSimple += t;
+            n++;
+        }
+        if (poids > EPSILON) {
+            return sommePonderee / poids;
+        }
+        return n > 0 ? Double.valueOf(sommeSimple / n) : null;
     }
 
     private static List<CelluleMatrice> matrice(List<AnalyseArticle> articles, ParametresAnalyse p) {

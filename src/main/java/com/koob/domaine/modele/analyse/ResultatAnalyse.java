@@ -24,6 +24,9 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
      *                          la valeur consommée (les articles sans consommation n'ont pas de service à rendre)
      * @param tauxRemplissageGlobal part de la demande servie depuis le stock, pondérée de la même façon
      * @param nbTauxPersonnalises articles dont le taux de service a été choisi individuellement
+     * @param tauxServiceObserveGlobal service par cycle obtenu avec la gestion actuelle, pondéré par la valeur
+     *                          consommée ; nul si aucun article ne permet de le mesurer (stocks reconstitués)
+     * @param disponibiliteObserveeGlobale part des jours ouvrés avec du stock, pondérée de même
      */
     public record Synthese(LocalDate du, LocalDate au, int joursOuvres, int nbArticles, int nbAModifier,
                            double valeurStockActuel, double valeurStockMoyenActuel, double valeurStockMoyenCible,
@@ -32,7 +35,8 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
                            double economiePossession, double economiePassation, double gainAnnuel,
                            double tresorerieLiberee, double coutTotalActuel, double coutTotalCible,
                            boolean stocksEstimes, double tauxServiceGlobal, double tauxRemplissageGlobal,
-                           int nbTauxPersonnalises) {
+                           int nbTauxPersonnalises, Double tauxServiceObserveGlobal,
+                           Double disponibiliteObserveeGlobale) {
     }
 
     /** Un segment de la matrice ABC/XYZ. */

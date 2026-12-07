@@ -58,14 +58,16 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .kpi .detail { color: var(--doux); font-size: 12.5px; margin-top: 2px; }
 .kpi.vert .valeur { color: var(--gain); }
 .kpi.violet .valeur { color: var(--dormant); }
-.kpi.large { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 16px; }
+.kpi.large { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 16px; }
 .kpi.service .valeur { color: var(--accent); }
+.kpi.service .valeur.observe { color: var(--perte); }
 @media (max-width: 700px) { .kpi.large { grid-template-columns: 1fr; } }
 .taux-article { border: 1px solid var(--trait); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; }
 .taux-article .ligne { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .taux-article input { width: 78px; font: inherit; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
 .taux-article .indic { display: flex; gap: 22px; margin: 8px 0 4px; }
 .taux-article .indic b { font-size: 20px; display: block; }
+.badge.rupture { background: color-mix(in srgb, var(--perte) 15%, transparent); color: var(--perte); margin-left: 4px; }
 .badge.perso { background: color-mix(in srgb, var(--gain) 15%, transparent); color: var(--gain); margin-left: 4px; }
 .guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); font-size: 13px; }
 .guide button { margin-left: auto; border: 0; background: transparent; color: var(--doux); font-size: 18px; padding: 0 6px; }
@@ -373,6 +375,12 @@ function afficher() {
           <div class="valeur num">${s.nbAModifier} <span style="font-size:16px;color:var(--doux)">/ ${s.nbArticles}</span></div>
           <div class="detail">surstock ≥ 500 € ou gain ≥ 100 €/an</div></div>
         <div class="carte kpi large service">
+          <div><div class="libelle">Service obtenu sur l'historique (α observé)</div>
+            <div class="valeur num observe">${s.tauxServiceObserveGlobal == null ? "—" : pct1.format(s.tauxServiceObserveGlobal)}</div>
+            <div class="detail">${s.tauxServiceObserveGlobal == null
+              ? "non mesurable : stock actuel absent de l'extraction"
+              : `avec les paramètres actuels de l'ERP · <a href="#" id="voirRuptures">${nbEnRupture()} réf. en rupture</a>
+                 · stock disponible ${pct1.format(s.disponibiliteObserveeGlobale)} des jours`}</div></div>
           <div><div class="libelle">Taux de service visé (α, par cycle)</div>
             <div class="valeur num">${pct1.format(s.tauxServiceGlobal)}</div>
             <div class="detail">consigne, pondérée par la valeur consommée</div></div>
@@ -485,6 +493,7 @@ function afficher() {
         <select id="fEtat"><option value="">Toutes</option><option value="modifier">À modifier</option>
           <option value="surstock">En surstock</option><option value="dormant">Dormantes</option>
           <option value="deplacer">À changer d'emplacement</option>
+          <option value="rupture">Ruptures observées</option>
           <option value="perso">Taux de service choisi à la main</option></select>
         <select id="fTri">
           <option value="surstock">Tri : surstock</option><option value="gain">Tri : gain annuel</option>
@@ -521,6 +530,12 @@ function afficher() {
         <dt>Taux globaux</dt><dd>Moyenne des taux par article pondérée par la valeur consommée annuelle :
           <code>Σ (taux × valeur consommée) / Σ valeur consommée</code>. Les références sans consommation n'entrent pas dans le calcul.
           Choisir 99 % pour une référence A déplace donc bien plus le taux global que pour une référence C.</dd>
+        <dt>Service observé (historique)</dt><dd>Ce que la gestion actuelle a réellement obtenu sur la période, d'après le stock reconstitué jour par jour
+          (stock actuel − mouvements postérieurs) : <code>α observé = 1 − réappros arrivés sur un stock épuisé / jours de réception</code>
+          et <code>disponibilité = jours ouvrés terminés avec du stock / jours ouvrés</code>.
+          Limites : l'ERP n'enregistre pas la demande non servie, donc β observé n'est pas mesurable directement ;
+          un stock nul en attente d'une livraison est compté comme rupture, même si personne n'a attendu (articles commandés à la demande) ;
+          non mesurable si le stock actuel manque dans l'extraction (le stock reconstitué est alors nul à son plus bas par construction).</dd>
         <dt>Hypothèses des taux de service</dt><dd>
           ① Demande pendant le délai distribuée selon une loi normale, de moyenne et d'écart-type mesurés sur la période analysée
           (peu fiable pour les références Z ou à très faibles sorties : on y préfère couverture ou lot pour lot).
@@ -571,14 +586,18 @@ function afficher() {
 /* ---------- Taux de service par article ---------- */
 
 const cleArticle = a => a.code + "@" + a.site;
+const enRupture = a => a.tauxServiceObserve != null && a.cyclesEnRupture > 0;
+const nbEnRupture = () => resultat.articles.filter(enRupture).length;
 
 function installerService() {
   const lien = (id, action) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); action(); }; };
   lien("voirHypotheses", () => { $("methode").open = true; $("methode").scrollIntoView({ behavior: "smooth" }); });
-  lien("voirPerso", () => {
-    $("fEtat").value = "perso"; pageTout = 0; afficherTout();
+  const filtrer = etat => () => {
+    $("fEtat").value = etat; pageTout = 0; afficherTout();
     $("sectionTout").scrollIntoView({ behavior: "smooth" });
-  });
+  };
+  lien("voirPerso", filtrer("perso"));
+  lien("voirRuptures", filtrer("rupture"));
   lien("raz", () => changerTauxArticles({}));
 }
 
@@ -827,6 +846,7 @@ function articlesFiltres() {
     .filter(a => etat !== "dormant" || a.gains.dormant)
     .filter(a => etat !== "deplacer" || aDeplacer(a))
     .filter(a => etat !== "perso" || a.tauxServicePersonnalise)
+    .filter(a => etat !== "rupture" || enRupture(a))
     .sort((a, b) => { const x = cle(a), y = cle(b); return x < y ? -1 : x > y ? 1 : 0; });
 }
 
@@ -842,7 +862,7 @@ function afficherTout() {
     return `<tr data-i="${resultat.articles.indexOf(a)}">
       <td class="ref"><b>${esc(a.code)}</b><small>${esc(a.designation || "")} · ${esc(a.site)}</small></td>
       <td><span class="badge">${esc(a.segment)}</span>${a.gains.dormant ? '<span class="badge dormant">dormant</span>' : ""}</td>
-      <td style="font-size:12.5px">${esc(a.politique)}<br><small style="color:var(--doux)">service α ${pct2.format(a.tauxService)}${a.tauxRemplissage != null ? ` · β ${pct2.format(a.tauxRemplissage)}` : ""}</small>${a.tauxServicePersonnalise ? '<span class="badge perso" title="Taux de service choisi pour cette référence">choisi</span>' : ""}</td>
+      <td style="font-size:12.5px">${esc(a.politique)}<br><small style="color:var(--doux)">service α ${pct2.format(a.tauxService)}${a.tauxRemplissage != null ? ` · β ${pct2.format(a.tauxRemplissage)}` : ""}</small>${a.tauxServicePersonnalise ? '<span class="badge perso" title="Taux de service choisi pour cette référence">choisi</span>' : ""}${enRupture(a) ? `<span class="badge rupture" title="Réappros arrivées sur un stock épuisé, sur la période">${a.cyclesEnRupture} rupture${a.cyclesEnRupture > 1 ? "s" : ""}</span>` : ""}</td>
       <td class="emplacement${aDeplacer(a) ? " change" : ""}">${esc(a.magasinActuel || "—")} → ${cible}</td>
       <td class="num">${fleche(a.actuel.tailleLot, a.cible.tailleLot)}</td>
       <td class="num">${fleche(a.actuel.frequenceAn, a.cible.frequenceAn)}</td>
@@ -862,7 +882,8 @@ function exporter() {
   const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const entetes = ["Code article", "Site", "Désignation", "Famille", "Unité", "Prix unitaire", "Classe ABC", "Classe XYZ",
     "Segment", "Politique cible", "Méthode", "Taux de service visé (α)", "Taux choisi pour l'article",
-    "Taux de remplissage attendu (β)", "Emplacement actuel", "Emplacement cible",
+    "Taux de remplissage attendu (β)", "Service observé (α)", "Réappros sur stock épuisé", "Disponibilité observée",
+    "Emplacement actuel", "Emplacement cible",
     "Consommation annuelle", "Valeur consommée annuelle", "Coefficient de variation", "Stock final",
     "Lot actuel", "Lot cible", "Commandes/an actuel", "Commandes/an cible", "Stock sécurité actuel", "Stock sécurité cible",
     "Point de commande cible", "Stock maximum cible", "Couverture actuelle (j)", "Couverture cible (j)",
@@ -872,6 +893,7 @@ function exporter() {
     texte(a.code), texte(a.site), texte(a.designation), texte(a.famille), texte(a.unite), nombre(a.prix),
     a.classeAbc, a.classeXyz, a.segment, texte(a.politique), a.methode, nombre(a.tauxService),
     a.tauxServicePersonnalise ? "oui" : "non", nombre(a.tauxRemplissage),
+    nombre(a.tauxServiceObserve), a.tauxServiceObserve == null ? "" : a.cyclesEnRupture, nombre(a.disponibiliteObservee),
     texte(a.magasinActuel), EMPLACEMENTS[a.emplacementCible] || a.emplacementCible,
     nombre(a.consommationAnnuelle), nombre(a.valeurConsommationAnnuelle), nombre(a.coefficientVariation), nombre(a.stockFinal),
     nombre(a.actuel.tailleLot), nombre(a.cible.tailleLot), nombre(a.actuel.frequenceAn), nombre(a.cible.frequenceAn),
@@ -1045,6 +1067,7 @@ function blocTauxService(a, avant) {
         ? `<span class="badge perso">choisi</span> <button id="tauxSegment">Revenir au taux du segment (${pct2.format(segment)})</button>`
         : `<small style="color:var(--doux)">taux de la politique ${esc(a.segment)}</small>`}</div>
     <div class="indic">
+      <div><small>α observé (historique)</small><b class="num" style="color:${enRupture(a) ? "var(--perte)" : "inherit"}">${a.tauxServiceObserve == null ? "—" : pct.format(a.tauxServiceObserve)}</b></div>
       <div><small>α visé (par cycle)</small><b class="num">${pct2.format(a.tauxService)}</b></div>
       <div><small>β attendu (remplissage)</small><b class="num">${pct2.format(a.tauxRemplissage)}</b></div>
       <div><small>Stock de sécurité</small><b class="num">${qte(a.cible.stockSecurite)} ${unite}</b></div>
@@ -1055,6 +1078,11 @@ function blocTauxService(a, avant) {
          — σ<sub>L</sub> : écart-type de la demande sur un délai de ${fmt1.format(a.delaiOuvres)} jours ouvrés.
          β = 1 − σ<sub>L</sub> × G(z) / lot de ${qte(a.cible.tailleLot)} ${unite}.`
       : "Demande sans variation mesurable : pas de stock de sécurité nécessaire, β = 100 % (sous les hypothèses du modèle)."}
+      ${a.tauxServiceObserve == null
+        ? "Service observé non mesurable : le stock a été reconstitué faute de stock actuel dans l'extraction."
+        : `Observé sur la période avec la gestion actuelle : ${a.cyclesEnRupture === 0 ? "aucun réappro arrivé"
+             : `${a.cyclesEnRupture} réappro${a.cyclesEnRupture > 1 ? "s arrivés" : " arrivé"}`} sur un stock épuisé ;
+           stock disponible ${pct1.format(a.disponibiliteObservee)} des jours ouvrés.`}
       Hypothèses : demande normale, délai fixe, voir <a href="#methode" onclick="fermerTiroirs();$('methode').open=true">formules et hypothèses</a>.</div>
     ${effet}
   </div>`;

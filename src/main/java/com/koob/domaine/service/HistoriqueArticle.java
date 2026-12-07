@@ -46,6 +46,12 @@ final class HistoriqueArticle {
     int nbMailles;
     double moyenneMaille;
     double ecartTypeMaille;
+    /** Réceptions (jours de réception) arrivées alors que le stock de la veille était épuisé : cycles en rupture. */
+    int cyclesEnRupture;
+    int joursDeReception;
+    /** Jours ouvrés de la période terminés avec du stock, et jours ouvrés de la période. */
+    int joursOuvresAvecStock;
+    int joursOuvresPeriode;
 
     HistoriqueArticle(Article article, List<FluxJournalier> flux, LocalDate du, LocalDate au, MailleTemps maille) {
         this.article = article;
@@ -93,16 +99,28 @@ final class HistoriqueArticle {
             if (f.nbReceptions() > 0) {
                 nbReceptions += f.nbReceptions();
                 qteRecue += f.recu();
-                sommeAvantReception += Math.max(0, niveau(f.date().minusDays(1)));
+                double veille = niveau(f.date().minusDays(1));
+                sommeAvantReception += Math.max(0, veille);
+                joursDeReception++;
+                if (veille <= EPSILON) {
+                    cyclesEnRupture++;
+                }
             }
         }
         consoTotale = Math.max(0, consoTotale);
-        stockAvantReception = nbReceptions == 0 ? null : sommeAvantReception / joursDeReception(flux, du, au);
+        stockAvantReception = nbReceptions == 0 ? null : sommeAvantReception / joursDeReception;
 
         double somme = 0;
         int jours = 0;
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            somme += Math.max(0, niveau(d));
+            double niveauJour = niveau(d);
+            somme += Math.max(0, niveauJour);
+            if (d.getDayOfWeek().getValue() <= 5) {
+                joursOuvresPeriode++;
+                if (niveauJour > EPSILON) {
+                    joursOuvresAvecStock++;
+                }
+            }
             jours++;
         }
         stockMoyen = jours == 0 ? 0 : somme / jours;
@@ -121,12 +139,6 @@ final class HistoriqueArticle {
 
     boolean sansConsommation() {
         return consoTotale <= EPSILON;
-    }
-
-    private static int joursDeReception(List<FluxJournalier> flux, LocalDate du, LocalDate au) {
-        return (int) flux.stream()
-                .filter(f -> f.nbReceptions() > 0 && !f.date().isBefore(du) && !f.date().isAfter(au))
-                .count();
     }
 
     private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
@@ -162,5 +174,20 @@ final class HistoriqueArticle {
     /** Coefficient de variation de la demande par maille ; nul sans consommation. */
     Double coefficientVariation() {
         return moyenneMaille <= EPSILON ? null : ecartTypeMaille / moyenneMaille;
+    }
+
+    /**
+     * Taux de service par cycle observé : part des réappros arrivées avant épuisement du stock.
+     * Nul si le stock a été reconstitué (son plus bas est alors nul par construction) ou sans réception.
+     */
+    Double tauxServiceObserve() {
+        return stockEstime || joursDeReception == 0 || sansConsommation() ? null
+                : 1 - (double) cyclesEnRupture / joursDeReception;
+    }
+
+    /** Disponibilité observée : part des jours ouvrés terminés avec du stock ; nulle si le stock a été reconstitué. */
+    Double disponibiliteObservee() {
+        return stockEstime || joursOuvresPeriode == 0 || sansConsommation() ? null
+                : (double) joursOuvresAvecStock / joursOuvresPeriode;
     }
 }
