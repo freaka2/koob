@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Présentation</title>
+<style>
+:root {
+  --fond: #0c0e13; --texte: #f2f4f8; --doux: #9aa3b2; --trait: #262b35; --carte: #151922;
+  --accent: #7b9bff; --perte: #ff8a50; --gain: #3fd69f; --dormant: #b39bff; --or: #ffd166;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); overflow: hidden;
+  font: 18px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.num { font-variant-numeric: tabular-nums; }
+.diapo { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 6vh 9vw 12vh; opacity: 0; pointer-events: none; transform: translateY(24px);
+  transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+.diapo.active { opacity: 1; pointer-events: auto; transform: none; }
+.surtitre { text-transform: uppercase; letter-spacing: .14em; font-size: 14px; color: var(--doux); font-weight: 700; margin-bottom: 18px; }
+h1 { font-size: clamp(30px, 4.2vw, 58px); line-height: 1.12; margin: 0 0 18px; font-weight: 750; letter-spacing: -1px; max-width: 1200px; }
+.geant { font-size: clamp(64px, 11vw, 168px); font-weight: 850; letter-spacing: -4px; line-height: 1; margin: 10px 0 16px; }
+.phrase { font-size: clamp(18px, 1.8vw, 26px); color: var(--doux); max-width: 1000px; }
+.phrase b { color: var(--texte); }
+.perte { color: var(--perte); } .gain { color: var(--gain); } .accent { color: var(--accent); } .violet { color: var(--dormant); } .or { color: var(--or); }
+.apparait { opacity: 0; transform: translateY(14px); transition: opacity .7s ease, transform .7s ease; }
+.active .apparait { opacity: 1; transform: none; }
+.active .d1 { transition-delay: .5s; } .active .d2 { transition-delay: 1.1s; } .active .d3 { transition-delay: 1.7s; } .active .d4 { transition-delay: 2.3s; }
+.barre { display: flex; height: 54px; border-radius: 12px; overflow: hidden; background: var(--trait); margin: 30px 0 14px; max-width: 1100px; }
+.barre div { height: 100%; width: 0; transition: width 1.6s cubic-bezier(.2,.8,.2,1) .4s; display: flex; align-items: center; padding-left: 14px;
+  font-weight: 700; font-size: 15px; color: #0c0e13; white-space: nowrap; overflow: hidden; }
+.legende { display: flex; gap: 26px; color: var(--doux); font-size: 15px; flex-wrap: wrap; }
+.pastille { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+.duel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 26px; max-width: 1250px; }
+.duel > div { background: var(--carte); border: 1px solid var(--trait); border-radius: 18px; padding: 22px 24px; }
+.duel .libelle { color: var(--doux); font-size: 15px; }
+.duel .avant { color: var(--doux); font-size: 22px; text-decoration: line-through; text-decoration-color: rgba(255,138,80,.7); }
+.duel .apres { font-size: clamp(32px, 3.6vw, 52px); font-weight: 800; letter-spacing: -1px; }
+.duel .note { color: var(--doux); font-size: 14px; margin-top: 4px; }
+.liste { margin-top: 24px; max-width: 1150px; }
+.liste .ligne { display: grid; grid-template-columns: 40px 1fr 160px 300px; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+.liste .rang { color: var(--doux); font-weight: 800; }
+.liste .nom b { display: block; } .liste .nom span { color: var(--doux); font-size: 14px; }
+.liste .montant { text-align: right; font-weight: 800; font-size: 24px; color: var(--perte); }
+.liste .piste { height: 10px; background: var(--trait); border-radius: 5px; overflow: hidden; }
+.liste .piste div { height: 100%; background: var(--perte); width: 0; transition: width 1.2s ease .6s; border-radius: 5px; }
+.vagues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 26px; max-width: 1300px; }
+.vague { background: var(--carte); border: 1px solid var(--trait); border-radius: 18px; padding: 22px 24px; position: relative; }
+.vague .quand { color: var(--accent); font-weight: 700; font-size: 14px; text-transform: uppercase; letter-spacing: .08em; }
+.vague h3 { margin: 8px 0 8px; font-size: 22px; }
+.vague p { color: var(--doux); font-size: 15px; margin: 0 0 14px; min-height: 64px; }
+.vague .chiffres { display: flex; gap: 22px; }
+.vague .chiffres b { display: block; font-size: 28px; }
+.vague .chiffres span { color: var(--doux); font-size: 13px; }
+.hypotheses { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 40px; max-width: 1100px; margin-top: 20px; font-size: 17px; }
+.hypotheses div { border-bottom: 1px solid var(--trait); padding: 10px 0; display: flex; justify-content: space-between; gap: 20px; }
+.hypotheses span { color: var(--doux); }
+.boutons { display: flex; gap: 14px; margin-top: 34px; flex-wrap: wrap; }
+.boutons a, .boutons button { font: inherit; font-size: 17px; text-decoration: none; padding: 14px 24px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.boutons .primaire { background: var(--accent); border-color: var(--accent); color: #0c0e13; font-weight: 700; }
+.pied { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 16px; padding: 18px 9vw; color: var(--doux); font-size: 14px; z-index: 2; }
+.pied .logo { font-weight: 800; color: var(--texte); font-size: 18px; } .pied .logo span { color: var(--accent); }
+.points { display: flex; gap: 8px; margin: 0 auto; }
+.points button { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background: var(--trait); cursor: pointer; transition: all .3s; }
+.points button.actif { background: var(--accent); width: 28px; border-radius: 5px; }
+.pied .nav button { font: inherit; background: none; border: 1px solid var(--trait); color: var(--doux); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.chargement { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--doux); font-size: 20px; }
+@media (max-width: 900px) { .duel, .vagues, .hypotheses { grid-template-columns: 1fr; } .liste .ligne { grid-template-columns: 30px 1fr 110px; } .liste .piste { display: none; } }
+@media (prefers-reduced-motion: reduce) { .diapo, .apparait, .barre div, .liste .piste div { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="chargement" id="chargement">Préparation de la présentation…</div>
+<div id="diapos"></div>
+<div class="pied">
+  <div class="logo">koob<span>.</span></div>
+  <div class="points" id="points"></div>
+  <div class="nav"><button id="plein" title="Plein écran (F)">⛶</button> <button id="prec" title="Précédent (←)">←</button> <button id="suiv" title="Suivant (→ ou espace)">→</button></div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pct = v => fmt0.format(v * 100) + " %";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function euros(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt1.format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+const dateFr = iso => new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(r.status + " " + r.statusText);
+  return r.json();
+}
+
+let courante = 0, diapos = [];
+
+function aller(n) {
+  courante = Math.max(0, Math.min(diapos.length - 1, n));
+  diapos.forEach((d, i) => d.classList.toggle("active", i === courante));
+  document.querySelectorAll("#points button").forEach((b, i) => b.classList.toggle("actif", i === courante));
+  const d = diapos[courante];
+  d.querySelectorAll("[data-compter]").forEach(el => compter(el));
+  d.querySelectorAll("[data-largeur]").forEach(el => { el.style.width = "0"; requestAnimationFrame(() => requestAnimationFrame(() => el.style.width = el.dataset.largeur)); });
+  history.replaceState(null, "", "#" + (courante + 1));
+}
+
+function compter(el) {
+  const cible = +el.dataset.compter, format = el.dataset.format === "jours" ? v => fmt0.format(v) + " jours" : el.dataset.format === "pct" ? pct : euros;
+  const duree = 1500, debut = performance.now();
+  el.textContent = format(0);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = format(cible); return; }
+  const pas = t => {
+    const p = Math.min(1, (t - debut) / duree), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = format(cible * e);
+    if (p < 1) requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
+  setTimeout(() => { el.textContent = format(cible); }, duree + 300);
+}
+
+function lireParametres() {
+  try { const s = localStorage.getItem("koob.parametres"); return s ? JSON.parse(s) : null; } catch (_) { return null; }
+}
+function motsBdl() {
+  try { return localStorage.getItem("koob.motsBordDeLigne") ?? "BDL, BORD, LIGNE, LINE, POU"; } catch (_) { return "BDL, BORD, LIGNE, LINE, POU"; }
+}
+
+async function demarrer() {
+  let etat;
+  try { etat = await api("/api/etat"); } catch (e) { $("chargement").textContent = "Serveur koob injoignable."; return; }
+  if (!etat.nbArticles) {
+    $("chargement").innerHTML = `Aucune donnée chargée. <a href="/" style="color:var(--accent);margin-left:8px">Charger l'exemple ou importer vos fichiers</a>`;
+    return;
+  }
+  const t0 = performance.now();
+  const p = lireParametres();
+  const r = p ? await api("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) })
+              : await api("/api/analyse");
+  const duree = (performance.now() - t0) / 1000;
+  construire(r, etat, duree);
+  $("chargement").remove();
+  aller(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+}
+
+function construire(r, etat, duree) {
+  const s = r.synthese, articles = r.articles;
+  const consoJour = articles.reduce((t, a) => t + a.valeurConsommationAnnuelle, 0) / 250 || 1;
+  const couvActuelle = s.valeurStockActuel / consoJour, couvCible = s.valeurStockMoyenCible / consoJour;
+  const service = articles.reduce((t, a) => t + a.tauxService * a.valeurConsommationAnnuelle, 0)
+    / (articles.reduce((t, a) => t + a.valeurConsommationAnnuelle, 0) || 1);
+  const parSurstock = [...articles].sort((a, b) => b.gains.surstockValeur - a.gains.surstockValeur);
+  const top10 = parSurstock.slice(0, 10).filter(a => a.gains.surstockValeur > 0);
+  const somme = (l, f) => l.reduce((t, a) => t + f(a), 0);
+  const surstockTop = somme(top10, a => a.gains.surstockValeur);
+  const mensuel = s.gainAnnuel / 12;
+  const besoin = Math.max(0, s.valeurStockActuel - s.surstockValeur);
+  const actif = Math.max(0, s.surstockValeur - s.stockDormantValeur);
+  const classeA = r.parametres.classesAbc[0].classe;
+
+  // Plan en trois vagues, sur des ensembles disjoints
+  const dansTop = new Set(top10.map(a => a.code + "|" + a.site));
+  const v1 = top10;
+  const v2 = articles.filter(a => !dansTop.has(a.code + "|" + a.site) && a.classeAbc === classeA && !a.gains.dormant);
+  const dejaPris = new Set([...v1, ...v2].map(a => a.code + "|" + a.site));
+  const v3 = articles.filter(a => !dejaPris.has(a.code + "|" + a.site));
+  const mots = motsBdl().split(/[,;]/).map(m => m.trim().toUpperCase()).filter(Boolean);
+  const versBdl = articles.filter(a => a.magasinActuel && !a.sansConsommation && a.emplacementCible === "BORD_DE_LIGNE"
+    && !mots.some(m => a.magasinActuel.toUpperCase().includes(m))).length;
+  const vague = (quand, titre, texte, liste) => `
+    <div class="vague apparait">
+      <div class="quand">${quand}</div><h3>${titre}</h3><p>${texte}</p>
+      <div class="chiffres"><div><b class="gain num">${euros(somme(liste, a => a.gains.tresorerieLiberee))}</b><span>de trésorerie</span></div>
+        <div><b class="num">${euros(somme(liste, a => a.gains.gainAnnuel))}</b><span>par an</span></div></div>
+    </div>`;
+
+  const html = [
+    // 1. Ouverture
+    `<section class="diapo">
+      <div class="surtitre">Diagnostic des stocks · ${dateFr(s.du)} → ${dateFr(s.au)}</div>
+      <h1>Ce que vos stocks disent<br>de votre entreprise</h1>
+      <p class="phrase apparait d1"><b>${fmt0.format(s.nbArticles)} références</b> et <b>${fmt0.format(etat.nbMouvements)} mouvements</b> analysés
+        en <b>${fmt1.format(Math.max(duree, 0.1))} seconde${duree >= 2 ? "s" : ""}</b>, directement à partir de vos extractions ERP.</p>
+      <p class="phrase apparait d2" style="margin-top:30px">Appuyez sur <b>→</b> pour commencer.</p>
+    </section>`,
+    // 2. Stock immobilisé
+    `<section class="diapo">
+      <div class="surtitre">Aujourd'hui</div>
+      <h1>Vous immobilisez</h1>
+      <div class="geant num accent" data-compter="${s.valeurStockActuel}"></div>
+      <p class="phrase apparait d2">soit <b class="num">${fmt0.format(couvActuelle)} jours</b> de consommation stockés en permanence.</p>
+    </section>`,
+    // 3. Surstock
+    `<section class="diapo">
+      <div class="surtitre">Le constat</div>
+      <h1><span class="perte">${pct(s.valeurStockActuel ? s.surstockValeur / s.valeurStockActuel : 0)}</span> de ce stock ne sont pas justifiés par votre activité</h1>
+      <div class="geant num perte" data-compter="${s.surstockValeur}"></div>
+      <div class="barre">
+        <div data-largeur="${100 * besoin / (s.valeurStockActuel || 1)}%" style="background:var(--accent)">Justifié</div>
+        <div data-largeur="${100 * actif / (s.valeurStockActuel || 1)}%" style="background:var(--perte)">Surstock</div>
+        <div data-largeur="${100 * Math.min(s.stockDormantValeur, s.surstockValeur) / (s.valeurStockActuel || 1)}%" style="background:var(--dormant)">Dormant</div>
+      </div>
+      <div class="legende apparait d2">
+        <span><i class="pastille" style="background:var(--accent)"></i>Stock justifié par l'activité : ${euros(besoin)}</span>
+        <span><i class="pastille" style="background:var(--perte)"></i>Surstock sur ${s.nbArticlesEnSurstock} références : ${euros(actif)}</span>
+        <span><i class="pastille" style="background:var(--dormant)"></i><b class="violet">${euros(s.stockDormantValeur)}</b> sans aucune sortie sur la période (${s.nbArticlesDormants} réf.) : risque de dépréciation</span>
+      </div>
+    </section>`,
+    // 4. Coût de l'inaction
+    `<section class="diapo">
+      <div class="surtitre">Le coût de l'inaction</div>
+      <h1>Chaque mois sans agir vous coûte</h1>
+      <div class="geant num perte" data-compter="${mensuel}"></div>
+      <p class="phrase apparait d2">Coût de possession du surstock (capital immobilisé, stockage, assurance, obsolescence)
+        et commandes passées trop souvent ou trop gros : <b class="num">${euros(s.gainAnnuel)} par an</b>.</p>
+    </section>`,
+    // 5. La cible
+    `<section class="diapo">
+      <div class="surtitre">Avec la bonne politique pour chaque référence</div>
+      <h1>Moins de stock, <span class="gain">sans dégrader le service</span></h1>
+      <div class="duel">
+        <div class="apparait d1"><div class="libelle">Couverture de stock</div><div class="avant num">${fmt0.format(couvActuelle)} jours</div>
+          <div class="apres gain num" data-compter="${couvCible}" data-format="jours"></div><div class="note">stock moyen cible</div></div>
+        <div class="apparait d2"><div class="libelle">Trésorerie libérée (BFR)</div><div class="avant num">${euros(s.valeurStockMoyenActuel)} de stock moyen</div>
+          <div class="apres gain num" data-compter="${s.tresorerieLiberee}"></div><div class="note">ponctuel, sur 3 à 6 mois</div></div>
+        <div class="apparait d3"><div class="libelle">Taux de service visé</div><div class="avant" style="text-decoration:none">pondéré par la valeur consommée</div>
+          <div class="apres accent num" data-compter="${service}" data-format="pct"></div><div class="note">stock de sécurité calculé article par article</div></div>
+      </div>
+      <p class="phrase apparait d4" style="margin-top:26px">Et <b class="gain num">${euros(s.gainAnnuel)}</b> d'économies récurrentes chaque année.</p>
+    </section>`,
+    // 6. Peu de références
+    `<section class="diapo">
+      <div class="surtitre">Où agir en premier</div>
+      <h1><span class="or">${top10.length} références</span> concentrent <span class="perte">${pct(s.surstockValeur ? surstockTop / s.surstockValeur : 0)}</span> du surstock</h1>
+      <div class="liste">${top10.slice(0, 6).map((a, i) => `
+        <div class="ligne apparait" style="transition-delay:${0.3 + i * 0.15}s">
+          <div class="rang">${i + 1}</div>
+          <div class="nom"><b>${esc(a.designation || a.code)}</b><span>${esc(a.code)} · site ${esc(a.site)} · lot ${fmt0.format(a.actuel.tailleLot ?? 0)} → ${fmt0.format(a.cible.tailleLot ?? 0)}</span></div>
+          <div class="montant num">${euros(a.gains.surstockValeur)}</div>
+          <div class="piste"><div data-largeur="${100 * a.gains.surstockValeur / (top10[0].gains.surstockValeur || 1)}%"></div></div>
+        </div>`).join("")}</div>
+    </section>`,
+    // 7. Plan d'action
+    `<section class="diapo">
+      <div class="surtitre">Plan d'action en 90 jours</div>
+      <h1>Trois vagues, <span class="gain">${euros(s.tresorerieLiberee)}</span> de trésorerie</h1>
+      <div class="vagues">
+        ${vague("Semaines 1 à 4", "Les gros surstocks", `Réduire tailles de lot et stocks de sécurité des ${v1.length} références les plus surstockées : un paramétrage ERP, effet immédiat.`, v1)}
+        ${vague("Mois 2", `Les références ${esc(classeA)}`, `Passer les ${v2.length} autres références à forte valeur en flux tiré (Kanban, réappro fréquent)${versBdl ? `, ${versBdl} au plus près des lignes` : ""}.`, v2)}
+        ${vague("Mois 3", "Le reste et les dormants", `Quantités économiques pour les ${v3.length} références restantes ; écouler, retourner ou déprécier les ${s.nbArticlesDormants} dormantes.`, v3)}
+      </div>
+    </section>`,
+    // 8. Hypothèses
+    `<section class="diapo">
+      <div class="surtitre">Des chiffres vérifiables</div>
+      <h1>Hypothèses de calcul</h1>
+      <div class="hypotheses apparait d1">
+        <div><span>Taux de possession du stock</span><b>${fmt0.format(r.parametres.tauxPossession * 100)} % par an</b></div>
+        <div><span>Coût de passation d'une commande</span><b>${fmt0.format(r.parametres.coutCommande)} €</b></div>
+        <div><span>Segmentation ABC</span><b>${r.parametres.classesAbc.slice(0, -1).map(c => esc(c.classe) + " ≤ " + fmt0.format(c.borne) + " %").join(", ")} de la valeur</b></div>
+        <div><span>Segmentation XYZ (régularité)</span><b>CV ${r.parametres.maille === "SEMAINE" ? "hebdomadaire" : "mensuel"}</b></div>
+        <div><span>Stock de sécurité</span><b>z × σ × √délai, par référence</b></div>
+        <div><span>Taille de lot</span><b>Wilson, couverture ou lot pour lot</b></div>
+        <div><span>Période analysée</span><b>${dateFr(s.du)} → ${dateFr(s.au)}</b></div>
+        <div><span>Données</span><b>restées sur ce poste</b></div>
+      </div>
+      <p class="phrase apparait d2" style="margin-top:24px">Chaque hypothèse se modifie en direct dans koob ; tous les résultats se recalculent instantanément.</p>
+    </section>`,
+    // 9. Suite
+    `<section class="diapo">
+      <div class="surtitre">Et maintenant ?</div>
+      <h1><span class="gain">${euros(s.tresorerieLiberee)}</span> de trésorerie<br>et <span class="gain">${euros(s.gainAnnuel)}</span> par an, référence par référence</h1>
+      <p class="phrase apparait d1">Les paramètres cibles de chaque article sont prêts à être saisis dans l'ERP.</p>
+      <div class="boutons apparait d2">
+        <a class="primaire" href="/">Explorer le détail</a>
+        <a href="/#export">Exporter le plan vers Excel</a>
+        <button onclick="aller(0)">Revoir la présentation</button>
+      </div>
+    </section>`,
+  ];
+  $("diapos").innerHTML = html.join("");
+  diapos = [...document.querySelectorAll(".diapo")];
+  $("points").innerHTML = diapos.map((_, i) => `<button title="Diapositive ${i + 1}" data-i="${i}"></button>`).join("");
+  $("points").onclick = e => { const b = e.target.closest("button"); if (b) aller(+b.dataset.i); };
+}
+
+document.addEventListener("keydown", e => {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); aller(courante + 1); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); aller(courante - 1); }
+  else if (e.key === "Home") aller(0);
+  else if (e.key === "End") aller(diapos.length - 1);
+  else if (e.key.toLowerCase() === "f") basculerPleinEcran();
+});
+document.addEventListener("click", e => {
+  if (e.target.closest("a, button, .pied")) return;
+  aller(courante + (e.clientX > innerWidth / 3 ? 1 : -1));
+});
+function basculerPleinEcran() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+$("plein").onclick = basculerPleinEcran;
+$("prec").onclick = () => aller(courante - 1);
+$("suiv").onclick = () => aller(courante + 1);
+demarrer();
+</script>
+</body>
+</html>

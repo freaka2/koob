@@ -30,6 +30,7 @@ header nav { display: flex; gap: 4px; }
 header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
 header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
 header .periode { margin-left: auto; color: var(--doux); }
+.bouton-presenter { text-decoration: none; background: var(--accent); color: #fff; font-weight: 650; padding: 7px 14px; border-radius: 8px; }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; }
 button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button:disabled { opacity: .5; cursor: wait; }
@@ -178,7 +179,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   :root { --fond: #fff; --carte: #fff; --texte: #111; --doux: #555; --trait: #ddd; --ombre: none; }
   body { background: #fff; font-size: 12px; }
   header { position: static; padding: 8px 0; }
-  header nav, header button, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
+  header nav, header button, .bouton-presenter, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
   #corpsScenarios button, #labelBdl, .voile, .tiroir, #sectionTout { display: none !important; }
   main { padding: 0; max-width: none; }
   .carte { break-inside: avoid; box-shadow: none; }
@@ -193,6 +194,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   <div class="logo">koob<span>.</span></div>
   <nav><a href="/" class="actif">Tableau de bord</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a></nav>
   <div class="periode num" id="periode"></div>
+  <a href="/presentation.html" id="btnPresenter" class="bouton-presenter">▶ Présenter</a>
   <button id="btnImprimer" title="Imprimer ou enregistrer en PDF">Imprimer / PDF</button>
   <button id="btnParametres">Paramètres de l'analyse</button>
 </header>
@@ -271,6 +273,10 @@ async function demarrer() {
     }
     parametres = resultat.parametres;
     afficher();
+    if (location.hash === "#export") {
+      $("sectionTout").scrollIntoView({ behavior: "smooth" });
+      $("btnExport").animate([{ boxShadow: "0 0 0 4px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1800, iterations: 2 });
+    }
   } catch (e) {
     $("contenu").innerHTML = `<div class="chargement erreur">Impossible de charger l'analyse : ${esc(e.message)}</div>`;
   }
@@ -286,14 +292,17 @@ function afficherVide() {
       <h2>Combien d'argent dort dans vos stocks ?</h2>
       <p>Importez une extraction de votre ERP (articles + mouvements de stock) : koob calcule la segmentation ABC/XYZ,
          les paramètres cibles de chaque référence et le surstock à résorber.</p>
-      <button class="primaire" id="btnExemple">Charger l'exemple SAP</button>
+      <button class="primaire" id="btnDemo">▶ Démo : charger l'exemple et présenter</button>
+      <button id="btnExemple">Charger l'exemple SAP</button>
       &nbsp; <a href="/import.html">Importer mes propres fichiers</a>
     </div>`;
-  $("btnExemple").onclick = async e => {
-    e.target.disabled = true; e.target.textContent = "Import en cours…";
-    try { await api("/api/imports/exemple", { method: "POST" }); demarrer(); }
-    catch (err) { e.target.textContent = "Échec : " + err.message; }
+  const charger = async (bouton, ensuite) => {
+    bouton.disabled = true; bouton.textContent = "Import en cours…";
+    try { await api("/api/imports/exemple", { method: "POST" }); ensuite(); }
+    catch (err) { bouton.textContent = "Échec : " + err.message; }
   };
+  $("btnExemple").onclick = e => charger(e.target, demarrer);
+  $("btnDemo").onclick = e => charger(e.target, () => { location.href = "/presentation.html"; });
 }
 
 /* ---------- Rendu principal ---------- */
