@@ -10,6 +10,12 @@ import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
  * @param coefficientVariation écart-type / moyenne de la demande par maille ; nul si pas de consommation
  * @param stockFinal          stock en fin de période (relevé dans l'ERP, ou reconstitué)
  * @param stockEstime         vrai si le stock a été reconstitué faute de stock actuel dans l'extraction
+ * @param tauxService         taux de service visé : celui choisi pour l'article, sinon celui de la politique du segment
+ * @param tauxServicePersonnalise vrai si le taux a été choisi pour cet article
+ * @param tauxRemplissage     part de la demande servie depuis le stock avec les paramètres cibles :
+ *                            1 − σ_délai × G(SS / σ_délai) / lot ; nul sans consommation
+ * @param ecartTypeDelai      σ_délai : écart-type de la demande pendant le délai d'appro (σ jour × √délai ouvré)
+ * @param delaiOuvres         délai d'appro retenu, en jours ouvrés
  */
 public record AnalyseArticle(String code, String site, String designation, String famille, String unite, double prix,
                              String classeAbc, String classeXyz, String segment, double partValeurCumulee,
@@ -18,7 +24,8 @@ public record AnalyseArticle(String code, String site, String designation, Strin
                              double stockFinal, boolean stockEstime, String magasinActuel,
                              Parametres actuel, String sourceLotActuel, String sourceSecuriteActuelle,
                              Parametres cible, String politique, MethodeLot methode, double tauxService,
-                             Emplacement emplacementCible, double pointCommande, double stockMaxCible,
+                             boolean tauxServicePersonnalise, Double tauxRemplissage, double ecartTypeDelai,
+                             double delaiOuvres, Emplacement emplacementCible, double pointCommande, double stockMaxCible,
                              Gains gains) {
 
     /**

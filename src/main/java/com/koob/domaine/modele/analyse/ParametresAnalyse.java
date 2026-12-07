@@ -23,11 +23,13 @@ import java.util.Map;
  * @param politiques       politique par segment, clé = classe ABC + classe XYZ (ex. « AX »)
  * @param plancherEconomique la taille de lot cible ne descend jamais sous la quantité économique :
  *                           un réappro plus fréquent coûterait plus en commandes qu'il ne fait gagner en stock
+ * @param tauxServiceArticles taux de service choisi pour un article précis, prioritaire sur celui de la politique
+ *                           de son segment ; clé = {@link #cleArticle(String, String)}
  */
 public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List<Seuil> classesXyz, MailleTemps maille,
                                 LocalDate du, LocalDate au, double tauxPossession, double coutCommande,
                                 int delaiDefautJours, Map<String, PolitiqueCible> politiques,
-                                boolean plancherEconomique) {
+                                boolean plancherEconomique, Map<String, Double> tauxServiceArticles) {
 
     /** Appliquée aux segments sans politique explicite (classes personnalisées). */
     public static final PolitiqueCible POLITIQUE_PAR_DEFAUT =
@@ -51,6 +53,29 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
             throw new IllegalArgumentException("Le délai par défaut doit être positif");
         }
         politiques = politiques == null ? Map.of() : Map.copyOf(politiques);
+        tauxServiceArticles = tauxServiceArticles == null ? Map.of() : Map.copyOf(tauxServiceArticles);
+        tauxServiceArticles.forEach((cle, taux) -> {
+            if (taux.isNaN() || taux < 0.5 || taux > 0.9999) {
+                throw new IllegalArgumentException("Taux de service de l'article " + cle
+                        + " : il doit être compris entre 50 % et 99,99 %");
+            }
+        });
+    }
+
+    /** Clé d'un article dans {@link #tauxServiceArticles()} : « code@site ». */
+    public static String cleArticle(String code, String site) {
+        return code + "@" + site;
+    }
+
+    /** Taux de service propre à l'article, ou nul s'il suit la politique de son segment. */
+    public Double tauxServiceArticle(String code, String site) {
+        return tauxServiceArticles.get(cleArticle(code, site));
+    }
+
+    /** Mêmes réglages avec d'autres taux de service par article. */
+    public ParametresAnalyse avecTauxServiceArticles(Map<String, Double> taux) {
+        return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
+                delaiDefautJours, politiques, plancherEconomique, taux);
     }
 
     public PolitiqueCible politique(String segment) {
@@ -73,7 +98,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
         return new ParametresAnalyse(CritereAbc.VALEUR,
                 List.of(new Seuil("A", 80.0), new Seuil("B", 95.0), new Seuil("C", null)),
                 List.of(new Seuil("X", 0.5), new Seuil("Y", 1.0), new Seuil("Z", null)),
-                MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true);
+                MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true, Map.of());
     }
 
     /** Classes non vides, noms uniques, bornes croissantes ; la dernière prend tout le reste. */

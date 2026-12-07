@@ -1,6 +1,6 @@
 package com.koob.domaine.service;
 
-/** Quantile de la loi normale centrée réduite (algorithme d'Acklam, erreur relative < 1,15e-9). */
+/** Loi normale centrée réduite : quantile (algorithme d'Acklam, erreur relative < 1,15e-9), densité, répartition, perte. */
 final class LoiNormale {
 
     private static final double[] A = {-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
@@ -33,5 +33,25 @@ final class LoiNormale {
         double r = q * q;
         return (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
                 / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1);
+    }
+
+    /** Densité φ(z) de la loi normale centrée réduite. */
+    static double densite(double z) {
+        return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+    }
+
+    /** Fonction de répartition Φ(z) = P(Z ≤ z), erreur absolue < 1,2e-7 (erfc de Numerical Recipes). */
+    static double repartition(double z) {
+        double x = Math.abs(z) / Math.sqrt(2);
+        double t = 1 / (1 + 0.5 * x);
+        double erfc = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418
+                + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587
+                + t * (-0.82215223 + t * 0.17087277)))))))));
+        return z >= 0 ? 1 - erfc / 2 : erfc / 2;
+    }
+
+    /** Fonction de perte normale G(z) = E[(Z − z)⁺] = φ(z) − z (1 − Φ(z)) : manque attendu, en écarts-types. */
+    static double perte(double z) {
+        return densite(z) - z * (1 - repartition(z));
     }
 }

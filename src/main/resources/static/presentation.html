@@ -154,7 +154,7 @@ function construire(r, etat, duree) {
   const s = r.synthese, articles = r.articles;
   const consoJour = articles.reduce((t, a) => t + a.valeurConsommationAnnuelle, 0) / 250 || 1;
   const couvActuelle = s.valeurStockActuel / consoJour, couvCible = s.valeurStockMoyenCible / consoJour;
-  const service = articles.reduce((t, a) => t + a.tauxService * a.valeurConsommationAnnuelle, 0)
+  const service = s.tauxServiceGlobal ?? articles.reduce((t, a) => t + a.tauxService * a.valeurConsommationAnnuelle, 0)
     / (articles.reduce((t, a) => t + a.valeurConsommationAnnuelle, 0) || 1);
   const parSurstock = [...articles].sort((a, b) => b.gains.surstockValeur - a.gains.surstockValeur);
   const top10 = parSurstock.slice(0, 10).filter(a => a.gains.surstockValeur > 0);
@@ -231,7 +231,7 @@ function construire(r, etat, duree) {
         <div class="apparait d2"><div class="libelle">Trésorerie libérée (BFR)</div><div class="avant num">${euros(s.valeurStockMoyenActuel)} de stock moyen</div>
           <div class="apres gain num" data-compter="${s.tresorerieLiberee}"></div><div class="note">ponctuel, sur 3 à 6 mois</div></div>
         <div class="apparait d3"><div class="libelle">Taux de service visé</div><div class="avant" style="text-decoration:none">pondéré par la valeur consommée</div>
-          <div class="apres accent num" data-compter="${service}" data-format="pct"></div><div class="note">stock de sécurité calculé article par article</div></div>
+          <div class="apres accent num" data-compter="${service}" data-format="pct"></div><div class="note">par cycle · ${s.tauxRemplissageGlobal != null ? `remplissage attendu ${(s.tauxRemplissageGlobal * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %` : "stock de sécurité calculé article par article"}</div></div>
       </div>
       <p class="phrase apparait d4" style="margin-top:26px">Et <b class="gain num">${euros(s.gainAnnuel)}</b> d'économies récurrentes chaque année.</p>
     </section>`,
@@ -266,7 +266,9 @@ function construire(r, etat, duree) {
         <div><span>Coût de passation d'une commande</span><b>${fmt0.format(r.parametres.coutCommande)} €</b></div>
         <div><span>Segmentation ABC</span><b>${r.parametres.classesAbc.slice(0, -1).map(c => esc(c.classe) + " ≤ " + fmt0.format(c.borne) + " %").join(", ")} de la valeur</b></div>
         <div><span>Segmentation XYZ (régularité)</span><b>CV ${r.parametres.maille === "SEMAINE" ? "hebdomadaire" : "mensuel"}</b></div>
-        <div><span>Stock de sécurité</span><b>z × σ × √délai, par référence</b></div>
+        <div><span>Stock de sécurité</span><b>z(α) × σ × √délai, par référence</b></div>
+        <div><span>Taux de service</span><b>α par segment${s.nbTauxPersonnalises ? ` + ${s.nbTauxPersonnalises} choisi${s.nbTauxPersonnalises > 1 ? "s" : ""} à la main` : ""}, global pondéré par la valeur</b></div>
+        <div><span>Demande et délais</span><b>demande normale, délai fournisseur fixe</b></div>
         <div><span>Taille de lot</span><b>Wilson, couverture ou lot pour lot</b></div>
         <div><span>Période analysée</span><b>${dateFr(s.du)} → ${dateFr(s.au)}</b></div>
         <div><span>Données</span><b>restées sur ce poste</b></div>

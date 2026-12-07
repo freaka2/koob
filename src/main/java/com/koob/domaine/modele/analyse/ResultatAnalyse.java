@@ -17,14 +17,22 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
         articles = List.copyOf(articles);
     }
 
-    /** Totaux du portefeuille, actuels et cibles. Valeurs en euros. */
+    /**
+     * Totaux du portefeuille, actuels et cibles. Valeurs en euros.
+     *
+     * @param tauxServiceGlobal taux de service visé du portefeuille : moyenne des taux par article pondérée par
+     *                          la valeur consommée (les articles sans consommation n'ont pas de service à rendre)
+     * @param tauxRemplissageGlobal part de la demande servie depuis le stock, pondérée de la même façon
+     * @param nbTauxPersonnalises articles dont le taux de service a été choisi individuellement
+     */
     public record Synthese(LocalDate du, LocalDate au, int joursOuvres, int nbArticles, int nbAModifier,
                            double valeurStockActuel, double valeurStockMoyenActuel, double valeurStockMoyenCible,
                            double surstockValeur, double economieSurstockAn, int nbArticlesEnSurstock,
                            double stockDormantValeur, int nbArticlesDormants,
                            double economiePossession, double economiePassation, double gainAnnuel,
                            double tresorerieLiberee, double coutTotalActuel, double coutTotalCible,
-                           boolean stocksEstimes) {
+                           boolean stocksEstimes, double tauxServiceGlobal, double tauxRemplissageGlobal,
+                           int nbTauxPersonnalises) {
     }
 
     /** Un segment de la matrice ABC/XYZ. */

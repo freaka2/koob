@@ -65,7 +65,7 @@ class ServiceAnalyseTest {
     private static ParametresAnalyse parametres(MailleTemps maille, Map<String, PolitiqueCible> politiques) {
         ParametresAnalyse d = ParametresAnalyse.parDefaut();
         return new ParametresAnalyse(CritereAbc.VALEUR, d.classesAbc(), d.classesXyz(), maille, DU, AU,
-                0.20, 50, 14, politiques, false);
+                0.20, 50, 14, politiques, false, Map.of());
     }
 
     private static AnalyseArticle article(ResultatAnalyse r, String code) {
@@ -103,7 +103,7 @@ class ServiceAnalyseTest {
         var p = new ParametresAnalyse(CritereAbc.QUANTITE,
                 List.of(new Seuil("TOP", 50.0), new Seuil("RESTE", null)),
                 List.of(new Seuil("STABLE", 0.3), new Seuil("CHAOS", null)),
-                MailleTemps.SEMAINE, DU, AU, 0.2, 50, 14, Map.of(), false);
+                MailleTemps.SEMAINE, DU, AU, 0.2, 50, 14, Map.of(), false, null);
 
         ResultatAnalyse r = analyser(p);
 
@@ -201,12 +201,53 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void applique_un_taux_de_service_choisi_pour_un_article_et_recalcule_le_taux_global() {
+        // Demande irrégulière (une semaine forte par mois) pour avoir un stock de sécurité non nul
+        article("CHER", "10", null, 30);
+        article("BON", "1", null, 30);
+        for (LocalDate d = DU; !d.isAfter(AU); d = d.plusDays(1)) {
+            if (d.getDayOfWeek().getValue() <= 5) {
+                double q = d.getDayOfMonth() <= 7 ? 40 : 5;
+                mvt("CHER", d, TypeMouvement.CONSOMMATION, -q);
+                mvt("BON", d, TypeMouvement.CONSOMMATION, -q);
+            }
+        }
+        ParametresAnalyse base = parametres(MailleTemps.SEMAINE, Map.of());
+        ResultatAnalyse avant = analyser(base);
+        ResultatAnalyse apres = service.analyser(
+                base.avecTauxServiceArticles(Map.of(ParametresAnalyse.cleArticle("CHER", "1000"), 0.99)));
+
+        assertThat(avant.synthese().tauxServiceGlobal()).isCloseTo(0.95, within(1e-9));
+        AnalyseArticle cher = article(apres, "CHER");
+        assertThat(cher.tauxService()).isEqualTo(0.99);
+        assertThat(cher.tauxServicePersonnalise()).isTrue();
+        assertThat(cher.cible().stockSecurite()).isGreaterThan(article(avant, "CHER").cible().stockSecurite());
+        assertThat(article(apres, "BON").tauxServicePersonnalise()).isFalse();
+        assertThat(article(apres, "BON").cible().stockSecurite()).isEqualTo(article(avant, "BON").cible().stockSecurite());
+        // Même consommation, prix 10 contre 1 : CHER pèse 10/11 du taux global
+        assertThat(apres.synthese().tauxServiceGlobal()).isCloseTo((0.99 * 10 + 0.95) / 11, within(1e-9));
+        assertThat(apres.synthese().nbTauxPersonnalises()).isEqualTo(1);
+        // β (taux de remplissage) : au moins α, et strictement sous 100 % puisque la demande varie
+        assertThat(cher.tauxRemplissage()).isBetween(0.99, 1.0).isLessThan(1.0);
+        double sigmaL = cher.cible().stockSecurite() / LoiNormale.quantile(0.99); // à l'arrondi du stock de sécurité près
+        assertThat(cher.tauxRemplissage()).isCloseTo(
+                1 - sigmaL * LoiNormale.perte(cher.cible().stockSecurite() / sigmaL) / cher.cible().tailleLot(), within(1e-3));
+        assertThat(apres.synthese().tauxRemplissageGlobal()).isBetween(apres.synthese().tauxServiceGlobal(), 1.0);
+        assertThatThrownBy(() -> base.avecTauxServiceArticles(Map.of("X@1000", 1.2)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("X@1000");
+    }
+
+    @Test
     void verifie_les_parametres() {
         assertThatThrownBy(() -> new ParametresAnalyse(null, List.of(new Seuil("A", 90.0), new Seuil("B", 80.0), new Seuil("C", null)),
-                List.of(new Seuil("X", null)), null, null, null, 0.2, 50, 14, null, true))
+                List.of(new Seuil("X", null)), null, null, null, 0.2, 50, 14, null, true, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("croissantes");
         assertThat(LoiNormale.quantile(0.95)).isCloseTo(1.644854, within(1e-6));
         assertThat(LoiNormale.quantile(0.5)).isCloseTo(0, within(1e-9));
+        assertThat(LoiNormale.repartition(1.644854)).isCloseTo(0.95, within(1e-6));
+        assertThat(LoiNormale.repartition(-1.0)).isCloseTo(0.158655, within(1e-6));
+        assertThat(LoiNormale.perte(0)).isCloseTo(0.398942, within(1e-6));
+        assertThat(LoiNormale.perte(2)).isCloseTo(0.008491, within(1e-6));
         assertThat(ServiceAnalyse.joursOuvres(DU, AU)).isEqualTo(130);
         assertThat(DU.getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
     }

@@ -221,13 +221,17 @@ public final class ServiceAnalyse implements AnalyserStocks {
         int delai = article.delaiJours() != null ? article.delaiJours() : p.delaiDefautJours();
         double delaiOuvres = delai * 5.0 / 7.0;
         boolean entier = article.unite() == null || !UNITES_CONTINUES.contains(article.unite().toUpperCase(Locale.ROOT));
+        Double tauxArticle = p.tauxServiceArticle(article.code(), article.site());
+        double tauxService = tauxArticle != null ? tauxArticle : politique.tauxService();
 
         // ---- Cible ----
         double securite = 0;
         double lot = 0;
+        double sigmaDelai = 0;
         if (!sansConso) {
             double sigmaJour = h.nbMailles > 1 ? h.ecartTypeMaille / Math.sqrt((double) joursOuvres / h.nbMailles) : 0;
-            securite = LoiNormale.quantile(politique.tauxService()) * sigmaJour * Math.sqrt(delaiOuvres);
+            sigmaDelai = sigmaJour * Math.sqrt(delaiOuvres);
+            securite = LoiNormale.quantile(tauxService) * sigmaDelai;
             Double quantiteEconomique = prix > EPSILON && coutCommande > 0
                     ? Math.sqrt(2 * demandeAn * coutCommande / (tauxPossession * prix))
                     : null;
@@ -245,6 +249,10 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 lot = Math.ceil(lot - EPSILON);
             }
         }
+        // Taux de remplissage β = 1 − σ_L × G(SS / σ_L) / Q, avec le stock de sécurité réellement retenu (arrondi)
+        Double tauxRemplissage = sansConso ? null
+                : sigmaDelai <= EPSILON ? 1.0
+                : Math.clamp(1 - sigmaDelai * LoiNormale.perte(securite / sigmaDelai) / lot, 0.0, 1.0);
         double stockMoyenCible = securite + lot / 2;
         double stockMaxCible = securite + lot;
         double pointCommande = sansConso ? 0 : demandeJour * delaiOuvres + securite;
@@ -291,7 +299,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 h.coefficientVariation(), h.nbSorties, sansConso, h.stockFinal, h.stockEstime, magasin,
                 actuel, sourceLot, sourceSecurite, cible,
                 sansConso ? "Sans consommation : écouler, retourner ou déprécier" : politique.libelle(),
-                politique.methode(), politique.tauxService(), politique.emplacement(), pointCommande, stockMaxCible,
+                politique.methode(), tauxService, tauxArticle != null, tauxRemplissage, sigmaDelai, delaiOuvres,
+                politique.emplacement(), pointCommande, stockMaxCible,
                 gains);
     }
 
@@ -302,7 +311,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
     private static Synthese synthese(List<AnalyseArticle> articles, LocalDate du, LocalDate au, int joursOuvres) {
         double stockActuel = 0, moyenActuel = 0, moyenCible = 0, surstock = 0, ecoSurstock = 0, dormant = 0;
         double ecoPossession = 0, ecoPassation = 0, tresorerie = 0, coutActuel = 0, coutCible = 0;
-        int aModifier = 0, enSurstock = 0, dormants = 0;
+        double serviceXValeur = 0, remplissageXValeur = 0, valeurConsommee = 0, serviceSimple = 0, remplissageSimple = 0;
+        int aModifier = 0, enSurstock = 0, dormants = 0, personnalises = 0, nbConsommes = 0;
         boolean estimes = false;
         for (AnalyseArticle a : articles) {
             Gains g = a.gains();
@@ -327,10 +337,26 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 dormant += a.stockFinal() * a.prix();
             }
             estimes |= a.stockEstime();
+            if (a.tauxServicePersonnalise()) {
+                personnalises++;
+            }
+            if (!a.sansConsommation()) {
+                serviceXValeur += a.tauxService() * a.valeurConsommationAnnuelle();
+                remplissageXValeur += a.tauxRemplissage() * a.valeurConsommationAnnuelle();
+                valeurConsommee += a.valeurConsommationAnnuelle();
+                serviceSimple += a.tauxService();
+                remplissageSimple += a.tauxRemplissage();
+                nbConsommes++;
+            }
         }
+        // Pondéré par la valeur consommée ; à défaut de prix, moyenne simple des articles consommés
+        double tauxGlobal = valeurConsommee > EPSILON ? serviceXValeur / valeurConsommee
+                : nbConsommes > 0 ? serviceSimple / nbConsommes : 0;
+        double remplissageGlobal = valeurConsommee > EPSILON ? remplissageXValeur / valeurConsommee
+                : nbConsommes > 0 ? remplissageSimple / nbConsommes : 0;
         return new Synthese(du, au, joursOuvres, articles.size(), aModifier, stockActuel, moyenActuel, moyenCible,
                 surstock, ecoSurstock, enSurstock, dormant, dormants, ecoPossession, ecoPassation,
-                ecoPossession + ecoPassation, tresorerie, coutActuel, coutCible, estimes);
+                ecoPossession + ecoPassation, tresorerie, coutActuel, coutCible, estimes, tauxGlobal, remplissageGlobal, personnalises);
     }
 
     private static List<CelluleMatrice> matrice(List<AnalyseArticle> articles, ParametresAnalyse p) {

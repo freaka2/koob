@@ -58,6 +58,15 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .kpi .detail { color: var(--doux); font-size: 12.5px; margin-top: 2px; }
 .kpi.vert .valeur { color: var(--gain); }
 .kpi.violet .valeur { color: var(--dormant); }
+.kpi.large { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 16px; }
+.kpi.service .valeur { color: var(--accent); }
+@media (max-width: 700px) { .kpi.large { grid-template-columns: 1fr; } }
+.taux-article { border: 1px solid var(--trait); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; }
+.taux-article .ligne { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.taux-article input { width: 78px; font: inherit; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
+.taux-article .indic { display: flex; gap: 22px; margin: 8px 0 4px; }
+.taux-article .indic b { font-size: 20px; display: block; }
+.badge.perso { background: color-mix(in srgb, var(--gain) 15%, transparent); color: var(--gain); margin-left: 4px; }
 .guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); font-size: 13px; }
 .guide button { margin-left: auto; border: 0; background: transparent; color: var(--doux); font-size: 18px; padding: 0 6px; }
 .alerte { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); display: none; }
@@ -212,6 +221,9 @@ const CLE_PARAMS = "koob.parametres";
 const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+const pct1 = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fmt2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct2 = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 2 });
 
 function euros(v) {
   const a = Math.abs(v);
@@ -360,6 +372,20 @@ function afficher() {
         <div class="carte kpi"><div class="libelle">Références à reparamétrer</div>
           <div class="valeur num">${s.nbAModifier} <span style="font-size:16px;color:var(--doux)">/ ${s.nbArticles}</span></div>
           <div class="detail">surstock ≥ 500 € ou gain ≥ 100 €/an</div></div>
+        <div class="carte kpi large service">
+          <div><div class="libelle">Taux de service visé (α, par cycle)</div>
+            <div class="valeur num">${pct1.format(s.tauxServiceGlobal)}</div>
+            <div class="detail">consigne, pondérée par la valeur consommée</div></div>
+          <div><div class="libelle">Taux de remplissage attendu (β)</div>
+            <div class="valeur num">${pct1.format(s.tauxRemplissageGlobal)}</div>
+            <div class="detail">part de la demande servie depuis le stock</div></div>
+          <div class="detail" style="align-self:center">
+            ${s.nbTauxPersonnalises
+              ? `<b>${s.nbTauxPersonnalises}</b> référence${s.nbTauxPersonnalises > 1 ? "s ont un taux choisi" : " a un taux choisi"} à la main ·
+                 <a href="#" id="voirPerso">voir</a> · <a href="#" id="raz">revenir aux taux des segments</a>`
+              : "Taux des politiques de segment. Ouvrez une référence pour lui choisir son propre taux."}
+            <br><a href="#methode" id="voirHypotheses">Formules et hypothèses</a></div>
+        </div>
       </div>
     </section>
 
@@ -374,7 +400,7 @@ function afficher() {
         <small>temps acheteur, réception, contrôle, facture</small></div>
       <div class="curseur"><label>Taux de service, tous segments <b class="num" id="vService"></b></label>
         <input type="range" id="sService" min="-8" max="2" step="0.5">
-        <small>décalage appliqué aux taux de chaque politique</small></div>
+        <small>décalage appliqué aux taux de chaque politique (pas aux taux choisis article par article)</small></div>
     </section>
 
     <section class="carte" style="margin-bottom:20px">
@@ -458,7 +484,8 @@ function afficher() {
           <option value="BORD_DE_LIGNE">Bord de ligne</option><option value="MAGASIN">Magasin</option></select>
         <select id="fEtat"><option value="">Toutes</option><option value="modifier">À modifier</option>
           <option value="surstock">En surstock</option><option value="dormant">Dormantes</option>
-          <option value="deplacer">À changer d'emplacement</option></select>
+          <option value="deplacer">À changer d'emplacement</option>
+          <option value="perso">Taux de service choisi à la main</option></select>
         <select id="fTri">
           <option value="surstock">Tri : surstock</option><option value="gain">Tri : gain annuel</option>
           <option value="treso">Tri : trésorerie</option><option value="conso">Tri : valeur consommée</option>
@@ -475,14 +502,33 @@ function afficher() {
       <div class="pager"><button id="pPrec">‹ Précédent</button><span id="pInfo" class="num"></span><button id="pSuiv">Suivant ›</button></div>
     </section>
 
-    <details class="carte methode">
+    <details class="carte methode" id="methode">
       <summary>Comment koob calcule-t-il ces chiffres ?</summary>
       <dl>
         <dt>Classe ABC</dt><dd>Références triées par valeur consommée décroissante ; une référence est en A tant que le cumul,
           elle comprise, reste sous ${resultat.parametres.classesAbc[0].borne} % de la valeur totale, en B jusqu'à ${resultat.parametres.classesAbc[1]?.borne ?? 100} %, en C au-delà.</dd>
         <dt>Classe XYZ</dt><dd>Coefficient de variation (écart-type / moyenne) de la demande par ${resultat.parametres.maille === "SEMAINE" ? "semaine" : "mois"} :
           X ≤ ${fmt1.format(resultat.parametres.classesXyz[0].borne)}, Y ≤ ${resultat.parametres.classesXyz[1]?.borne != null ? fmt1.format(resultat.parametres.classesXyz[1].borne) : "∞"}, Z au-delà. X = demande régulière, Z = erratique.</dd>
-        <dt>Stock de sécurité cible</dt><dd><code>z(taux de service) × σ demande journalière × √délai</code>, délai en jours ouvrés.</dd>
+        <dt>Taux de service visé (α)</dt><dd>Probabilité de ne pas rompre pendant le délai d'appro d'un cycle (taux de service « par cycle »).
+          C'est une <b>consigne</b> : celle de la politique du segment, ou celle choisie pour l'article dans sa fiche.</dd>
+        <dt>Stock de sécurité cible</dt><dd><code>SS = z(α) × σ<sub>j</sub> × √L</code> : z(α) quantile de la loi normale (z(95 %) = 1,645),
+          σ<sub>j</sub> écart-type de la demande journalière (déduit de l'écart-type par ${resultat.parametres.maille === "SEMAINE" ? "semaine" : "mois"}),
+          L délai d'appro en jours ouvrés (délai calendaire × 5/7, ${resultat.parametres.delaiDefautJours} jours calendaires si l'ERP n'en donne pas).</dd>
+        <dt>Taux de remplissage (β)</dt><dd>Part de la demande servie directement depuis le stock :
+          <code>β = 1 − σ<sub>L</sub> × G(SS / σ<sub>L</sub>) / Q</code>, avec <code>σ<sub>L</sub> = σ<sub>j</sub> × √L</code>, Q la taille de lot cible
+          et <code>G(z) = φ(z) − z × (1 − Φ(z))</code> la fonction de perte normale (quantité manquante attendue par cycle, en écarts-types).
+          Il est <b>calculé</b>, pas choisi. Plus le lot est grand, plus les ruptures sont rares par pièce : β dépasse alors nettement α.</dd>
+        <dt>Taux globaux</dt><dd>Moyenne des taux par article pondérée par la valeur consommée annuelle :
+          <code>Σ (taux × valeur consommée) / Σ valeur consommée</code>. Les références sans consommation n'entrent pas dans le calcul.
+          Choisir 99 % pour une référence A déplace donc bien plus le taux global que pour une référence C.</dd>
+        <dt>Hypothèses des taux de service</dt><dd>
+          ① Demande pendant le délai distribuée selon une loi normale, de moyenne et d'écart-type mesurés sur la période analysée
+          (peu fiable pour les références Z ou à très faibles sorties : on y préfère couverture ou lot pour lot).
+          ② Demandes de jours différents indépendantes (σ croît en √L).
+          ③ Délai d'appro fixe et respecté : sa variabilité n'est pas prise en compte, ce qui sous-estime le stock de sécurité nécessaire si les fournisseurs sont irréguliers.
+          ④ Réappro déclenché au point de commande, à stock disponible, une commande à la fois.
+          ⑤ Demande non servie mise en attente (reliquat), pas perdue.
+          ⑥ Ce sont des taux <b>théoriques</b> avec les paramètres cibles : ils ne mesurent pas le service observé dans le passé.</dd>
         <dt>Taille de lot cible</dt><dd>Quantité économique de Wilson <code>√(2 × demande annuelle × coût de commande / (prix × taux de possession))</code>,
           ou couverture de N jours de demande, ou lot pour lot, selon la politique du segment${resultat.parametres.plancherEconomique ? " ; jamais en dessous de la quantité économique" : ""}.</dd>
         <dt>Stock maximum cible</dt><dd><code>stock de sécurité + lot</code> ; le stock moyen cible vaut <code>stock de sécurité + lot / 2</code>.</dd>
@@ -519,6 +565,34 @@ function afficher() {
   installerImplantation();
   installerGuide();
   installerScenarios();
+  installerService();
+}
+
+/* ---------- Taux de service par article ---------- */
+
+const cleArticle = a => a.code + "@" + a.site;
+
+function installerService() {
+  const lien = (id, action) => { const el = $(id); if (el) el.onclick = e => { e.preventDefault(); action(); }; };
+  lien("voirHypotheses", () => { $("methode").open = true; $("methode").scrollIntoView({ behavior: "smooth" }); });
+  lien("voirPerso", () => {
+    $("fEtat").value = "perso"; pageTout = 0; afficherTout();
+    $("sectionTout").scrollIntoView({ behavior: "smooth" });
+  });
+  lien("raz", () => changerTauxArticles({}));
+}
+
+/** Relance l'analyse avec d'autres taux par article ; renvoie l'analyse de l'article demandé, recalculée. */
+async function changerTauxArticles(taux, article) {
+  const p = structuredClone(parametres);
+  p.tauxServiceArticles = taux;
+  const defilement = window.scrollY;
+  resultat = await analyser(p);
+  parametres = resultat.parametres;
+  sauverParametresLocaux(parametres);
+  afficher();
+  window.scrollTo(0, defilement);
+  return article && resultat.articles.find(x => x.code === article.code && x.site === article.site);
 }
 
 /* ---------- Scénarios ---------- */
@@ -535,7 +609,8 @@ function resumeScenario(nom, p, s) {
   return {
     nom, parametres: p, decalage: decalageService,
     tauxPossession: p.tauxPossession, coutCommande: p.coutCommande,
-    serviceMoyen: taux.reduce((t, x) => t + x, 0) / (taux.length || 1),
+    serviceMoyen: s.tauxServiceGlobal ?? taux.reduce((t, x) => t + x, 0) / (taux.length || 1),
+    remplissage: s.tauxRemplissageGlobal,
     surstock: s.surstockValeur, gain: s.gainAnnuel, treso: s.tresorerieLiberee,
     stockMoyenCible: s.valeurStockMoyenCible, coutCible: s.coutTotalCible,
   };
@@ -751,6 +826,7 @@ function articlesFiltres() {
     .filter(a => etat !== "surstock" || a.gains.surstockValeur > 0)
     .filter(a => etat !== "dormant" || a.gains.dormant)
     .filter(a => etat !== "deplacer" || aDeplacer(a))
+    .filter(a => etat !== "perso" || a.tauxServicePersonnalise)
     .sort((a, b) => { const x = cle(a), y = cle(b); return x < y ? -1 : x > y ? 1 : 0; });
 }
 
@@ -766,7 +842,7 @@ function afficherTout() {
     return `<tr data-i="${resultat.articles.indexOf(a)}">
       <td class="ref"><b>${esc(a.code)}</b><small>${esc(a.designation || "")} · ${esc(a.site)}</small></td>
       <td><span class="badge">${esc(a.segment)}</span>${a.gains.dormant ? '<span class="badge dormant">dormant</span>' : ""}</td>
-      <td style="font-size:12.5px">${esc(a.politique)}</td>
+      <td style="font-size:12.5px">${esc(a.politique)}<br><small style="color:var(--doux)">service α ${pct2.format(a.tauxService)}${a.tauxRemplissage != null ? ` · β ${pct2.format(a.tauxRemplissage)}` : ""}</small>${a.tauxServicePersonnalise ? '<span class="badge perso" title="Taux de service choisi pour cette référence">choisi</span>' : ""}</td>
       <td class="emplacement${aDeplacer(a) ? " change" : ""}">${esc(a.magasinActuel || "—")} → ${cible}</td>
       <td class="num">${fleche(a.actuel.tailleLot, a.cible.tailleLot)}</td>
       <td class="num">${fleche(a.actuel.frequenceAn, a.cible.frequenceAn)}</td>
@@ -785,7 +861,8 @@ function exporter() {
   const nombre = v => v == null || Number.isNaN(v) ? "" : String(Math.round(v * 1000) / 1000).replace(".", ",");
   const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const entetes = ["Code article", "Site", "Désignation", "Famille", "Unité", "Prix unitaire", "Classe ABC", "Classe XYZ",
-    "Segment", "Politique cible", "Méthode", "Taux de service", "Emplacement actuel", "Emplacement cible",
+    "Segment", "Politique cible", "Méthode", "Taux de service visé (α)", "Taux choisi pour l'article",
+    "Taux de remplissage attendu (β)", "Emplacement actuel", "Emplacement cible",
     "Consommation annuelle", "Valeur consommée annuelle", "Coefficient de variation", "Stock final",
     "Lot actuel", "Lot cible", "Commandes/an actuel", "Commandes/an cible", "Stock sécurité actuel", "Stock sécurité cible",
     "Point de commande cible", "Stock maximum cible", "Couverture actuelle (j)", "Couverture cible (j)",
@@ -794,6 +871,7 @@ function exporter() {
   const lignes = articlesFiltres().map(a => [
     texte(a.code), texte(a.site), texte(a.designation), texte(a.famille), texte(a.unite), nombre(a.prix),
     a.classeAbc, a.classeXyz, a.segment, texte(a.politique), a.methode, nombre(a.tauxService),
+    a.tauxServicePersonnalise ? "oui" : "non", nombre(a.tauxRemplissage),
     texte(a.magasinActuel), EMPLACEMENTS[a.emplacementCible] || a.emplacementCible,
     nombre(a.consommationAnnuelle), nombre(a.valeurConsommationAnnuelle), nombre(a.coefficientVariation), nombre(a.stockFinal),
     nombre(a.actuel.tailleLot), nombre(a.cible.tailleLot), nombre(a.actuel.frequenceAn), nombre(a.cible.frequenceAn),
@@ -942,7 +1020,70 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") fermerTiroir
 const EMPLACEMENTS = { BORD_DE_LIGNE: "Bord de ligne", MAGASIN: "Magasin" };
 const METHODES = { EOQ: "Quantité économique (Wilson)", COUVERTURE: "Couverture en jours", LOT_POUR_LOT: "Lot pour lot" };
 
-async function ouvrirArticle(a) {
+/** Bloc « taux de service » de la fiche article : choix de α, β obtenu, formule chiffrée, effet du dernier changement. */
+function blocTauxService(a, avant) {
+  const segment = parametres.politiques[a.segment]?.tauxService ?? 0.95;
+  const unite = esc(a.unite || "");
+  const z = a.ecartTypeDelai > 0 ? a.cible.stockSecurite / a.ecartTypeDelai : null;
+  const effet = avant ? (() => {
+    const s = resultat.synthese;
+    const ecart = (x, y) => `${pct1.format(x)} → <b>${pct1.format(y)}</b>`;
+    const delta = s.valeurStockMoyenCible - avant.stockMoyenCible;
+    return `<div class="note-effet" style="margin-top:8px;font-size:13px">Effet sur le portefeuille :
+      taux de service global ${ecart(avant.alpha, s.tauxServiceGlobal)} ·
+      remplissage global ${ecart(avant.beta, s.tauxRemplissageGlobal)} ·
+      stock moyen cible <b style="color:${delta > 0 ? "var(--perte)" : "var(--gain)"}">${delta >= 0 ? "+" : "−"}${euros(Math.abs(delta))}</b></div>`;
+  })() : "";
+  if (a.sansConsommation) {
+    return `<div class="taux-article"><b>Taux de service :</b> sans objet, aucune consommation sur la période.</div>`;
+  }
+  return `<div class="taux-article">
+    <div class="ligne"><b>Taux de service visé (α)</b>
+      <input id="tauxArt" type="number" min="50" max="99.99" step="0.5" value="${+(a.tauxService * 100).toFixed(2)}"> %
+      <button id="appliquerTaux">Appliquer</button>
+      ${a.tauxServicePersonnalise
+        ? `<span class="badge perso">choisi</span> <button id="tauxSegment">Revenir au taux du segment (${pct2.format(segment)})</button>`
+        : `<small style="color:var(--doux)">taux de la politique ${esc(a.segment)}</small>`}</div>
+    <div class="indic">
+      <div><small>α visé (par cycle)</small><b class="num">${pct2.format(a.tauxService)}</b></div>
+      <div><small>β attendu (remplissage)</small><b class="num">${pct2.format(a.tauxRemplissage)}</b></div>
+      <div><small>Stock de sécurité</small><b class="num">${qte(a.cible.stockSecurite)} ${unite}</b></div>
+      <div><small>Valeur</small><b class="num">${euros(a.cible.stockSecurite * a.prix)}</b></div>
+    </div>
+    <div class="source">${a.ecartTypeDelai > 0
+      ? `SS = z(α) × σ<sub>L</sub> ≈ ${fmt2.format(z)} × ${qte(a.ecartTypeDelai)} ${unite}
+         — σ<sub>L</sub> : écart-type de la demande sur un délai de ${fmt1.format(a.delaiOuvres)} jours ouvrés.
+         β = 1 − σ<sub>L</sub> × G(z) / lot de ${qte(a.cible.tailleLot)} ${unite}.`
+      : "Demande sans variation mesurable : pas de stock de sécurité nécessaire, β = 100 % (sous les hypothèses du modèle)."}
+      Hypothèses : demande normale, délai fixe, voir <a href="#methode" onclick="fermerTiroirs();$('methode').open=true">formules et hypothèses</a>.</div>
+    ${effet}
+  </div>`;
+}
+
+function installerTauxArticle(a) {
+  const appliquer = async taux => {
+    const avant = { alpha: resultat.synthese.tauxServiceGlobal, beta: resultat.synthese.tauxRemplissageGlobal,
+                    stockMoyenCible: resultat.synthese.valeurStockMoyenCible };
+    const carte = { ...(parametres.tauxServiceArticles || {}) };
+    if (taux == null) delete carte[cleArticle(a)]; else carte[cleArticle(a)] = taux;
+    try {
+      const maj = await changerTauxArticles(carte, a);
+      ouvrirArticle(maj, avant);
+    } catch (e) { alert("Impossible d'appliquer ce taux : " + e.message); }
+  };
+  const bouton = $("appliquerTaux");
+  if (!bouton) return;
+  bouton.onclick = () => {
+    const v = Number($("tauxArt").value);
+    if (!(v >= 50 && v <= 99.99)) { alert("Le taux de service doit être compris entre 50 et 99,99 %."); return; }
+    bouton.disabled = true; bouton.textContent = "Calcul…";
+    appliquer(Math.round(v * 100) / 10000);
+  };
+  $("tauxArt").onkeydown = e => { if (e.key === "Enter") bouton.click(); };
+  if ($("tauxSegment")) $("tauxSegment").onclick = () => appliquer(null);
+}
+
+async function ouvrirArticle(a, avant) {
   const ac = a.actuel, ci = a.cible, g = a.gains;
   const ligne = (nom, va, vc, unite, source) => {
     const delta = va != null && vc != null && va !== 0 ? (vc - va) / Math.abs(va) : null;
@@ -960,8 +1101,9 @@ async function ouvrirArticle(a) {
       <div><small>Gain annuel</small><b class="gain num">${euros(g.gainAnnuel)}</b><small>possession ${euros(g.economiePossession)} · passation ${euros(g.economiePassation)}</small></div>
       <div><small>Trésorerie libérée</small><b class="gain num">${euros(g.tresorerieLiberee)}</b></div>
     </div>
-    <p style="margin:0 0 10px"><b>Politique cible :</b> ${esc(a.politique)} — ${METHODES[a.methode] || a.methode}, taux de service ${pct.format(a.tauxService)}.
+    <p style="margin:0 0 10px"><b>Politique cible :</b> ${esc(a.politique)} — ${METHODES[a.methode] || a.methode}.
       Emplacement : ${esc(a.magasinActuel || "—")} → <b>${EMPLACEMENTS[a.emplacementCible] || a.emplacementCible}</b>.</p>
+    ${blocTauxService(a, avant)}
     <table class="params">
       <thead><tr><th>Paramètre</th><th class="d">Actuel</th><th class="d">Cible</th><th class="d">Écart</th></tr></thead>
       <tbody>
@@ -988,6 +1130,7 @@ async function ouvrirArticle(a) {
     </div>
     <div id="courbe" class="chargement" style="padding:60px 0">Simulation…</div>`;
   ouvrirTiroir("tiroirArticle");
+  installerTauxArticle(a);
   try {
     const c = await api(`/api/analyse/courbe?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
@@ -1113,6 +1256,7 @@ function lireFormulaire() {
     maille: $("pMaille").value, du: $("pDu").value || null, au: $("pAu").value || null,
     tauxPossession: (nombre($("pTaux").value) ?? 20) / 100, coutCommande: nombre($("pCout").value) ?? 60,
     delaiDefautJours: nombre($("pDelai").value) ?? 14, politiques, plancherEconomique: $("pPlancher").checked,
+    tauxServiceArticles: parametres.tauxServiceArticles || {},
   };
 }
 
