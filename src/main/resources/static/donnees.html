@@ -52,7 +52,8 @@
       <button>Importer</button>
       <button type="button" class="secondaire" id="exemple">Charger l'exemple SAP</button>
     </form>
-    <p id="aideMapping" style="color:var(--doux, #667);max-width:900px;margin:6px 0"></p>
+    <p id="reconnaissance" style="margin:6px 0"></p>
+    <p id="aideMapping"style="color:var(--doux, #667);max-width:900px;margin:6px 0"></p>
     <p style="margin:6px 0">Votre ERP n'est pas dans la liste ? Remplissez les modèles koob depuis Excel :
       <a href="/modeles/koob-articles.csv" download>articles.csv</a> ·
       <a href="/modeles/koob-mouvements.csv" download>mouvements.csv</a>
@@ -164,8 +165,54 @@ const erreurBilan = e => { $("bilan").className = "erreur"; $("bilan").textConte
 $("exemple").onclick = () => appel("/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
 $("import").onsubmit = ev => {
   ev.preventDefault();
-  appel("/api/imports", { method: "POST", body: new FormData(ev.target) }).then(afficherBilan).catch(erreurBilan);
+  appel("/api/imports", { method: "POST", body: new FormData(ev.target) })
+    .then(b => { afficherBilan(b); $("bilan").insertAdjacentHTML("beforeend", ' <a href="/">Voir l\'analyse →</a>'); })
+    .catch(erreurBilan);
 };
+
+/* Reconnaissance du format : les en-têtes des fichiers choisis sont comparés aux colonnes de chaque mapping. */
+const normaliserEntete = s => s.replace(/^﻿/, "").replace(/^["']|["']$/g, "").trim()
+  .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+async function entetesDe(fichier) {
+  if (!fichier) return [];
+  const octets = await fichier.slice(0, 65536).arrayBuffer();
+  let debut;
+  try { debut = new TextDecoder("utf-8", { fatal: true }).decode(octets, { stream: true }); }
+  catch (_) { debut = new TextDecoder("windows-1252").decode(octets); }  // exports Windows / SAP
+  const lignes = debut.split(/\r?\n/).filter(l => l.trim() && !/^[-|\s]+$/.test(l));
+  const premiere = lignes[0] || "";
+  const separateur = [";", "\t", "|", ","].map(s => [s, premiere.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
+  return premiere.split(separateur).map(normaliserEntete).filter(Boolean);
+}
+async function reconnaitreFormat() {
+  const form = $("import");
+  const [ea, em] = await Promise.all([entetesDe(form.articles.files[0]), entetesDe(form.mouvements.files[0])]);
+  if (!ea.length && !em.length) return;
+  const score = m => {
+    let trouves = 0, total = 0;
+    for (const [champ, source] of Object.entries(m.champs)) {
+      if (!source.colonne) continue;
+      const entetes = champ.startsWith("ARTICLE_") ? ea : em;
+      if (!entetes.length) continue;
+      total++;
+      if (entetes.includes(normaliserEntete(source.colonne))) trouves++;
+    }
+    return { m, trouves, total, part: total ? trouves / total : 0 };
+  };
+  const classement = mappings.map(score).filter(s => s.total).sort((a, b) => b.part - a.part || b.trouves - a.trouves);
+  const meilleur = classement[0];
+  if (meilleur && meilleur.part >= 0.6) {
+    $("mappingImport").value = meilleur.m.id;
+    aideMapping();
+    $("reconnaissance").innerHTML = `Format reconnu : <b>${esc(meilleur.m.libelle)}</b> (${meilleur.trouves}/${meilleur.total} colonnes trouvées)`
+      + (meilleur.part < 1 ? " — vérifiez les colonnes manquantes dans l'éditeur de mapping ci-dessous." : ".");
+  } else {
+    $("reconnaissance").innerHTML = "Format non reconnu : créez un mapping ci-dessous (bouton « Nouveau »), "
+      + "koob vous propose une correspondance à partir des en-têtes du fichier.";
+  }
+}
+$("import").articles.onchange = reconnaitreFormat;
+$("import").mouvements.onchange = reconnaitreFormat;
 
 /* ---------- Mappings ---------- */
 async function chargerMappings(idSelectionne) {
@@ -174,7 +221,8 @@ async function chargerMappings(idSelectionne) {
   $("mappingImport").innerHTML = options;
   $("mappingImport").onchange = aideMapping;
   $("mapEdite").innerHTML = options;
-  const id = idSelectionne && mappings.some(m => m.id === idSelectionne) ? idSelectionne : mappings[0]?.id;
+  const id = idSelectionne && mappings.some(m => m.id === idSelectionne) ? idSelectionne
+    : (mappings.find(m => m.id === "sap-mb51") || mappings[0])?.id;
   if (id) { $("mapEdite").value = id; $("mappingImport").value = id; editer(structuredClone(mappings.find(m => m.id === id)), false); }
   aideMapping();
 }
