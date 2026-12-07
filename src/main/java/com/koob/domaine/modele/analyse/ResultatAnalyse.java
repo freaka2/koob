@@ -7,14 +7,17 @@ import java.util.List;
  * Analyse complète du portefeuille d'articles.
  *
  * @param articles triés par valeur de surstock décroissante, puis par gain annuel
+ * @param fournisseurs fiabilité de chaque fournisseur, du moins fiable au plus fiable ; vide sans réceptions chargées
  */
 public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, List<CelluleMatrice> matrice,
-                              List<PointPareto> pareto, List<AnalyseArticle> articles) {
+                              List<PointPareto> pareto, List<AnalyseArticle> articles,
+                              List<AnalyseFournisseur> fournisseurs) {
 
     public ResultatAnalyse {
         matrice = List.copyOf(matrice);
         pareto = List.copyOf(pareto);
         articles = List.copyOf(articles);
+        fournisseurs = fournisseurs == null ? List.of() : List.copyOf(fournisseurs);
     }
 
     /**
@@ -47,5 +50,20 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
 
     /** Point de la courbe de Pareto : part des articles (en %) → part cumulée du critère (en %). */
     public record PointPareto(double partArticles, double partValeur) {
+    }
+
+    /**
+     * Fiabilité d'un fournisseur, mesurée sur ses lignes de commande réceptionnées.
+     *
+     * @param delaiObserveJours     délai moyen réel, en jours calendaires
+     * @param delaiErpJours         délai moyen paramétré dans l'ERP pour ses articles ; nul s'il n'y en a pas
+     * @param ecartTypeDelaiJours   écart-type des écarts de délai au délai moyen de chaque article
+     * @param tauxALHeure           part des lignes reçues au plus tard à la date prévue ; nul sans date prévue
+     * @param retardMoyenJours      retard moyen sur la date prévue ; nul sans date prévue
+     * @param valeurStockSecuriteAlea valeur du stock de sécurité imposée par l'irrégularité de ses délais
+     */
+    public record AnalyseFournisseur(String fournisseur, int nbLivraisons, int nbArticles, double delaiObserveJours,
+                                     Double delaiErpJours, double ecartTypeDelaiJours, Double tauxALHeure,
+                                     Double retardMoyenJours, double valeurStockSecuriteAlea) {
     }
 }

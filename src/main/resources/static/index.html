@@ -67,6 +67,13 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .taux-article input { width: 78px; font: inherit; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
 .taux-article .indic { display: flex; gap: 22px; margin: 8px 0 4px; }
 .taux-article .indic b { font-size: 20px; display: block; }
+.tableau-fournisseurs { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 12px; }
+.tableau-fournisseurs th { text-align: left; font-size: 12px; color: var(--doux); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--trait); }
+.tableau-fournisseurs td { padding: 7px 8px; border-bottom: 1px solid var(--trait); }
+.tableau-fournisseurs .d { text-align: right; white-space: nowrap; }
+.jauge { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--trait); margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.jauge i { display: block; height: 100%; }
+.alerte-fournisseur { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--perte) 10%, transparent); font-size: 13.5px; }
 .badge.rupture { background: color-mix(in srgb, var(--perte) 15%, transparent); color: var(--perte); margin-left: 4px; }
 .badge.perso { background: color-mix(in srgb, var(--gain) 15%, transparent); color: var(--gain); margin-left: 4px; }
 .guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); font-size: 13px; }
@@ -287,6 +294,7 @@ async function demarrer() {
     }
     parametres = resultat.parametres;
     afficher();
+    if (location.hash === "#fournisseurs") $("fournisseurs")?.scrollIntoView({ behavior: "smooth" });
     if (location.hash === "#export") {
       $("sectionTout").scrollIntoView({ behavior: "smooth" });
       $("btnExport").animate([{ boxShadow: "0 0 0 4px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1800, iterations: 2 });
@@ -411,6 +419,8 @@ function afficher() {
         <small>décalage appliqué aux taux de chaque politique (pas aux taux choisis article par article)</small></div>
     </section>
 
+    ${sectionFournisseurs()}
+
     <section class="carte" style="margin-bottom:20px">
       <div class="entete-top">
         <div><h2>Scénarios</h2>
@@ -527,6 +537,9 @@ function afficher() {
           <code>β = 1 − σ<sub>L</sub> × G(SS / σ<sub>L</sub>) / Q</code>, avec <code>σ<sub>L</sub> = σ<sub>j</sub> × √L</code>, Q la taille de lot cible
           et <code>G(z) = φ(z) − z × (1 − Φ(z))</code> la fonction de perte normale (quantité manquante attendue par cycle, en écarts-types).
           Il est <b>calculé</b>, pas choisi. Plus le lot est grand, plus les ruptures sont rares par pièce : β dépasse alors nettement α.</dd>
+        <dt>Aléa fournisseur</dt><dd>Si les réceptions de commandes d'achat sont chargées : L = délai réel moyen (réception − commande) et
+          <code>SS = z(α) × √(L × σ<sub>j</sub>² + d² × σ<sub>délai</sub>²)</code>, d demande journalière moyenne, σ<sub>délai</sub> écart-type du délai réel.
+          La part due à σ<sub>délai</sub> est le « stock de sécurité dû à l'aléa » de chaque fournisseur.</dd>
         <dt>Taux globaux</dt><dd>Moyenne des taux par article pondérée par la valeur consommée annuelle :
           <code>Σ (taux × valeur consommée) / Σ valeur consommée</code>. Les références sans consommation n'entrent pas dans le calcul.
           Choisir 99 % pour une référence A déplace donc bien plus le taux global que pour une référence C.</dd>
@@ -540,7 +553,8 @@ function afficher() {
           ① Demande pendant le délai distribuée selon une loi normale, de moyenne et d'écart-type mesurés sur la période analysée
           (peu fiable pour les références Z ou à très faibles sorties : on y préfère couverture ou lot pour lot).
           ② Demandes de jours différents indépendantes (σ croît en √L).
-          ③ Délai d'appro fixe et respecté : sa variabilité n'est pas prise en compte, ce qui sous-estime le stock de sécurité nécessaire si les fournisseurs sont irréguliers.
+          ③ Délai d'appro : sans réceptions de commandes d'achat, celui de l'ERP, supposé fixe et respecté (le stock de sécurité est alors sous-estimé si les fournisseurs sont irréguliers) ;
+          avec les réceptions, le délai moyen réellement observé et son écart-type (au moins 3 livraisons), supposés stables et indépendants de la demande.
           ④ Réappro déclenché au point de commande, à stock disponible, une commande à la fois.
           ⑤ Demande non servie mise en attente (reliquat), pas perdue.
           ⑥ Ce sont des taux <b>théoriques</b> avec les paramètres cibles : ils ne mesurent pas le service observé dans le passé.</dd>
@@ -581,6 +595,80 @@ function afficher() {
   installerGuide();
   installerScenarios();
   installerService();
+  installerFournisseurs();
+}
+
+/* ---------- Fiabilité fournisseurs ---------- */
+
+const jours = v => v == null ? "—" : fmt1.format(v) + " j";
+
+function sectionFournisseurs() {
+  const liste = resultat.fournisseurs || [];
+  if (!liste.length) {
+    return `<section class="carte fournisseurs" id="fournisseurs" style="margin-bottom:20px">
+      <h2>Fiabilité fournisseurs</h2>
+      <p class="sous" style="margin:0">L'ERP calcule avec des délais fixes. Importez les <b>réceptions de commandes d'achat</b>
+        (date de commande, date prévue, date de réception) : koob mesure le délai réel et l'irrégularité de chaque fournisseur,
+        et dimensionne le stock de sécurité en conséquence. <a href="/donnees.html#receptions">Importer les réceptions</a></p>
+    </section>`;
+  }
+  const total = liste.reduce((t, f) => t + f.nbLivraisons, 0);
+  const aLHeure = liste.filter(f => f.tauxALHeure != null);
+  const ponctualite = aLHeure.reduce((t, f) => t + f.tauxALHeure * f.nbLivraisons, 0) / (aLHeure.reduce((t, f) => t + f.nbLivraisons, 0) || 1);
+  const avecErp = liste.filter(f => f.delaiErpJours != null);
+  const ecartMoyen = avecErp.reduce((t, f) => t + (f.delaiObserveJours - f.delaiErpJours) * f.nbLivraisons, 0)
+    / (avecErp.reduce((t, f) => t + f.nbLivraisons, 0) || 1);
+  const alea = liste.reduce((t, f) => t + f.valeurStockSecuriteAlea, 0);
+  const pire = liste[0];
+  const actif = resultat.parametres.aleaFournisseur !== false;
+  return `<section class="carte fournisseurs" id="fournisseurs" style="margin-bottom:20px">
+    <div class="entete-top">
+      <div><h2>Fiabilité fournisseurs</h2>
+        <p class="sous" style="margin:0">${fmt0.format(total)} livraisons analysées : ${pct.format(ponctualite)} à l'heure.
+          ${avecErp.length ? `Les délais réels dépassent en moyenne de <b class="${ecartMoyen > 0.5 ? "surstock" : ""}">${fmt1.format(ecartMoyen)} jours</b> ceux paramétrés dans l'ERP.` : ""}
+          ${actif && alea > 0 ? `L'irrégularité des délais impose <b>${euros(alea)}</b> de stock de sécurité.` : ""}</p></div>
+      <label style="margin-left:auto;font-size:13px;display:flex;gap:6px;align-items:center;white-space:nowrap">
+        <input type="checkbox" id="aleaFournisseur" ${actif ? "checked" : ""}> Utiliser les délais réels dans le stock de sécurité</label>
+    </div>
+    ${pire && pire.tauxALHeure != null && pire.tauxALHeure < 0.5 ? `<p class="alerte-fournisseur">⚠ <b>${esc(pire.fournisseur)}</b> livre
+      ${pire.delaiErpJours != null ? `en ${jours(pire.delaiObserveJours)} au lieu des ${jours(pire.delaiErpJours)} prévus dans l'ERP, ` : ""}avec
+      ± ${jours(pire.ecartTypeDelaiJours)} d'irrégularité ; seules ${pct.format(pire.tauxALHeure)} de ses livraisons arrivent à l'heure.</p>` : ""}
+    <div style="overflow-x:auto"><table class="tableau-fournisseurs">
+      <thead><tr><th>Fournisseur</th><th class="d">Livraisons</th><th class="d">Réf.</th><th class="d">Délai ERP</th><th class="d">Délai réel</th>
+        <th class="d">Irrégularité</th><th class="d">À l'heure</th><th class="d">Retard moyen</th><th class="d" title="Stock de sécurité imposé par l'irrégularité des délais">Stock sécu. dû à l'aléa</th></tr></thead>
+      <tbody>${liste.map(f => {
+        const derive = f.delaiErpJours != null ? f.delaiObserveJours - f.delaiErpJours : 0;
+        return `<tr>
+        <td><b>${esc(f.fournisseur)}</b></td>
+        <td class="d num">${fmt0.format(f.nbLivraisons)}</td><td class="d num">${f.nbArticles}</td>
+        <td class="d num">${jours(f.delaiErpJours)}</td>
+        <td class="d num" style="color:${derive > 2 ? "var(--perte)" : "inherit"}">${jours(f.delaiObserveJours)}</td>
+        <td class="d num">± ${jours(f.ecartTypeDelaiJours)}</td>
+        <td class="d"><span class="jauge"><i style="width:${100 * (f.tauxALHeure ?? 0)}%;background:${(f.tauxALHeure ?? 1) < 0.5 ? "var(--perte)" : (f.tauxALHeure ?? 1) < 0.8 ? "var(--dormant)" : "var(--gain)"}"></i></span>
+          <span class="num">${f.tauxALHeure == null ? "—" : pct.format(f.tauxALHeure)}</span></td>
+        <td class="d num">${f.retardMoyenJours == null ? "—" : (f.retardMoyenJours > 0 ? "+" : "") + jours(f.retardMoyenJours)}</td>
+        <td class="d num">${actif ? euros(f.valeurStockSecuriteAlea) : "—"}</td></tr>`;
+      }).join("")}</tbody>
+    </table></div>
+    <p class="source" style="margin:8px 0 0">Délai réel = date de réception − date de commande (jours calendaires). Irrégularité = écart-type de ce délai autour du délai habituel de chaque article.
+      À l'heure = reçu au plus tard à la date prévue. Le délai réel n'est utilisé que pour les articles d'au moins 3 livraisons.</p>
+  </section>`;
+}
+
+function installerFournisseurs() {
+  const c = $("aleaFournisseur");
+  if (!c) return;
+  c.onchange = async () => {
+    const p = structuredClone(parametres);
+    p.aleaFournisseur = c.checked;
+    c.disabled = true;
+    const defilement = window.scrollY;
+    resultat = await analyser(p);
+    parametres = resultat.parametres;
+    sauverParametresLocaux(parametres);
+    afficher();
+    window.scrollTo(0, defilement);
+  };
 }
 
 /* ---------- Taux de service par article ---------- */
@@ -883,6 +971,8 @@ function exporter() {
   const entetes = ["Code article", "Site", "Désignation", "Famille", "Unité", "Prix unitaire", "Classe ABC", "Classe XYZ",
     "Segment", "Politique cible", "Méthode", "Taux de service visé (α)", "Taux choisi pour l'article",
     "Taux de remplissage attendu (β)", "Service observé (α)", "Réappros sur stock épuisé", "Disponibilité observée",
+    "Fournisseur principal", "Livraisons", "Délai ERP (j)", "Délai réel moyen (j)", "Irrégularité délai (j)", "Livraisons à l'heure",
+    "Délai réel utilisé", "Stock de sécurité dû à l'aléa",
     "Emplacement actuel", "Emplacement cible",
     "Consommation annuelle", "Valeur consommée annuelle", "Coefficient de variation", "Stock final",
     "Lot actuel", "Lot cible", "Commandes/an actuel", "Commandes/an cible", "Stock sécurité actuel", "Stock sécurité cible",
@@ -894,6 +984,9 @@ function exporter() {
     a.classeAbc, a.classeXyz, a.segment, texte(a.politique), a.methode, nombre(a.tauxService),
     a.tauxServicePersonnalise ? "oui" : "non", nombre(a.tauxRemplissage),
     nombre(a.tauxServiceObserve), a.tauxServiceObserve == null ? "" : a.cyclesEnRupture, nombre(a.disponibiliteObservee),
+    texte(a.appro?.fournisseur), a.appro?.nbLivraisons ?? "", a.appro?.delaiErpJours ?? "", nombre(a.appro?.delaiObserveJours),
+    nombre(a.appro?.ecartTypeDelaiJours), nombre(a.appro?.tauxALHeure), a.appro ? (a.appro.prisEnCompte ? "oui" : "non") : "",
+    nombre(a.appro?.stockSecuriteAlea),
     texte(a.magasinActuel), EMPLACEMENTS[a.emplacementCible] || a.emplacementCible,
     nombre(a.consommationAnnuelle), nombre(a.valeurConsommationAnnuelle), nombre(a.coefficientVariation), nombre(a.stockFinal),
     nombre(a.actuel.tailleLot), nombre(a.cible.tailleLot), nombre(a.actuel.frequenceAn), nombre(a.cible.frequenceAn),
@@ -1075,7 +1168,8 @@ function blocTauxService(a, avant) {
     </div>
     <div class="source">${a.ecartTypeDelai > 0
       ? `SS = z(α) × σ<sub>L</sub> ≈ ${fmt2.format(z)} × ${qte(a.ecartTypeDelai)} ${unite}
-         — σ<sub>L</sub> : écart-type de la demande sur un délai de ${fmt1.format(a.delaiOuvres)} jours ouvrés.
+         — σ<sub>L</sub> : écart-type de la demande sur un délai de ${fmt1.format(a.delaiOuvres)} jours ouvrés${a.appro?.prisEnCompte
+           ? `, aléa fournisseur compris : <code>σ<sub>L</sub> = √(L × σ<sub>j</sub>² + d² × σ<sub>délai</sub>²)</code>` : ""}.
          β = 1 − σ<sub>L</sub> × G(z) / lot de ${qte(a.cible.tailleLot)} ${unite}.`
       : "Demande sans variation mesurable : pas de stock de sécurité nécessaire, β = 100 % (sous les hypothèses du modèle)."}
       ${a.tauxServiceObserve == null
@@ -1083,8 +1177,32 @@ function blocTauxService(a, avant) {
         : `Observé sur la période avec la gestion actuelle : ${a.cyclesEnRupture === 0 ? "aucun réappro arrivé"
              : `${a.cyclesEnRupture} réappro${a.cyclesEnRupture > 1 ? "s arrivés" : " arrivé"}`} sur un stock épuisé ;
            stock disponible ${pct1.format(a.disponibiliteObservee)} des jours ouvrés.`}
-      Hypothèses : demande normale, délai fixe, voir <a href="#methode" onclick="fermerTiroirs();$('methode').open=true">formules et hypothèses</a>.</div>
+      Hypothèses : demande normale, ${a.appro?.prisEnCompte ? "délai variable mesuré sur les réceptions" : "délai fixe"}, voir <a href="#methode" onclick="fermerTiroirs();$('methode').open=true">formules et hypothèses</a>.</div>
     ${effet}
+  </div>`;
+}
+
+/** Bloc « approvisionnement » de la fiche article : délai ERP vs délai réel, ponctualité, coût de l'aléa. */
+function blocAppro(a) {
+  const ap = a.appro;
+  if (!ap) return "";
+  const unite = esc(a.unite || "");
+  const derive = ap.delaiErpJours != null ? ap.delaiObserveJours - ap.delaiErpJours : null;
+  return `<div class="taux-article">
+    <div class="ligne"><b>Approvisionnement</b> <span style="color:var(--doux)">${esc(ap.fournisseur)} · ${ap.nbLivraisons} livraison${ap.nbLivraisons > 1 ? "s" : ""}</span></div>
+    <div class="indic">
+      <div><small>Délai ERP</small><b class="num">${jours(ap.delaiErpJours)}</b></div>
+      <div><small>Délai réel moyen</small><b class="num" style="color:${derive != null && derive > 2 ? "var(--perte)" : "inherit"}">${jours(ap.delaiObserveJours)}</b></div>
+      <div><small>Irrégularité</small><b class="num">± ${jours(ap.ecartTypeDelaiJours)}</b></div>
+      <div><small>À l'heure</small><b class="num">${ap.tauxALHeure == null ? "—" : pct.format(ap.tauxALHeure)}</b></div>
+    </div>
+    <div class="source">${ap.prisEnCompte
+      ? `Le stock de sécurité cible utilise le délai réel et son irrégularité : <b>${qte(ap.stockSecuriteAlea)} ${unite}</b>
+         (${euros(ap.stockSecuriteAlea * a.prix)}) servent uniquement à absorber les écarts de délai du fournisseur.`
+      : ap.nbLivraisons < 3
+        ? "Moins de 3 livraisons : trop peu pour remplacer le délai ERP, qui reste utilisé."
+        : "Option désactivée dans « Fiabilité fournisseurs » : le stock de sécurité utilise le délai ERP, supposé fixe."}
+      ${derive != null && derive > 2 ? ` Le délai ERP sous-estime la réalité de ${fmt1.format(derive)} jours : le MRP déclenche les commandes trop tard.` : ""}</div>
   </div>`;
 }
 
@@ -1132,6 +1250,7 @@ async function ouvrirArticle(a, avant) {
     <p style="margin:0 0 10px"><b>Politique cible :</b> ${esc(a.politique)} — ${METHODES[a.methode] || a.methode}.
       Emplacement : ${esc(a.magasinActuel || "—")} → <b>${EMPLACEMENTS[a.emplacementCible] || a.emplacementCible}</b>.</p>
     ${blocTauxService(a, avant)}
+    ${blocAppro(a)}
     <table class="params">
       <thead><tr><th>Paramètre</th><th class="d">Actuel</th><th class="d">Cible</th><th class="d">Écart</th></tr></thead>
       <tbody>
@@ -1285,6 +1404,7 @@ function lireFormulaire() {
     tauxPossession: (nombre($("pTaux").value) ?? 20) / 100, coutCommande: nombre($("pCout").value) ?? 60,
     delaiDefautJours: nombre($("pDelai").value) ?? 14, politiques, plancherEconomique: $("pPlancher").checked,
     tauxServiceArticles: parametres.tauxServiceArticles || {},
+    aleaFournisseur: parametres.aleaFournisseur,
   };
 }
 

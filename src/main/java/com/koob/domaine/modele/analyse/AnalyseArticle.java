@@ -20,6 +20,7 @@ import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
  *                            arrivées avant que le stock soit épuisé ; nul si le stock a été reconstitué ou sans réception
  * @param disponibiliteObservee part des jours ouvrés de la période terminés avec du stock ; nulle si stock reconstitué
  * @param cyclesEnRupture     réceptions arrivées sur un stock épuisé
+ * @param appro               délais réellement observés sur les commandes d'achat ; nul si aucune réception chargée
  */
 public record AnalyseArticle(String code, String site, String designation, String famille, String unite, double prix,
                              String classeAbc, String classeXyz, String segment, double partValeurCumulee,
@@ -31,7 +32,7 @@ public record AnalyseArticle(String code, String site, String designation, Strin
                              boolean tauxServicePersonnalise, Double tauxRemplissage, double ecartTypeDelai,
                              double delaiOuvres, Double tauxServiceObserve, Double disponibiliteObservee,
                              int cyclesEnRupture, Emplacement emplacementCible, double pointCommande, double stockMaxCible,
-                             Gains gains) {
+                             Gains gains, Approvisionnement appro) {
 
     /**
      * Paramètres de gestion d'un article, actuels ou cibles.
@@ -75,5 +76,24 @@ public record AnalyseArticle(String code, String site, String designation, Strin
         public boolean aModifier() {
             return surstockValeur >= SURSTOCK_SIGNIFICATIF || gainAnnuel >= GAIN_SIGNIFICATIF;
         }
+    }
+
+    /**
+     * Ce que les réceptions de commandes d'achat disent de l'approvisionnement de l'article.
+     *
+     * @param fournisseur         fournisseur ayant livré le plus de lignes
+     * @param nbLivraisons        lignes de commande réceptionnées
+     * @param delaiErpJours       délai paramétré dans l'ERP, en jours calendaires ; nul s'il n'y en a pas
+     * @param delaiObserveJours   délai moyen réel commande → réception, en jours calendaires
+     * @param ecartTypeDelaiJours variabilité de ce délai (écart-type, jours calendaires)
+     * @param tauxALHeure         part des livraisons reçues au plus tard à la date prévue ; nul sans date prévue
+     * @param retardMoyenJours    retard moyen sur la date prévue (négatif = avance) ; nul sans date prévue
+     * @param prisEnCompte        vrai si le délai observé et sa variabilité ont servi au stock de sécurité
+     *                            (assez de livraisons et option activée)
+     * @param stockSecuriteAlea   part du stock de sécurité due à l'irrégularité des délais, en quantité
+     */
+    public record Approvisionnement(String fournisseur, int nbLivraisons, Integer delaiErpJours,
+                                    double delaiObserveJours, double ecartTypeDelaiJours, Double tauxALHeure,
+                                    Double retardMoyenJours, boolean prisEnCompte, double stockSecuriteAlea) {
     }
 }

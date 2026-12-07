@@ -1,0 +1,3 @@
+﻿Code article;Site;Fournisseur;N° de commande;Date de commande;Date de livraison prévue;Date de réception;Quantité reçue
+REF-001;USINE1;Roulements Exemple;PO-1001;06/01/2025;20/01/2025;22/01/2025;500
+REF-002;USINE1;Joints Exemple;PO-1002;08/01/2025;07/02/2025;05/02/2025;10000

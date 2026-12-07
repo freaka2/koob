@@ -61,6 +61,21 @@
     <p id="bilan"></p>
   </section>
 
+  <section id="receptions">
+    <h2>Réceptions de commandes d'achat <span class="aide">(facultatif)</span></h2>
+    <p class="aide" style="font-size:13px;max-width:900px">Une ligne par ligne de commande réceptionnée : article, fournisseur, date de commande,
+      date de réception et, si possible, date de livraison prévue. koob mesure alors le délai réel et l'irrégularité de chaque fournisseur
+      et en tient compte dans le stock de sécurité. À importer <b>après</b> les articles et les mouvements.
+      SAP : ME80FN ou EKBE/EKKO/EKPO/EKET (document d'achat, fournisseur, date du document, date de livraison, date comptable).
+      Modèle Excel : <a href="/modeles/koob-receptions.csv" download>receptions.csv</a>.</p>
+    <div class="ligne">
+      <label>Fichier <input type="file" id="fichierReceptions"></label>
+      <button id="importerReceptions" disabled>Importer les réceptions</button>
+    </div>
+    <div class="tableau" style="margin-top:10px"><table id="colonnesReceptions"></table></div>
+    <p id="bilanReceptions"></p>
+  </section>
+
   <section>
     <h2>Mappings vers le modèle interne</h2>
     <div class="ligne">
@@ -386,6 +401,46 @@ async function interroger() {
   } catch (e) { $("resultat").innerHTML = `<tr><td class="erreur">${esc(e.message)}</td></tr>`; }
 }
 $("interroger").onclick = interroger;
+
+/* ---------- Réceptions de commandes d'achat ---------- */
+let champsReceptions = [];
+$("fichierReceptions").onchange = async () => {
+  const fichier = $("fichierReceptions").files[0];
+  $("importerReceptions").disabled = true;
+  $("colonnesReceptions").innerHTML = "";
+  $("bilanReceptions").className = ""; $("bilanReceptions").textContent = "";
+  if (!fichier) return;
+  try {
+    if (!champsReceptions.length) champsReceptions = await appel("/api/receptions/champs");
+    const donnees = new FormData(); donnees.append("fichier", fichier);
+    const a = await appel("/api/receptions/apercu", { method: "POST", body: donnees });
+    const exemple = col => { const i = a.entetes.indexOf(col); return i < 0 ? "" : (a.premieresLignes[0] || [])[i] ?? ""; };
+    $("colonnesReceptions").innerHTML = `<thead><tr><th>Champ koob</th><th>Colonne du fichier</th><th>Exemple</th></tr></thead><tbody>`
+      + champsReceptions.map(c => `<tr><td>${esc(c.libelle)}${c.obligatoire ? ' <span class="oblig">*</span>' : ""}</td>
+        <td class="champ"><select data-champ="${c.code}"><option value="">— non utilisé —</option>
+          ${a.entetes.map(e => `<option ${a.proposition[c.code] === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></td>
+        <td class="aide" data-exemple="${c.code}">${esc(exemple(a.proposition[c.code]))}</td></tr>`).join("") + "</tbody>";
+    $("colonnesReceptions").querySelectorAll("select").forEach(s => s.onchange = () => {
+      document.querySelector(`[data-exemple="${s.dataset.champ}"]`).textContent = exemple(s.value);
+    });
+    const reconnus = Object.keys(a.proposition).length;
+    $("bilanReceptions").textContent = `${nf.format(a.nbLignes)} lignes · ${reconnus} colonne(s) reconnue(s) automatiquement. Vérifiez puis importez.`;
+    $("importerReceptions").disabled = false;
+  } catch (e) { $("bilanReceptions").className = "erreur"; $("bilanReceptions").textContent = e.message; }
+};
+$("importerReceptions").onclick = async () => {
+  const donnees = new FormData(); donnees.append("fichier", $("fichierReceptions").files[0]);
+  $("colonnesReceptions").querySelectorAll("select").forEach(s => { if (s.value) donnees.append(s.dataset.champ, s.value); });
+  $("importerReceptions").disabled = true;
+  try {
+    const b = await appel("/api/receptions", { method: "POST", body: donnees });
+    $("bilanReceptions").className = "";
+    $("bilanReceptions").innerHTML = `Import terminé : ${nf.format(b.nbLignes)} réceptions, ${b.nbFournisseurs} fournisseur(s), ${b.nbArticles} article(s), ${b.nbRejets} rejet(s).`
+      + (b.rejets.length ? " Premier rejet : " + esc(b.rejets[0].motif) + "." : "")
+      + ' <a href="/#fournisseurs">Voir la fiabilité fournisseurs →</a>';
+  } catch (e) { $("bilanReceptions").className = "erreur"; $("bilanReceptions").textContent = e.message; }
+  $("importerReceptions").disabled = false;
+};
 
 /* ---------- Démarrage ---------- */
 (async () => {

@@ -31,7 +31,10 @@ Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb
 4. **Explorer** : matrice ABC/XYZ (clic = filtre), top 10, fiche d'une référence avec la courbe de stock
    réelle vs simulée, implantation magasin / bord de ligne.
 5. **Adapter la méthode** dans *Paramètres de l'analyse* : bornes des classes, politique de chaque segment.
-6. **Agir** : exporter les paramètres cibles vers Excel pour les saisir dans l'ERP, imprimer la synthèse en PDF.
+6. **Fiabiliser l'appro** (facultatif) : importer les réceptions de commandes d'achat dans *Données* ; koob mesure
+   le délai réel et l'irrégularité de chaque fournisseur, et en tient compte dans le stock de sécurité.
+7. **Agir** : exporter les paramètres cibles vers Excel pour les saisir dans l'ERP, imprimer la synthèse en PDF,
+   présenter le diagnostic à la direction (bouton *▶ Présenter*).
 
 ## Architecture hexagonale
 
@@ -76,6 +79,14 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
   taux de service → stock de sécurité, emplacement magasin / bord de ligne.
 - **Gains** : surstock (stock final au-delà du stock maximum cible) et son coût de possession,
   économies de possession et de passation, trésorerie libérée, stock dormant.
+- **Taux de service** : consigne α (par cycle) par segment ou choisie article par article ; taux de remplissage β
+  calculé (`β = 1 − σL·G(z)/Q`) ; taux globaux pondérés par la valeur consommée.
+- **Service observé** : part des réappros arrivés avant épuisement du stock (stock reconstitué jour par jour) et
+  disponibilité, avec la gestion actuelle de l'ERP.
+- **Aléa fournisseur** : avec les réceptions de commandes d'achat, délai réel moyen et écart-type par article
+  (au moins 3 livraisons) ; `SS = z·√(L·σj² + d²·σL²)` ; ponctualité, dérive par rapport au délai ERP et stock de
+  sécurité imposé par l'irrégularité de chaque fournisseur.
+- Formules et hypothèses détaillées dans l'application (« Comment koob calcule-t-il ces chiffres ? »).
 
 ## API
 
@@ -91,3 +102,6 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
 | GET | `/api/analyse/parametres` | paramètres d'analyse par défaut |
 | GET / POST | `/api/analyse` | analyse ABC/XYZ complète (POST : avec des paramètres personnalisés) |
 | POST | `/api/analyse/courbe?code=&site=` | stock réel et stock simulé avec la politique cible |
+| GET | `/api/receptions/champs` | colonnes attendues pour les réceptions de commandes d'achat |
+| POST | `/api/receptions/apercu` | multipart `fichier` : en-têtes, premières lignes, colonnes reconnues |
+| POST | `/api/receptions` | multipart `fichier` (+ un paramètre par champ, ex. `ARTICLE=Code produit`, sinon reconnaissance automatique) |

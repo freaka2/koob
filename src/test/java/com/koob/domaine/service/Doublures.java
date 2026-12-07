@@ -11,7 +11,9 @@ import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.domaine.port.sortant.DepotMappings;
+import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
+import com.koob.domaine.modele.appro.ReceptionAchat;
 
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.TypeMouvement;
@@ -83,6 +85,20 @@ final class Doublures {
         @Override
         public void supprimer(String id) {
             mappings.remove(id);
+        }
+    }
+
+    static final class Receptions implements DepotReceptions {
+        List<ReceptionAchat> receptions = new ArrayList<>();
+
+        @Override
+        public void remplacer(List<ReceptionAchat> receptions) {
+            this.receptions = List.copyOf(receptions);
+        }
+
+        @Override
+        public List<ReceptionAchat> toutes() {
+            return receptions;
         }
     }
 

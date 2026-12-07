@@ -169,6 +169,12 @@ function construire(r, etat, duree) {
   const ruptures = s.tauxServiceObserveGlobal == null ? [] : articles
     .filter(a => a.tauxServiceObserve != null && a.cyclesEnRupture > 0)
     .sort((a, b) => b.valeurConsommationAnnuelle - a.valeurConsommationAnnuelle);
+  const fournisseurs = r.fournisseurs || [];
+  const livraisons = somme(fournisseurs, f => f.nbLivraisons);
+  const avecDate = fournisseurs.filter(f => f.tauxALHeure != null);
+  const ponctualite = somme(avecDate, f => f.tauxALHeure * f.nbLivraisons) / (somme(avecDate, f => f.nbLivraisons) || 1);
+  const avecErp = fournisseurs.filter(f => f.delaiErpJours != null);
+  const derive = somme(avecErp, f => (f.delaiObserveJours - f.delaiErpJours) * f.nbLivraisons) / (somme(avecErp, f => f.nbLivraisons) || 1);
   const observe = s.tauxServiceObserveGlobal;
   const meilleurService = observe != null && observe < service - 0.001;
 
@@ -235,6 +241,21 @@ function construire(r, etat, duree) {
         </div>`).join("")}</div>
       <p class="phrase apparait d4" style="margin-top:22px">Le stock n'est pas insuffisant : il est <b>mal réparti</b>. Trop là où il ne sert pas, pas assez là où il manque.</p>
     </section>`] : []),
+    // 3 ter. Les fournisseurs (seulement si les réceptions de commandes d'achat sont chargées)
+    ...(fournisseurs.length ? [`<section class="diapo">
+      <div class="surtitre">Vos fournisseurs</div>
+      <h1>L'ERP planifie avec des délais <span class="perte">que vos fournisseurs ne tiennent pas</span></h1>
+      <p class="phrase apparait d1"><b class="num">${pct(ponctualite)}</b> des ${fmt0.format(livraisons)} livraisons arrivent à l'heure.
+        ${derive > 0.5 ? `Les délais réels dépassent de <b class="perte num">${fmt1.format(derive)} jours</b> en moyenne ceux paramétrés : le MRP commande trop tard, puis on compense par du stock partout.` : ""}</p>
+      <div class="liste">${fournisseurs.slice(0, 5).map((f, i) => `
+        <div class="ligne apparait" style="transition-delay:${0.4 + i * 0.15}s">
+          <div class="rang">${i + 1}</div>
+          <div class="nom"><b>${esc(f.fournisseur)}</b><span>${f.nbLivraisons} livraisons · ${f.tauxALHeure == null ? "" : pct(f.tauxALHeure) + " à l'heure · "}irrégularité ± ${fmt1.format(f.ecartTypeDelaiJours)} j</span></div>
+          <div class="montant num ${f.delaiErpJours != null && f.delaiObserveJours - f.delaiErpJours > 2 ? "perte" : ""}" style="white-space:nowrap">${f.delaiErpJours == null ? "" : fmt0.format(f.delaiErpJours) + " → "}${fmt0.format(f.delaiObserveJours)} <small style="font-size:.5em;font-weight:600">jours</small></div>
+          <div class="piste"><div data-largeur="${100 * (1 - (f.tauxALHeure ?? 1))}%" style="background:var(--perte)"></div></div>
+        </div>`).join("")}</div>
+      <p class="phrase apparait d4" style="margin-top:22px">koob mesure ces délais réels et leur irrégularité, et dimensionne le stock de sécurité de chaque référence en conséquence.</p>
+    </section>`] : []),
     // 4. Coût de l'inaction
     `<section class="diapo">
       <div class="surtitre">Le coût de l'inaction</div>
@@ -292,7 +313,7 @@ function construire(r, etat, duree) {
         <div><span>Segmentation XYZ (régularité)</span><b>CV ${r.parametres.maille === "SEMAINE" ? "hebdomadaire" : "mensuel"}</b></div>
         <div><span>Stock de sécurité</span><b>z(α) × σ × √délai, par référence</b></div>
         <div><span>Taux de service</span><b>α par segment${s.nbTauxPersonnalises ? ` + ${s.nbTauxPersonnalises} choisi${s.nbTauxPersonnalises > 1 ? "s" : ""} à la main` : ""}, global pondéré par la valeur</b></div>
-        <div><span>Demande et délais</span><b>demande normale, délai fournisseur fixe</b></div>
+        <div><span>Demande et délais</span><b>demande normale, ${fournisseurs.length && r.parametres.aleaFournisseur !== false ? "délais fournisseurs réels et leur irrégularité" : "délai fournisseur fixe (ERP)"}</b></div>
         <div><span>Taille de lot</span><b>Wilson, couverture ou lot pour lot</b></div>
         <div><span>Période analysée</span><b>${dateFr(s.du)} → ${dateFr(s.au)}</b></div>
         <div><span>Données</span><b>restées sur ce poste</b></div>

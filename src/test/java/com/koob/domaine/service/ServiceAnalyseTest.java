@@ -34,7 +34,8 @@ class ServiceAnalyseTest {
     private static final LocalDate AU = LocalDate.of(2025, 6, 29);
 
     private final Doublures.Entrepot entrepot = new Doublures.Entrepot();
-    private final ServiceAnalyse service = new ServiceAnalyse(entrepot);
+    private final Doublures.Receptions receptions = new Doublures.Receptions();
+    private final ServiceAnalyse service = new ServiceAnalyse(entrepot, receptions);
 
     private final List<Article> articles = new ArrayList<>();
     private final List<MouvementStock> mouvements = new ArrayList<>();
@@ -65,7 +66,7 @@ class ServiceAnalyseTest {
     private static ParametresAnalyse parametres(MailleTemps maille, Map<String, PolitiqueCible> politiques) {
         ParametresAnalyse d = ParametresAnalyse.parDefaut();
         return new ParametresAnalyse(CritereAbc.VALEUR, d.classesAbc(), d.classesXyz(), maille, DU, AU,
-                0.20, 50, 14, politiques, false, Map.of());
+                0.20, 50, 14, politiques, false, Map.of(), null);
     }
 
     private static AnalyseArticle article(ResultatAnalyse r, String code) {
@@ -103,7 +104,7 @@ class ServiceAnalyseTest {
         var p = new ParametresAnalyse(CritereAbc.QUANTITE,
                 List.of(new Seuil("TOP", 50.0), new Seuil("RESTE", null)),
                 List.of(new Seuil("STABLE", 0.3), new Seuil("CHAOS", null)),
-                MailleTemps.SEMAINE, DU, AU, 0.2, 50, 14, Map.of(), false, null);
+                MailleTemps.SEMAINE, DU, AU, 0.2, 50, 14, Map.of(), false, null, null);
 
         ResultatAnalyse r = analyser(p);
 
@@ -262,9 +263,51 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void utilise_le_delai_reellement_observe_et_sa_variabilite() {
+        // Délai ERP 10 jours ; livraisons réelles en 14, 20 et 26 jours (moyenne 20, écart-type 6)
+        article("LENT", "2", null, 10);
+        consommationReguliere("LENT", 10);
+        for (int i = 0; i < 3; i++) {
+            LocalDate recue = LocalDate.of(2025, 2 + i, 10);
+            receptions.receptions = new ArrayList<>(receptions.receptions);
+            receptions.receptions.add(new com.koob.domaine.modele.appro.ReceptionAchat("LENT", "1000", "Lentissimo",
+                    null, recue.minusDays(14 + 6L * i), recue.minusDays(14 + 6L * i).plusDays(10), recue, null));
+        }
+        ParametresAnalyse avec = parametres(MailleTemps.SEMAINE, Map.of());
+        ParametresAnalyse sans = new ParametresAnalyse(avec.critere(), avec.classesAbc(), avec.classesXyz(), avec.maille(),
+                avec.du(), avec.au(), avec.tauxPossession(), avec.coutCommande(), avec.delaiDefautJours(),
+                avec.politiques(), avec.plancherEconomique(), Map.of(), false);
+
+        AnalyseArticle a = article(analyser(avec), "LENT");
+        AnalyseArticle erp = article(service.analyser(sans), "LENT");
+
+        AnalyseArticle.Approvisionnement appro = a.appro();
+        assertThat(appro.delaiErpJours()).isEqualTo(10);
+        assertThat(appro.delaiObserveJours()).isEqualTo(20);
+        assertThat(appro.ecartTypeDelaiJours()).isCloseTo(6, within(1e-9));
+        assertThat(appro.tauxALHeure()).isZero(); // 4, 10 et 16 jours de retard
+        assertThat(appro.retardMoyenJours()).isEqualTo(10);
+        assertThat(appro.prisEnCompte()).isTrue();
+        assertThat(a.delaiOuvres()).isCloseTo(20 * 5.0 / 7, within(1e-9));
+        // Demande parfaitement régulière : tout le stock de sécurité vient de l'aléa fournisseur,
+        // z(95 %) × demande/jour × σ délai (jours ouvrés) = 1,645 × 10 × 6 × 5/7 ≈ 70,5 → 71
+        assertThat(a.cible().stockSecurite()).isEqualTo(71);
+        assertThat(appro.stockSecuriteAlea()).isCloseTo(1.644854 * 10 * 6 * 5 / 7.0, within(1e-3));
+        assertThat(erp.appro().prisEnCompte()).isFalse();
+        assertThat(erp.cible().stockSecurite()).isZero();
+        assertThat(erp.delaiOuvres()).isCloseTo(10 * 5.0 / 7, within(1e-9));
+
+        var fournisseur = analyser(avec).fournisseurs().getFirst();
+        assertThat(fournisseur.fournisseur()).isEqualTo("Lentissimo");
+        assertThat(fournisseur.nbLivraisons()).isEqualTo(3);
+        assertThat(fournisseur.delaiErpJours()).isEqualTo(10);
+        assertThat(fournisseur.valeurStockSecuriteAlea()).isCloseTo(appro.stockSecuriteAlea() * 2, within(1e-6));
+    }
+
+    @Test
     void verifie_les_parametres() {
         assertThatThrownBy(() -> new ParametresAnalyse(null, List.of(new Seuil("A", 90.0), new Seuil("B", 80.0), new Seuil("C", null)),
-                List.of(new Seuil("X", null)), null, null, null, 0.2, 50, 14, null, true, null))
+                List.of(new Seuil("X", null)), null, null, null, 0.2, 50, 14, null, true, null, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("croissantes");
         assertThat(LoiNormale.quantile(0.95)).isCloseTo(1.644854, within(1e-6));
         assertThat(LoiNormale.quantile(0.5)).isCloseTo(0, within(1e-9));

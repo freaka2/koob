@@ -2,12 +2,14 @@ package com.koob.infra.config;
 
 import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.port.sortant.DepotMappings;
+import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
 import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
+import com.koob.domaine.service.ServiceReceptions;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
 import com.koob.infra.extraction.LecteurTableauTexte;
 import com.koob.infra.mapping.DepotMappingsJson;
@@ -72,8 +74,13 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public ServiceAnalyse serviceAnalyse(EntrepotCube entrepot) {
-        return new ServiceAnalyse(entrepot);
+    public ServiceAnalyse serviceAnalyse(EntrepotCube entrepot, DepotReceptions receptions) {
+        return new ServiceAnalyse(entrepot, receptions);
+    }
+
+    @Bean
+    public ServiceReceptions serviceReceptions(LecteurTableau lecteur, EntrepotCube entrepot, DepotReceptions receptions) {
+        return new ServiceReceptions(lecteur, entrepot, receptions);
     }
 
     private static void creerRepertoireSiFichier(String url) {

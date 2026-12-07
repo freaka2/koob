@@ -10,7 +10,9 @@ import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
+import com.koob.domaine.modele.appro.ReceptionAchat;
 import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
 
@@ -38,7 +40,7 @@ import java.util.stream.Collectors;
  * Les cubes sont calculés à la demande par GROUP BY / ROLLUP, le moteur colonnaire de DuckDB
  * rendant inutile la pré-agrégation à ces volumes.
  */
-public final class EntrepotCubeDuckDb implements EntrepotCube, AutoCloseable {
+public final class EntrepotCubeDuckDb implements EntrepotCube, DepotReceptions, AutoCloseable {
 
     private static final int TAILLE_LOT = 10_000;
     private static final String COLONNES_ARTICLE =
@@ -89,6 +91,16 @@ public final class EntrepotCubeDuckDb implements EntrepotCube, AutoCloseable {
                         type         VARCHAR NOT NULL,
                         code_origine VARCHAR,
                         quantite     DECIMAL(18, 3) NOT NULL)""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS fait_reception (
+                        code_article   VARCHAR NOT NULL,
+                        site           VARCHAR NOT NULL,
+                        fournisseur    VARCHAR NOT NULL,
+                        commande       VARCHAR,
+                        date_commande  DATE NOT NULL,
+                        date_prevue    DATE,
+                        date_reception DATE NOT NULL,
+                        quantite       DECIMAL(18, 3))""");
         }
     }
 
@@ -97,6 +109,7 @@ public final class EntrepotCubeDuckDb implements EntrepotCube, AutoCloseable {
         try {
             connexion.setAutoCommit(false);
             try (Statement st = connexion.createStatement()) {
+                st.execute("DELETE FROM fait_reception");
                 st.execute("DELETE FROM fait_mouvement");
                 st.execute("DELETE FROM dim_article");
             }
@@ -292,6 +305,63 @@ public final class EntrepotCubeDuckDb implements EntrepotCube, AutoCloseable {
         }
     }
 
+
+    @Override
+    public synchronized void remplacer(List<ReceptionAchat> receptions) {
+        try {
+            connexion.setAutoCommit(false);
+            try (Statement st = connexion.createStatement()) {
+                st.execute("DELETE FROM fait_reception");
+            }
+            try (DuckDBAppender appender = connexion.unwrap(DuckDBConnection.class)
+                    .createAppender(DuckDBConnection.DEFAULT_SCHEMA, "fait_reception")) {
+                for (ReceptionAchat r : receptions) {
+                    appender.beginRow();
+                    appender.append(r.codeArticle());
+                    appender.append(r.site());
+                    appender.append(r.fournisseur());
+                    texteOuNull(appender, r.commande());
+                    appender.append(r.dateCommande());
+                    if (r.datePrevue() == null) {
+                        appender.appendNull();
+                    } else {
+                        appender.append(r.datePrevue());
+                    }
+                    appender.append(r.dateReception());
+                    if (r.quantite() == null) {
+                        appender.appendNull();
+                    } else {
+                        appender.append(r.quantite().setScale(3, RoundingMode.HALF_UP));
+                    }
+                    appender.endRow();
+                }
+            }
+            connexion.commit();
+        } catch (SQLException e) {
+            annuler();
+            throw new IllegalStateException("Chargement des réceptions impossible", e);
+        } finally {
+            retablirAutoCommit();
+        }
+    }
+
+    @Override
+    public synchronized List<ReceptionAchat> toutes() {
+        String sql = """
+                SELECT code_article, site, fournisseur, commande, CAST(date_commande AS VARCHAR),
+                       CAST(date_prevue AS VARCHAR), CAST(date_reception AS VARCHAR), quantite
+                FROM fait_reception ORDER BY code_article, site, date_reception""";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            List<ReceptionAchat> receptions = new ArrayList<>();
+            while (rs.next()) {
+                receptions.add(new ReceptionAchat(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        date(rs.getString(5)), date(rs.getString(6)), date(rs.getString(7)), rs.getBigDecimal(8)));
+            }
+            return receptions;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des réceptions impossible", e);
+        }
+    }
     @Override
     public synchronized void close() throws SQLException {
         connexion.close();

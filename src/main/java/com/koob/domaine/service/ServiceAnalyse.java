@@ -15,6 +15,8 @@ import com.koob.domaine.modele.analyse.ResultatAnalyse.CelluleMatrice;
 import com.koob.domaine.modele.analyse.ResultatAnalyse.PointPareto;
 import com.koob.domaine.modele.analyse.ResultatAnalyse.Synthese;
 import com.koob.domaine.port.entrant.AnalyserStocks;
+import com.koob.domaine.modele.appro.ReceptionAchat;
+import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 
 import java.time.DayOfWeek;
@@ -44,9 +46,15 @@ public final class ServiceAnalyse implements AnalyserStocks {
             Set.of("KG", "G", "T", "TO", "L", "ML", "M", "M2", "M3", "CM", "MM", "KM", "H");
 
     private final EntrepotCube entrepot;
+    private final DepotReceptions receptions;
 
     public ServiceAnalyse(EntrepotCube entrepot) {
+        this(entrepot, DepotReceptions.VIDE);
+    }
+
+    public ServiceAnalyse(EntrepotCube entrepot, DepotReceptions receptions) {
         this.entrepot = entrepot;
+        this.receptions = receptions;
     }
 
     @Override
@@ -67,7 +75,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Article inconnu : " + cle.code() + " (site " + cle.site() + ")"));
         AnalyseArticle a = calcul.analyses.get(h);
-        int delai = h.article.delaiJours() != null ? h.article.delaiJours() : parametres.delaiDefautJours();
+        // Délai retenu par l'analyse (observé sur les réceptions, sinon ERP), ramené en jours calendaires
+        long delai = Math.round(a.delaiOuvres() * 7 / 5);
         double lot = a.cible().tailleLot() == null ? 0 : a.cible().tailleLot();
 
         // Simulation de la politique cible sur la consommation réelle : commande d'un lot dès que
@@ -171,19 +180,27 @@ public final class ServiceAnalyse implements AnalyserStocks {
         }
 
         Map<CleArticle, String> magasins = entrepot.magasinsDeConsommation();
+        List<ReceptionAchat> achats = receptions.toutes();
+        Map<CleArticle, DelaisObserves.Stats> delais = DelaisObserves.parArticle(achats);
         Map<HistoriqueArticle, AnalyseArticle> analyses = new IdentityHashMap<>();
         for (HistoriqueArticle h : historiques) {
             String xyz = classeXyz(h.coefficientVariation(), p.classesXyz());
             analyses.put(h, analyserArticle(h, abc.get(h), xyz, partCumulee.get(h), p, joursOuvres,
-                    magasins.get(h.article.cle())));
+                    magasins.get(h.article.cle()), delais.get(h.article.cle())));
         }
 
         List<AnalyseArticle> liste = new ArrayList<>(analyses.values());
         liste.sort(Comparator.comparingDouble((AnalyseArticle a) -> a.gains().surstockValeur()).reversed()
                 .thenComparing(Comparator.comparingDouble((AnalyseArticle a) -> a.gains().gainAnnuel()).reversed())
                 .thenComparing(AnalyseArticle::code).thenComparing(AnalyseArticle::site));
+        Map<CleArticle, Integer> delaisErp = new HashMap<>();
+        articles.forEach(a -> {
+            if (a.delaiJours() != null) {
+                delaisErp.put(a.cle(), a.delaiJours());
+            }
+        });
         ResultatAnalyse resultat = new ResultatAnalyse(p, synthese(liste, du, au, joursOuvres),
-                matrice(liste, p), pareto, liste);
+                matrice(liste, p), pareto, liste, DelaisObserves.parFournisseur(achats, delais, delaisErp, liste));
         return new Calcul(du, au, historiques, analyses, resultat);
     }
 
@@ -209,7 +226,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
     }
 
     private AnalyseArticle analyserArticle(HistoriqueArticle h, String abc, String xyz, double partCumulee,
-                                           ParametresAnalyse p, int joursOuvres, String magasin) {
+                                           ParametresAnalyse p, int joursOuvres, String magasin,
+                                           DelaisObserves.Stats delaisObserves) {
         Article article = h.article;
         double prix = h.prix;
         double tauxPossession = p.tauxPossession();
@@ -219,8 +237,13 @@ public final class ServiceAnalyse implements AnalyserStocks {
         double demandeAn = demandeJour * JOURS_OUVRES_AN;
         String segment = abc + xyz;
         PolitiqueCible politique = p.politique(segment);
-        int delai = article.delaiJours() != null ? article.delaiJours() : p.delaiDefautJours();
+        // Délai : celui observé sur les réceptions s'il y en a assez (et que l'option est active), sinon celui de l'ERP
+        boolean delaiObserve = delaisObserves != null && delaisObserves.n() >= DelaisObserves.MIN_LIVRAISONS
+                && p.aleaFournisseur();
+        double delai = delaiObserve ? delaisObserves.moyenne()
+                : article.delaiJours() != null ? article.delaiJours() : p.delaiDefautJours();
         double delaiOuvres = delai * 5.0 / 7.0;
+        double sigmaDelaiOuvres = delaiObserve ? delaisObserves.ecartType() * 5.0 / 7.0 : 0;
         boolean entier = article.unite() == null || !UNITES_CONTINUES.contains(article.unite().toUpperCase(Locale.ROOT));
         Double tauxArticle = p.tauxServiceArticle(article.code(), article.site());
         double tauxService = tauxArticle != null ? tauxArticle : politique.tauxService();
@@ -229,10 +252,16 @@ public final class ServiceAnalyse implements AnalyserStocks {
         double securite = 0;
         double lot = 0;
         double sigmaDelai = 0;
+        double securiteAlea = 0;
         if (!sansConso) {
             double sigmaJour = h.nbMailles > 1 ? h.ecartTypeMaille / Math.sqrt((double) joursOuvres / h.nbMailles) : 0;
-            sigmaDelai = sigmaJour * Math.sqrt(delaiOuvres);
-            securite = LoiNormale.quantile(tauxService) * sigmaDelai;
+            // Demande et délai aléatoires et indépendants : σ² = L × σ_demande² + demande² × σ_délai²
+            double sigmaDemandeSeule = sigmaJour * Math.sqrt(delaiOuvres);
+            sigmaDelai = Math.sqrt(sigmaDemandeSeule * sigmaDemandeSeule
+                    + Math.pow(demandeJour * sigmaDelaiOuvres, 2));
+            double z = LoiNormale.quantile(tauxService);
+            securite = z * sigmaDelai;
+            securiteAlea = z * (sigmaDelai - sigmaDemandeSeule);
             Double quantiteEconomique = prix > EPSILON && coutCommande > 0
                     ? Math.sqrt(2 * demandeAn * coutCommande / (tauxPossession * prix))
                     : null;
@@ -246,7 +275,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
             }
             lot = Math.max(lot, demandeJour);
             if (entier) {
-                securite = Math.ceil(securite - EPSILON);
+                securite = Math.max(0.0, Math.ceil(securite - EPSILON)); // jamais « -0 »
                 lot = Math.ceil(lot - EPSILON);
             }
         }
@@ -295,6 +324,12 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 economiePassation, economiePossession + economiePassation,
                 Math.max(0, h.stockMoyen - stockMoyenCible) * prix, sansConso && h.stockFinal > EPSILON);
 
+        AnalyseArticle.Approvisionnement appro = delaisObserves == null ? null
+                : new AnalyseArticle.Approvisionnement(delaisObserves.fournisseur(), delaisObserves.n(),
+                        article.delaiJours(), delaisObserves.moyenne(), delaisObserves.ecartType(),
+                        delaisObserves.tauxALHeure(), delaisObserves.retardMoyen(), delaiObserve,
+                        Math.max(0, securiteAlea));
+
         return new AnalyseArticle(article.code(), article.site(), article.designation(), article.famille(),
                 article.unite(), prix, abc, xyz, segment, partCumulee, demandeAn, demandeAn * prix,
                 h.coefficientVariation(), h.nbSorties, sansConso, h.stockFinal, h.stockEstime, magasin,
@@ -303,7 +338,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 politique.methode(), tauxService, tauxArticle != null, tauxRemplissage, sigmaDelai, delaiOuvres,
                 h.tauxServiceObserve(), h.disponibiliteObservee(), h.cyclesEnRupture,
                 politique.emplacement(), pointCommande, stockMaxCible,
-                gains);
+                gains, appro);
     }
 
     private static Double couverture(double stock, double demandeJour) {

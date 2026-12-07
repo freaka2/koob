@@ -25,11 +25,14 @@ import java.util.Map;
  *                           un réappro plus fréquent coûterait plus en commandes qu'il ne fait gagner en stock
  * @param tauxServiceArticles taux de service choisi pour un article précis, prioritaire sur celui de la politique
  *                           de son segment ; clé = {@link #cleArticle(String, String)}
+ * @param aleaFournisseur   si des réceptions de commandes d'achat sont chargées, utiliser le délai réellement observé
+ *                           et sa variabilité dans le stock de sécurité (nul = oui)
  */
 public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List<Seuil> classesXyz, MailleTemps maille,
                                 LocalDate du, LocalDate au, double tauxPossession, double coutCommande,
                                 int delaiDefautJours, Map<String, PolitiqueCible> politiques,
-                                boolean plancherEconomique, Map<String, Double> tauxServiceArticles) {
+                                boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
+                                Boolean aleaFournisseur) {
 
     /** Appliquée aux segments sans politique explicite (classes personnalisées). */
     public static final PolitiqueCible POLITIQUE_PAR_DEFAUT =
@@ -53,6 +56,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
             throw new IllegalArgumentException("Le délai par défaut doit être positif");
         }
         politiques = politiques == null ? Map.of() : Map.copyOf(politiques);
+        aleaFournisseur = aleaFournisseur == null || aleaFournisseur;
         tauxServiceArticles = tauxServiceArticles == null ? Map.of() : Map.copyOf(tauxServiceArticles);
         tauxServiceArticles.forEach((cle, taux) -> {
             if (taux.isNaN() || taux < 0.5 || taux > 0.9999) {
@@ -75,7 +79,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     /** Mêmes réglages avec d'autres taux de service par article. */
     public ParametresAnalyse avecTauxServiceArticles(Map<String, Double> taux) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
-                delaiDefautJours, politiques, plancherEconomique, taux);
+                delaiDefautJours, politiques, plancherEconomique, taux, aleaFournisseur);
     }
 
     public PolitiqueCible politique(String segment) {
@@ -98,7 +102,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
         return new ParametresAnalyse(CritereAbc.VALEUR,
                 List.of(new Seuil("A", 80.0), new Seuil("B", 95.0), new Seuil("C", null)),
                 List.of(new Seuil("X", 0.5), new Seuil("Y", 1.0), new Seuil("Z", null)),
-                MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true, Map.of());
+                MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true, Map.of(), true);
     }
 
     /** Classes non vides, noms uniques, bornes croissantes ; la dernière prend tout le reste. */

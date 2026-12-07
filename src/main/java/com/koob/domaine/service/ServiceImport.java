@@ -50,7 +50,7 @@ public final class ServiceImport implements ImporterExtraction {
                 throw new ExtractionInvalideException("Un seul fichier " + fichier.nature().name().toLowerCase() + " est attendu");
             }
         }
-        for (NatureFichier nature : NatureFichier.values()) {
+        for (NatureFichier nature : List.of(NatureFichier.ARTICLES, NatureFichier.MOUVEMENTS)) {
             if (!tableaux.containsKey(nature)) {
                 throw new ExtractionInvalideException("Fichier " + nature.name().toLowerCase() + " manquant");
             }

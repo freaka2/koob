@@ -5,5 +5,7 @@ public enum NatureFichier {
     /** Données articles : désignation, unité, famille, prix (SAP : MARA / MARC / MBEW). */
     ARTICLES,
     /** Mouvements de stock (SAP : MB51 / MSEG). */
-    MOUVEMENTS
+    MOUVEMENTS,
+    /** Réceptions de commandes d'achat, facultatives (SAP : EKKO / EKPO / EKET / EKBE). */
+    RECEPTIONS
 }

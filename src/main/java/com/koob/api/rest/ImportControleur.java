@@ -4,6 +4,7 @@ import com.koob.domaine.modele.FichierExtraction;
 import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.ResumeImport;
 import com.koob.domaine.port.entrant.ImporterExtraction;
+import com.koob.domaine.port.entrant.ImporterReceptions;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,10 +25,13 @@ public class ImportControleur {
     static final String MAPPING_EXEMPLE = "sap-mb51";
     private static final String EXEMPLE_ARTICLES = "exemples/sap/articles.csv";
     private static final String EXEMPLE_MOUVEMENTS = "exemples/sap/mouvements-mb51.csv";
+    private static final String EXEMPLE_RECEPTIONS = "exemples/sap/receptions-achats.csv";
 
     private final ImporterExtraction importerExtraction;
+    private final ImporterReceptions importerReceptions;
 
-    public ImportControleur(ImporterExtraction importerExtraction) {
+    public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions) {
+        this.importerReceptions = importerReceptions;
         this.importerExtraction = importerExtraction;
     }
 
@@ -46,11 +50,17 @@ public class ImportControleur {
     /** Charge le jeu SAP d'exemple fourni avec koob, pour découvrir l'outil sans extraction réelle. */
     @PostMapping("/exemple")
     public ResumeImport importerExemple() throws IOException {
+        ResumeImport resume;
         try (InputStream a = new ClassPathResource(EXEMPLE_ARTICLES).getInputStream();
              InputStream m = new ClassPathResource(EXEMPLE_MOUVEMENTS).getInputStream()) {
-            return importerExtraction.importer(MAPPING_EXEMPLE, List.of(
+            resume = importerExtraction.importer(MAPPING_EXEMPLE, List.of(
                     new FichierExtraction(NatureFichier.ARTICLES, "articles.csv", a),
                     new FichierExtraction(NatureFichier.MOUVEMENTS, "mouvements-mb51.csv", m)));
         }
+        // Réceptions de commandes d'achat de l'exemple : délais réels et ponctualité des fournisseurs
+        try (InputStream r = new ClassPathResource(EXEMPLE_RECEPTIONS).getInputStream()) {
+            importerReceptions.importer(new FichierExtraction(NatureFichier.RECEPTIONS, "receptions-achats.csv", r), null);
+        }
+        return resume;
     }
 }
