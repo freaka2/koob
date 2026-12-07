@@ -57,6 +57,8 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .kpi .detail { color: var(--doux); font-size: 12.5px; margin-top: 2px; }
 .kpi.vert .valeur { color: var(--gain); }
 .kpi.violet .valeur { color: var(--dormant); }
+.guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); font-size: 13px; }
+.guide button { margin-left: auto; border: 0; background: transparent; color: var(--doux); font-size: 18px; padding: 0 6px; }
 .alerte { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); color: var(--texte); display: none; }
 
 /* Comparaison */
@@ -158,13 +160,20 @@ svg text { fill: var(--doux); font-size: 11px; }
 #corpsTout td { padding: 7px 10px; font-size: 13px; }
 .emplacement { font-size: 12px; white-space: nowrap; }
 .emplacement.change { color: var(--accent); font-weight: 650; }
+.implantation { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.bloc-impl { background: var(--fond); border-radius: 10px; padding: 12px 14px; }
+.titre-impl { font-size: 12.5px; color: var(--doux); }
+.valeur-impl { font-size: 26px; font-weight: 750; }
+.valeur-impl small { font-size: 13px; color: var(--doux); font-weight: 500; }
+.detail-impl { font-size: 12px; color: var(--doux); }
+.lien-impl { margin-top: 8px; padding: 4px 10px; font-size: 12.5px; }
 details.methode { margin-top: 20px; }
 details.methode summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 details.methode dl { display: grid; grid-template-columns: 220px 1fr; gap: 8px 20px; margin: 16px 0 0; }
 details.methode dt { font-weight: 650; }
 details.methode dd { margin: 0; color: var(--doux); }
 details.methode code { background: var(--fond); padding: 1px 6px; border-radius: 5px; color: var(--texte); }
-@media (max-width: 1050px) { .hero, .bas, .comparaison, .simulateur { grid-template-columns: 1fr; } }
+@media (max-width: 1050px) { .hero, .bas, .comparaison, .simulateur, .implantation { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -280,6 +289,15 @@ function afficher() {
   const part = s.valeurStockActuel ? s.surstockValeur / s.valeurStockActuel : 0;
 
   $("contenu").innerHTML = `
+    <div class="guide" id="guide">
+      <b>Par où commencer ?</b>
+      <span>① Bougez un curseur de <a href="#" data-aller="sTaux">« Et si… ? »</a></span>
+      <span>② Cliquez une case de la <a href="#" data-aller="matrice">matrice ABC/XYZ</a></span>
+      <span>③ Ouvrez une référence du <a href="#" data-aller="corpsTop">top 10</a> pour voir sa courbe</span>
+      <span>④ Changez une politique dans <a href="#" data-aller="parametres">Paramètres</a></span>
+      <span>⑤ <a href="#" data-aller="btnExport">Exportez</a> les paramètres cibles vers Excel</span>
+      <button title="Masquer" id="guideFermer">×</button>
+    </div>
     <div class="alerte" id="alerteEstime">Certains stocks finaux ne figurent pas dans l'extraction : ils ont été estimés à partir des mouvements.</div>
     <section class="hero">
       <div class="carte principal">
@@ -338,6 +356,18 @@ function afficher() {
       ${duo("Stock à date", "stock final vs stock maximum cible", s.valeurStockActuel, s.valeurStockActuel - s.surstockValeur)}
     </section>
 
+    <section class="carte" style="margin-bottom:20px">
+      <div class="entete-top">
+        <div>
+          <h2>Implantation : magasin ou bord de ligne ?</h2>
+          <p class="sous" style="margin:0">Emplacement où chaque référence est consommée aujourd'hui → emplacement préconisé par la politique de son segment.</p>
+        </div>
+        <label style="margin-left:auto;font-size:12.5px;color:var(--doux)">Magasins bord de ligne (mots-clés)
+          <input id="motsBdl" style="font:inherit;padding:5px 8px;border:1px solid var(--trait);border-radius:7px;background:var(--fond);color:var(--texte);width:200px"></label>
+      </div>
+      <div class="implantation" id="implantation"></div>
+    </section>
+
     <section class="carte">
       <div class="entete-top">
         <div>
@@ -384,7 +414,8 @@ function afficher() {
         <select id="fEmplacement"><option value="">Tous les emplacements cibles</option>
           <option value="BORD_DE_LIGNE">Bord de ligne</option><option value="MAGASIN">Magasin</option></select>
         <select id="fEtat"><option value="">Toutes</option><option value="modifier">À modifier</option>
-          <option value="surstock">En surstock</option><option value="dormant">Dormantes</option></select>
+          <option value="surstock">En surstock</option><option value="dormant">Dormantes</option>
+          <option value="deplacer">À changer d'emplacement</option></select>
         <select id="fTri">
           <option value="surstock">Tri : surstock</option><option value="gain">Tri : gain annuel</option>
           <option value="treso">Tri : trésorerie</option><option value="conso">Tri : valeur consommée</option>
@@ -441,6 +472,79 @@ function afficher() {
   afficherPareto();
   installerSimulateur();
   installerExplorateur();
+  installerImplantation();
+  installerGuide();
+}
+
+function installerGuide() {
+  const cle = "koob.guideMasque";
+  let masque = false;
+  try { masque = localStorage.getItem(cle) === "1"; } catch (_) {}
+  $("guide").style.display = masque ? "none" : "flex";
+  $("guideFermer").onclick = () => { $("guide").style.display = "none"; try { localStorage.setItem(cle, "1"); } catch (_) {} };
+  $("guide").onclick = e => {
+    const a = e.target.closest("a[data-aller]"); if (!a) return;
+    e.preventDefault();
+    if (a.dataset.aller === "parametres") { ouvrirParametres(); return; }
+    const cible = $(a.dataset.aller);
+    cible.scrollIntoView({ behavior: "smooth", block: "center" });
+    const bloc = cible.closest(".carte") || cible;
+    bloc.animate([{ boxShadow: "0 0 0 3px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1600 });
+  };
+}
+
+/* ---------- Implantation magasin / bord de ligne ---------- */
+
+const CLE_BDL = "koob.motsBordDeLigne";
+function motsBdl() {
+  try { return localStorage.getItem(CLE_BDL) ?? "BDL, BORD, LIGNE, LINE, POU"; } catch (_) { return "BDL, BORD, LIGNE, LINE, POU"; }
+}
+function emplacementActuel(a) {
+  if (!a.magasinActuel) return null;
+  const mots = motsBdl().split(/[,;]/).map(m => m.trim().toUpperCase()).filter(Boolean);
+  return mots.some(m => a.magasinActuel.toUpperCase().includes(m)) ? "BORD_DE_LIGNE" : "MAGASIN";
+}
+function aDeplacer(a) {
+  const actuel = emplacementActuel(a);
+  return actuel != null && actuel !== a.emplacementCible && !a.sansConsommation;
+}
+
+function installerImplantation() {
+  $("motsBdl").value = motsBdl();
+  $("motsBdl").onchange = () => {
+    try { localStorage.setItem(CLE_BDL, $("motsBdl").value); } catch (_) {}
+    afficherImplantation(); afficherTout();
+  };
+  afficherImplantation();
+}
+
+function afficherImplantation() {
+  const actifs = resultat.articles.filter(a => !a.sansConsommation);
+  const groupe = (actuel, cible) => actifs.filter(a => emplacementActuel(a) === actuel && a.emplacementCible === cible);
+  const versBdl = groupe("MAGASIN", "BORD_DE_LIGNE"), versMag = groupe("BORD_DE_LIGNE", "MAGASIN");
+  const restentBdl = groupe("BORD_DE_LIGNE", "BORD_DE_LIGNE"), restentMag = groupe("MAGASIN", "MAGASIN");
+  const valeur = l => l.reduce((t, a) => t + a.cible.stockMoyen * a.prix, 0);
+  const conso = l => l.reduce((t, a) => t + a.valeurConsommationAnnuelle, 0);
+  const totalConso = conso(actifs) || 1;
+  const bloc = (titre, liste, couleur, action) => `
+    <div class="bloc-impl" style="border-left:4px solid ${couleur}">
+      <div class="titre-impl">${titre}</div>
+      <div class="valeur-impl num">${liste.length} <small>réf.</small></div>
+      <div class="detail-impl num">${pct.format(conso(liste) / totalConso)} de la valeur consommée · stock moyen cible ${euros(valeur(liste))}</div>
+      ${action ? `<button class="lien-impl" data-action="${action}">Voir la liste</button>` : ""}
+    </div>`;
+  $("implantation").innerHTML =
+    bloc("À rapprocher en bord de ligne", versBdl, "var(--accent)", "vers-bdl") +
+    bloc("À rapatrier au magasin", versMag, "var(--perte)", "vers-mag") +
+    bloc("Restent en bord de ligne", restentBdl, "var(--gain)") +
+    bloc("Restent au magasin", restentMag, "var(--neutre)");
+  $("implantation").onclick = e => {
+    const b = e.target.closest("button[data-action]"); if (!b) return;
+    $("fEtat").value = "deplacer";
+    $("fEmplacement").value = b.dataset.action === "vers-bdl" ? "BORD_DE_LIGNE" : "MAGASIN";
+    pageTout = 0; afficherTout();
+    $("corpsTout").closest("section").scrollIntoView({ behavior: "smooth" });
+  };
 }
 
 /* ---------- Simulateur « Et si… ? » ---------- */
@@ -526,6 +630,7 @@ function articlesFiltres() {
     .filter(a => etat !== "modifier" || a.gains.surstockValeur >= 500 || a.gains.gainAnnuel >= 100)
     .filter(a => etat !== "surstock" || a.gains.surstockValeur > 0)
     .filter(a => etat !== "dormant" || a.gains.dormant)
+    .filter(a => etat !== "deplacer" || aDeplacer(a))
     .sort((a, b) => { const x = cle(a), y = cle(b); return x < y ? -1 : x > y ? 1 : 0; });
 }
 
@@ -542,7 +647,7 @@ function afficherTout() {
       <td class="ref"><b>${esc(a.code)}</b><small>${esc(a.designation || "")} · ${esc(a.site)}</small></td>
       <td><span class="badge">${esc(a.segment)}</span>${a.gains.dormant ? '<span class="badge dormant">dormant</span>' : ""}</td>
       <td style="font-size:12.5px">${esc(a.politique)}</td>
-      <td class="emplacement">${esc(a.magasinActuel || "—")} → ${cible}</td>
+      <td class="emplacement${aDeplacer(a) ? " change" : ""}">${esc(a.magasinActuel || "—")} → ${cible}</td>
       <td class="num">${fleche(a.actuel.tailleLot, a.cible.tailleLot)}</td>
       <td class="num">${fleche(a.actuel.frequenceAn, a.cible.frequenceAn)}</td>
       <td class="num">${fleche(a.actuel.stockSecurite, a.cible.stockSecurite)}</td>
