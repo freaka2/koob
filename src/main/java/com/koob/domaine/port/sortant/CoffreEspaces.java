@@ -1,5 +1,7 @@
 package com.koob.domaine.port.sortant;
 
+import java.util.Optional;
+
 /** Données chiffrées des espaces de travail. */
 public interface CoffreEspaces {
 
@@ -17,6 +19,14 @@ public interface CoffreEspaces {
     void detruire(String idEspace);
 
     long taille(String idEspace);
+
+    /**
+     * Table de correspondance des pseudonymes de l'espace ouvert pour la requête en cours. Le navigateur la chiffre
+     * avec une clé que le serveur n'a jamais : le coffre la garde telle quelle (et la chiffre en plus).
+     */
+    Optional<byte[]> lireCorrespondances();
+
+    void enregistrerCorrespondances(byte[] contenu);
 
     interface Ouverture extends AutoCloseable {
         @Override

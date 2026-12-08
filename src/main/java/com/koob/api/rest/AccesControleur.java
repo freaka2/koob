@@ -8,17 +8,22 @@ import com.koob.domaine.modele.acces.Espace;
 import com.koob.domaine.modele.acces.EspaceCree;
 import com.koob.domaine.modele.acces.EtatHebergement;
 import com.koob.domaine.port.entrant.GererAcces;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +65,23 @@ public class AccesControleur {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimerMonEspace(@RequestHeader(value = FiltreAcces.EN_TETE, required = false) String jeton) {
         acces.supprimerEspace(jeton);
+    }
+
+    /** Table de correspondance des pseudonymes, chiffrée par le navigateur (204 s'il n'y en a pas encore). */
+    @GetMapping("/api/espace/correspondances")
+    public ResponseEntity<byte[]> correspondances() {
+        return acces.correspondances()
+                .map(c -> ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM).body(c))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping(value = "/api/espace/correspondances", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void enregistrerCorrespondances(HttpServletRequest requete) throws IOException {
+        if (requete.getContentLengthLong() > GererAcces.CORRESPONDANCES_MAX_OCTETS) {
+            throw new IllegalArgumentException("Table de correspondance trop volumineuse (64 Mo au plus)");
+        }
+        acces.enregistrerCorrespondances(requete.getInputStream().readNBytes(GererAcces.CORRESPONDANCES_MAX_OCTETS + 1));
     }
 
     // ---- Administration (jeton d'administration dans l'en-tête X-Koob-Admin) ----

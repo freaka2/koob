@@ -188,6 +188,24 @@ public final class ServiceAcces implements GererAcces {
     }
 
     @Override
+    public Optional<byte[]> correspondances() {
+        exigerHebergement();
+        return coffre.lireCorrespondances();
+    }
+
+    @Override
+    public void enregistrerCorrespondances(byte[] contenu) {
+        exigerHebergement();
+        if (contenu == null || contenu.length == 0) {
+            throw new IllegalArgumentException("Table de correspondance vide");
+        }
+        if (contenu.length > CORRESPONDANCES_MAX_OCTETS) {
+            throw new IllegalArgumentException("Table de correspondance trop volumineuse (64 Mo au plus)");
+        }
+        coffre.enregistrerCorrespondances(contenu);
+    }
+
+    @Override
     public int purger() {
         if (!regles.actif()) {
             return 0;

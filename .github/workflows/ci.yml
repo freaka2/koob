@@ -27,5 +27,10 @@ jobs:
           cache: maven
       - name: Tests (domaine, architecture, version hébergée, anonymisation)
         run: mvn -B verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests de la pseudonymisation dans le navigateur
+        run: node --test src/test/js/
       - name: Image Docker
         run: docker build -t koob:ci .

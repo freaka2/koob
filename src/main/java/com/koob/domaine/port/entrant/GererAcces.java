@@ -8,9 +8,13 @@ import com.koob.domaine.modele.acces.EspaceCree;
 import com.koob.domaine.modele.acces.EtatHebergement;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Codes d'accès, espaces de travail chiffrés et administration de la version hébergée. */
 public interface GererAcces {
+
+    /** Taille maximale de la table de correspondance des pseudonymes. */
+    int CORRESPONDANCES_MAX_OCTETS = 64 * 1024 * 1024;
 
     EtatHebergement etat();
 
@@ -39,6 +43,15 @@ public interface GererAcces {
 
     /** Taille sur disque d'un espace (données chiffrées), en octets. */
     long taille(String idEspace);
+
+    /**
+     * Table de correspondance des pseudonymes de l'espace ouvert pour la requête : chiffrée par le navigateur avant
+     * l'envoi, illisible pour le serveur.
+     */
+    Optional<byte[]> correspondances();
+
+    /** Remplace la table de correspondance de l'espace ouvert (64 Mo au plus). */
+    void enregistrerCorrespondances(byte[] contenu);
 
     /** Supprime les espaces expirés, inactifs ou dont le code a été révoqué ; rend leur nombre. */
     int purger();

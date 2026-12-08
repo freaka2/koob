@@ -46,9 +46,9 @@ public final class FiltreSecurite extends OncePerRequestFilter {
         }
         String chemin = requete.getRequestURI();
         boolean api = chemin.startsWith("/api/");
-        if (api) {
-            reponse.setHeader("Cache-Control", "no-store");
-        }
+        // Pages et scripts : revalidés à chaque chargement (Last-Modified), pour qu'une mise à jour, de la
+        // pseudonymisation notamment, ne laisse pas tourner un ancien script gardé en cache.
+        reponse.setHeader("Cache-Control", api ? "no-store" : "no-cache");
         if (!api || !acces.etat().actif()) {
             chaine.doFilter(requete, reponse);
             return;

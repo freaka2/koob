@@ -64,6 +64,9 @@ class ServiceAccesTest {
 
         @Override public void detruire(String id) { cles.remove(id); }
         @Override public long taille(String id) { return 0; }
+        byte[] correspondances;
+        @Override public java.util.Optional<byte[]> lireCorrespondances() { return java.util.Optional.ofNullable(correspondances); }
+        @Override public void enregistrerCorrespondances(byte[] contenu) { correspondances = contenu; }
     }
 
     Horloge horloge;

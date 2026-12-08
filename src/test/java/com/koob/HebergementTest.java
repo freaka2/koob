@@ -57,6 +57,8 @@ class HebergementTest {
         assertThat(sansCle.statusCode()).isEqualTo(401);
         assertThat(sansCle.headers().firstValue("Content-Security-Policy")).isPresent();
         assertThat(sansCle.headers().firstValue("Cache-Control")).hasValue("no-store");
+        assertThat(appel("GET", "/espace.js", null).headers().firstValue("Cache-Control"))
+                .as("scripts revalidés à chaque chargement").hasValue("no-cache");
 
         // Administration : jeton exigé, puis création d'un code
         assertThat(appel("GET", "/api/admin/codes", null).statusCode()).isEqualTo(401);
@@ -78,6 +80,27 @@ class HebergementTest {
         assertThat(appel("POST", "/api/imports/exemple", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(200);
         assertThat(json(appel("GET", "/api/etat", null, "X-Koob-Acces", cleA)).get("nbArticles").asLong()).isEqualTo(180);
         assertThat(json(appel("GET", "/api/etat", null, "X-Koob-Acces", cleB)).get("nbArticles").asLong()).isZero();
+
+        // Table de correspondance des pseudonymes : gardée telle quelle pour A, chiffrée en plus sur le disque
+        assertThat(appel("GET", "/api/espace/correspondances", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(204);
+        String table = "TABLE-CHIFFREE-PAR-LE-NAVIGATEUR";
+        assertThat(appel("PUT", "/api/espace/correspondances", table, "X-Koob-Acces", cleA,
+                "Content-Type", "application/octet-stream").statusCode()).isEqualTo(204);
+        var lue = appel("GET", "/api/espace/correspondances", null, "X-Koob-Acces", cleA);
+        assertThat(lue.statusCode()).isEqualTo(200);
+        assertThat(lue.body()).isEqualTo(table);
+        assertThat(appel("GET", "/api/espace/correspondances", null, "X-Koob-Acces", cleB).statusCode())
+                .as("B ne voit pas la table de A").isEqualTo(204);
+        assertThat(appel("GET", "/api/espace/correspondances", null).statusCode()).isEqualTo(401);
+        try (var fichiers = java.nio.file.Files.walk(java.nio.file.Path.of("target/test-hebergement"))) {
+            assertThat(fichiers.filter(java.nio.file.Files::isRegularFile).noneMatch(f -> {
+                try {
+                    return new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.ISO_8859_1).contains(table);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            })).as("table illisible sur le disque").isTrue();
+        }
 
         // Clé de B sur l'identifiant de A : refusé
         String melange = cleA.split("\\.")[0] + "." + cleB.split("\\.")[1];

@@ -25,6 +25,7 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
@@ -136,7 +137,18 @@ public final class CoffreEspacesFichiers implements CoffreEspaces {
                 new DepotMappingsJson(json, dossier.resolve("mappings"), mappingsPredefinis, chiffrement),
                 new DepotScenariosJson(json, dossier.resolve("scenarios"), chiffrement),
                 new DepotDecisionsJson(json, dossier.resolve("decisions"), chiffrement),
-                new DepotOrganisationJson(json, dossier.resolve("organisation.bin"), chiffrement));
+                new DepotOrganisationJson(json, dossier.resolve("organisation.bin"), chiffrement),
+                new Correspondances(dossier.resolve("correspondances.bin"), chiffrement));
+    }
+
+    @Override
+    public Optional<byte[]> lireCorrespondances() {
+        return EspaceCourant.exiger().correspondances().lire();
+    }
+
+    @Override
+    public void enregistrerCorrespondances(byte[] contenu) {
+        EspaceCourant.exiger().correspondances().enregistrer(contenu);
     }
 
     /** Libère la mémoire des espaces inutilisés depuis plus longtemps que le délai. */

@@ -10,7 +10,7 @@ import com.koob.infra.duckdb.StockageCube;
 final class EspaceCourant {
 
     record Depots(StockageCube cube, DepotMappings mappings, DepotScenarios scenarios, DepotDecisions decisions,
-                  DepotOrganisation organisation) {
+                  DepotOrganisation organisation, Correspondances correspondances) {
     }
 
     private static final ThreadLocal<Depots> COURANT = new ThreadLocal<>();

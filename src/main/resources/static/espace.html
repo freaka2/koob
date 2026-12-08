@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>koob · Mon espace</title>
 <link rel="stylesheet" href="/commun.css">
+<script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
 <style>
 .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
@@ -117,9 +118,13 @@ dl.infos dd { margin: 0; }
       journalisée ; elle accompagne chaque requête dans un en-tête, sur une connexion HTTPS.</li>
     <li><b>Durée limitée</b> : un espace est supprimé à l'expiration de son code d'accès, après 30 jours sans
       utilisation, ou à votre demande.</li>
-    <li><b>Limite à connaître</b> : pendant que vous travaillez, le serveur déchiffre vos données en mémoire pour
-      faire les calculs. Pour des données très sensibles, installez koob sur votre poste ou chargez des
-      extractions anonymisées (codes et désignations remplacés).</li>
+    <li><b>Références pseudonymisées avant l'envoi</b> : dans un espace ouvert avec un code, votre navigateur
+      remplace les codes article, désignations, familles, fournisseurs, numéros de commande et approvisionneurs par
+      des pseudonymes (« ZK… ») avant d'envoyer un fichier. Le serveur calcule sur les pseudonymes ; votre navigateur
+      remet les vrais libellés à l'écran et dans les exports. La table de correspondance est chiffrée dans le
+      navigateur avec une seconde clé, après « &amp;p= » dans le lien, que le serveur n'a jamais.</li>
+    <li><b>Limite à connaître</b> : pendant que vous travaillez, le serveur déchiffre en mémoire les quantités,
+      dates, prix et sites pour faire les calculs. Pour des données très sensibles, installez koob sur votre poste.</li>
   </ul>
   <p style="margin:0"><a href="/confidentialite.html">Confidentialité et mentions légales</a></p>
 </section>
@@ -141,7 +146,7 @@ async function appel(url, options = {}) {
   return r.status === 204 ? null : r.json();
 }
 const montrer = id => ["vueLocale", "vueEntree", "vueCle", "vueEspace"].forEach(v => $(v).hidden = v !== id);
-const lien = jeton => `${location.origin}/#k=${jeton}`;
+const lien = (jeton, cle) => koobEspace.lien(jeton, cle);
 
 function infos(espace) {
   return `<dt>Type</dt><dd>${espace.demonstration ? "Démonstration (exemple fourni, pas d'envoi de fichiers)" : "Espace ouvert avec un code d'accès"}</dd>
@@ -155,7 +160,9 @@ async function creer(code, erreur, bouton) {
   $(erreur).textContent = ""; bouton.disabled = true;
   try {
     nouveau = await appel("/api/espaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
-    $("lienAcces").textContent = lien(nouveau.jeton);
+    // Espace pour de vraies données : seconde clé, pour pseudonymiser les fichiers avant l'envoi.
+    nouveau.cle = nouveau.espace.demonstration ? null : koobAnonymisation.nouvelleCle();
+    $("lienAcces").textContent = lien(nouveau.jeton, nouveau.cle);
     $("infosNouvel").innerHTML = infos(nouveau.espace);
     montrer("vueCle");
   } catch (e) { $(erreur).textContent = e.message; } finally { bouton.disabled = false; }
@@ -169,11 +176,11 @@ $("btnCode").onclick = e => {
 $("code").addEventListener("keydown", e => { if (e.key === "Enter") $("btnCode").click(); });
 $("btnDemo").onclick = e => creer(null, "erreurDemo", e.target);
 $("btnCopier").onclick = async () => {
-  try { await navigator.clipboard.writeText(lien(nouveau.jeton)); $("copie").textContent = "Copié."; }
+  try { await navigator.clipboard.writeText(lien(nouveau.jeton, nouveau.cle)); $("copie").textContent = "Copié."; }
   catch (_) { $("copie").textContent = "Sélectionnez le lien et copiez-le à la main."; }
 };
 $("btnTelecharger").onclick = () => {
-  const texte = `Accès à mon espace koob\r\n\r\nLien (contient la clé, à garder secret) :\r\n${lien(nouveau.jeton)}\r\n\r\n`
+  const texte = `Accès à mon espace koob\r\n\r\nLien (contient les clés, à garder secret) :\r\n${lien(nouveau.jeton, nouveau.cle)}\r\n\r\n`
     + `Créé le ${dateFr(nouveau.espace.creeLe)} ; supprimé au plus tard le ${dateFr(nouveau.espace.expireLe)}.\r\n`
     + `Cette clé ne peut pas être régénérée.\r\n`;
   const a = document.createElement("a");
@@ -183,7 +190,7 @@ $("btnTelecharger").onclick = () => {
 $("chkNote").onchange = e => $("btnEntrer").disabled = !e.target.checked;
 $("btnEntrer").onclick = async e => {
   e.target.disabled = true;
-  koobEspace.enregistrer(nouveau.jeton);
+  koobEspace.enregistrer(nouveau.jeton, nouveau.cle);
   try {
     if (nouveau.espace.demonstration) await appel("/api/imports/exemple", { method: "POST" });
     location.href = "/";
@@ -195,13 +202,14 @@ $("btnCle").onclick = async () => {
   const m = saisie.match(/k=([A-Za-z0-9._-]+)/) || saisie.match(/^([A-Za-z0-9._-]+)$/);
   if (!m) { $("erreurCle").textContent = "Lien ou clé non reconnu."; return; }
   try {
+    const p = saisie.match(/[#&]p=([A-Za-z0-9._-]+)/);
     await appel("/api/espace", { headers: { "X-Koob-Acces": m[1] } });
-    koobEspace.enregistrer(m[1]);
+    koobEspace.enregistrer(m[1], p ? p[1] : null);
     location.href = retour && retour.startsWith("/") && !retour.startsWith("//") ? retour : "/";
   } catch (e) { $("erreurCle").textContent = e.message; }
 };
 
-$("btnMontrer").onclick = () => { $("lienEspace").hidden = !$("lienEspace").hidden; $("lienEspace").textContent = lien(koobEspace.jeton()); };
+$("btnMontrer").onclick = () => { $("lienEspace").hidden = !$("lienEspace").hidden; $("lienEspace").textContent = lien(); };
 $("btnQuitter").onclick = () => {
   if (confirm("Oublier la clé sur cet appareil ? Vous en aurez besoin pour revenir (vos données ne sont pas supprimées).")) koobEspace.quitter();
 };
@@ -226,7 +234,7 @@ $("btnSupprimer").onclick = async () => {
     montrer("vueEspace");
   } catch (e) {
     if (e.statut === 401) {
-      try { localStorage.removeItem("koob.acces"); } catch (_) {}
+      try { localStorage.removeItem("koob.acces"); localStorage.removeItem("koob.pseudo"); } catch (_) {}
       $("messageEntree").textContent = e.message;
     }
     montrer("vueEntree");

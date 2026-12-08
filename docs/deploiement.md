@@ -25,11 +25,30 @@ Le mode poste local, lui, ne change pas.
 | Disque, sauvegarde ou volume du serveur copié | Oui : tout est chiffré, noms de fichiers compris |
 | Administrateur qui parcourt `/data` | Oui |
 | Autre visiteur | Oui : chaque espace a sa propre clé |
-| Serveur compromis **pendant** qu'un visiteur travaille | Non : les données sont déchiffrées en mémoire le temps de l'analyse |
+| Serveur compromis **pendant** qu'un visiteur travaille | En partie : il voit quantités, dates, prix et sites, mais pas les références (voir ci-dessous) |
 | Clé perdue par le visiteur | Données irrécupérables (c'est voulu) |
 
-Il faut donc faire confiance à l'hébergeur du serveur pendant l'utilisation. Pour des données très sensibles,
-conseiller d'anonymiser les références avant envoi, ou d'utiliser la version poste local.
+### Références pseudonymisées dans le navigateur
+
+Dans un espace ouvert avec un code (pas en démonstration), le navigateur tire une seconde clé, placée après
+`&p=` dans le lien d'accès, que le serveur ne reçoit jamais. Avant chaque envoi de fichier, il remplace les
+colonnes qui identifient l'entreprise par des pseudonymes `ZK…` (HMAC-SHA-256 de la valeur avec cette clé) :
+codes article, désignations, familles, fournisseurs, numéros de commande, approvisionneurs. Les colonnes sont
+reconnues par leurs en-têtes (mêmes synonymes que le serveur) et par les mappings.
+
+- Le serveur calcule sur les pseudonymes : un même article a le même pseudonyme dans tous les fichiers
+  (`000123` et `123` compris), les rapprochements articles / mouvements / réceptions / affectations tiennent.
+- La table pseudonyme → valeur réelle est chiffrée dans le navigateur (AES-256-GCM, clé dérivée de `p`), puis
+  confiée au serveur (`/api/espace/correspondances`), qui la chiffre une seconde fois avec la clé de l'espace.
+- Le navigateur remet les vraies valeurs dans les réponses JSON et les exports CSV, et retraduit en
+  pseudonymes les valeurs que la page renvoie (taux par article, affectations…). Tout se fait dans
+  [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test src/test/js/`).
+- Restent en clair pour le serveur : quantités, dates, prix, sites, magasins, types de mouvement, postes.
+  Le tri alphabétique fait par le serveur suit les pseudonymes.
+- Un lien sans `&p=` ouvre l'espace mais affiche les pseudonymes, avec un message qui demande le lien complet.
+
+Il faut donc encore faire confiance à l'hébergeur pour les quantités et les prix. Pour des données très
+sensibles, utiliser la version poste local.
 
 ## Choisir un hébergement
 
