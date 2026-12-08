@@ -11,7 +11,11 @@ import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
 import com.koob.infra.duckdb.StockageCube;
 import com.koob.infra.json.Chiffrement;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
@@ -23,7 +27,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
@@ -55,8 +61,7 @@ final class EntrepotChiffre implements StockageCube {
         try {
             Path cube = repertoire.resolve(FICHIER_CUBE);
             if (Files.exists(cube)) {
-                Instantane i = lire(cube, new TypeReference<Instantane>() { });
-                memoire.remplacer(i.articles(), i.mouvements());
+                recharger(cube);
             }
             Path receptions = repertoire.resolve(FICHIER_RECEPTIONS);
             if (Files.exists(receptions)) {
@@ -121,6 +126,62 @@ final class EntrepotChiffre implements StockageCube {
             return json.readValue(flux, type);
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture des données de l'espace impossible", e);
+        }
+    }
+
+    /**
+     * Recharge l'instantané du cube sans le matérialiser : les articles d'abord (peu nombreux), puis les mouvements
+     * un par un, écrits directement dans la base en mémoire. Des millions de mouvements tiennent ainsi dans un tas
+     * Java modeste.
+     */
+    private void recharger(Path cube) {
+        try (InputStream flux = new GZIPInputStream(new ByteArrayInputStream(
+                chiffrement.dechiffrer(Files.readAllBytes(cube))), 64 * 1024);
+             JsonParser analyseur = json.createParser(flux)) {
+            attendre(analyseur.nextToken(), JsonToken.START_OBJECT);
+            List<Article> articles = null;
+            ObjectReader lecteurMouvement = json.readerFor(MouvementStock.class)
+                    .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            while (analyseur.nextToken() == JsonToken.PROPERTY_NAME) {
+                String nom = analyseur.currentName();
+                analyseur.nextToken();
+                if ("articles".equals(nom)) {
+                    articles = json.readerFor(new TypeReference<List<Article>>() { })
+                            .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(analyseur);
+                } else if ("mouvements".equals(nom) && articles != null) {
+                    attendre(analyseur.currentToken(), JsonToken.START_ARRAY);
+                    memoire.charger(articles, () -> new Iterator<>() {
+                        private JsonToken jeton = analyseur.nextToken();
+
+                        @Override
+                        public boolean hasNext() {
+                            return jeton == JsonToken.START_OBJECT;
+                        }
+
+                        @Override
+                        public MouvementStock next() {
+                            if (!hasNext()) {
+                                throw new NoSuchElementException();
+                            }
+                            MouvementStock m = lecteurMouvement.readValue(analyseur);
+                            jeton = analyseur.nextToken();
+                            return m;
+                        }
+                    });
+                    return;
+                } else {
+                    analyseur.skipChildren();
+                }
+            }
+            throw new IllegalStateException("Instantané du cube incomplet");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Lecture des données de l'espace impossible", e);
+        }
+    }
+
+    private static void attendre(JsonToken lu, JsonToken attendu) {
+        if (lu != attendu) {
+            throw new IllegalStateException("Instantané du cube illisible : " + attendu + " attendu, " + lu + " lu");
         }
     }
 

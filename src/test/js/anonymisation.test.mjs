@@ -89,3 +89,51 @@ test("même article dans les articles (200000) et les mouvements (00000000000020
   assert.equal(art.correspondances.get(z), "200000");
   assert.equal(mvt.correspondances.get(z), "200000", "affiché sans les zéros de tête, comme en mode local");
 });
+
+// ---- Traitement par morceaux (gros fichiers) ----
+
+const decompresser = async blob =>
+  new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+
+test("par morceaux : même résultat que le texte entier, sortie compressée en gzip", async () => {
+  const p = await A.pseudonymiseur(CLE);
+  for (const nom of ["articles.csv", "mouvements-mb51.csv", "receptions-achats.csv"]) {
+    const octets = exemple(nom);
+    const attendu = await A.pseudonymiserTexte(A.decoder(octets), p);
+    const r = await A.pseudonymiserFichier(new File([octets], nom), p);
+    const entete = new Uint8Array(await r.fichier.slice(0, 2).arrayBuffer());
+    assert.deepEqual([...entete], [0x1f, 0x8b], nom + " : gzip");
+    assert.equal(new TextDecoder().decode(await decompresser(r.fichier)), attendu.texte, nom);
+    assert.deepEqual(r.colonnes, attendu.colonnes);
+    assert.deepEqual([...r.correspondances], [...attendu.correspondances]);
+  }
+});
+
+test("par morceaux : lignes coupées entre deux morceaux, y compris au milieu d'un « \r\n »", async () => {
+  const p = await A.pseudonymiseur(CLE);
+  const texte = "Article;Qté\r\n" + Array.from({ length: 3000 }, (_, i) => `ART-${i};${i}`).join("\r\n") + "\r\n";
+  // Morceaux de tailles irrégulières : un Blob fait de nombreuses petites parties.
+  const parties = [];
+  for (let i = 0; i < texte.length; i += 7) parties.push(texte.slice(i, i + 7));
+  const r = await A.pseudonymiserFichier(new File(parties, "f.csv"), p);
+  const sortie = new TextDecoder().decode(await decompresser(r.fichier));
+  assert.equal(sortie, (await A.pseudonymiserTexte(texte, p)).texte);
+  assert.equal(r.correspondances.size, 3000);
+});
+
+test("par morceaux : passe en Windows-1252 si un accent apparaît loin dans le fichier", async () => {
+  const p = await A.pseudonymiseur(CLE);
+  const texte = "Article;Désignation\n" + "A1;texte ascii\n".repeat(20000) + "Z9;Pièce détachée\n";
+  const octets = Uint8Array.from(texte, c => c.charCodeAt(0)); // Latin-1 = Windows-1252 pour ces caractères
+  const r = await A.pseudonymiserFichier(new File([octets], "f.csv"), p);
+  assert.ok([...r.correspondances.values()].includes("Pièce détachée"));
+  assert.ok(!new TextDecoder().decode(await decompresser(r.fichier)).includes("Pièce"));
+});
+
+test("par morceaux : sans colonne sensible, le fichier part tel quel, compressé", async () => {
+  const p = await A.pseudonymiseur(CLE);
+  const octets = new TextEncoder().encode("Division;Quantité\n1000;5\n".repeat(1000));
+  const r = await A.pseudonymiserFichier(new File([octets], "f.csv"), p);
+  assert.deepEqual(r.colonnes, []);
+  assert.deepEqual(await decompresser(r.fichier), octets);
+});

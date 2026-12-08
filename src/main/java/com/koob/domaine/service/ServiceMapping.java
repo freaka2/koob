@@ -10,6 +10,7 @@ import com.koob.domaine.port.entrant.GererMappings;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.LecteurTableau;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -69,12 +70,36 @@ public final class ServiceMapping implements GererMappings {
     @Override
     public ApercuFichier apercu(FichierExtraction fichier) {
         Tableau tableau = lecteur.lire(fichier);
-        List<List<String>> premieres = tableau.lignes().stream()
-                .limit(NB_LIGNES_APERCU)
-                .map(Tableau.Ligne::champs)
-                .toList();
-        return new ApercuFichier(fichier.nature(), tableau.entetes(), premieres, tableau.lignes().size(),
-                proposer(tableau, ChampCible.de(fichier.nature())), valeursDistinctes(tableau));
+        // Un seul passage sur le fichier : premières lignes, nombre de lignes et valeurs distinctes ensemble.
+        int nbColonnes = tableau.entetes().size();
+        List<List<String>> premieres = new ArrayList<>();
+        List<Set<String>> distinctes = new ArrayList<>();
+        for (int i = 0; i < nbColonnes; i++) {
+            distinctes.add(new LinkedHashSet<>());
+        }
+        long nbLignes = 0;
+        for (Tableau.Ligne ligne : tableau.lignes()) {
+            if (premieres.size() < NB_LIGNES_APERCU) {
+                premieres.add(ligne.champs());
+            }
+            nbLignes++;
+            for (int i = 0; i < nbColonnes; i++) {
+                Set<String> valeurs = distinctes.get(i);
+                String valeur = ligne.valeur(i);
+                if (valeurs.size() <= MAX_VALEURS_DISTINCTES && !valeur.isEmpty()) {
+                    valeurs.add(valeur);
+                }
+            }
+        }
+        Map<String, List<String>> valeursDistinctes = new LinkedHashMap<>();
+        for (int i = 0; i < nbColonnes; i++) {
+            Set<String> valeurs = distinctes.get(i);
+            if (!valeurs.isEmpty() && valeurs.size() <= MAX_VALEURS_DISTINCTES) {
+                valeursDistinctes.put(tableau.entetes().get(i), valeurs.stream().sorted().toList());
+            }
+        }
+        return new ApercuFichier(fichier.nature(), tableau.entetes(), premieres, Math.toIntExact(nbLignes),
+                proposer(tableau, ChampCible.de(fichier.nature())), valeursDistinctes);
     }
 
     /** Pour chaque champ, la première colonne dont l'en-tête est un synonyme connu ; une colonne ne sert qu'une fois. */
@@ -91,22 +116,5 @@ public final class ServiceMapping implements GererMappings {
             }
         }
         return proposition;
-    }
-
-    private static Map<String, List<String>> valeursDistinctes(Tableau tableau) {
-        Map<String, List<String>> resultat = new LinkedHashMap<>();
-        for (int i = 0; i < tableau.entetes().size(); i++) {
-            Set<String> valeurs = new LinkedHashSet<>();
-            for (Tableau.Ligne ligne : tableau.lignes()) {
-                String valeur = ligne.valeur(i);
-                if (!valeur.isEmpty() && valeurs.add(valeur) && valeurs.size() > MAX_VALEURS_DISTINCTES) {
-                    break;
-                }
-            }
-            if (!valeurs.isEmpty() && valeurs.size() <= MAX_VALEURS_DISTINCTES) {
-                resultat.put(tableau.entetes().get(i), valeurs.stream().sorted().toList());
-            }
-        }
-        return resultat;
     }
 }

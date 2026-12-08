@@ -101,6 +101,27 @@ Mise à jour : `git pull && docker compose up -d --build`. Les espaces sont cons
 
 Un code peut être révoqué à tout moment : ses espaces sont supprimés au passage suivant de la purge.
 
+## Gros fichiers
+
+- **Le navigateur compresse chaque envoi** (gzip, au fil de la lecture, pseudonymisation comprise) : une
+  extraction CSV pèse 5 à 10 fois moins à l'envoi. Les limites d'envoi (200 Mo au total, et celle de chaque code)
+  portent sur la taille **compressée**. Une fois décompressé, un fichier ne peut dépasser
+  `koob.import.decompresse-max-mo` (2 Go par défaut en version hébergée).
+- **Le serveur lit les fichiers au fil de l'eau**, sans les charger en entier, et partage les valeurs répétées
+  (codes, sites, dates, quantités). Repères mesurés (extraction MB51, 180 articles) :
+
+  | Mouvements | CSV | Envoyé | Mémoire Java pendant l'import | Durée (import seul) |
+  |---|---|---|---|---|
+  | 1,3 million | 72 Mo | 6 Mo | ~130 Mo | ~5 s |
+  | 6,5 millions | 342 Mo | 30 Mo | ~520 Mo | ~16 s (version poste) |
+
+  Dans le navigateur, la pseudonymisation de 342 Mo prend une dizaine de secondes avec ~110 Mo de mémoire.
+- **Limite de la version hébergée : la base de chaque espace tient en mémoire**, plafonnée par
+  `koob.hebergement.memoire-espace-mo` (512 Mo par défaut), soit **4 à 5 millions de mouvements**. Au-delà,
+  l'import est refusé avec un message clair et les données précédentes restent en place. Augmenter ce plafond
+  demande plus de mémoire au serveur (chaque espace ouvert peut l'utiliser). La version poste local n'a pas cette
+  limite : sa base est sur disque.
+
 ## Durcissement déjà en place
 
 - En-têtes de sécurité : CSP, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,

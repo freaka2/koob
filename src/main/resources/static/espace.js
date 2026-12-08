@@ -118,10 +118,23 @@
     return new Response(corps, { status: r.status, statusText: r.statusText, headers: entetes });
   }
 
+  const avecFichiers = options => options.body instanceof FormData && [...options.body.values()].some(v => v instanceof File);
+
+  /** Espace sans pseudonymisation : les fichiers partent tout de même compressés (5 à 10 fois moins lourds). */
+  async function compresserEnvoi(donnees) {
+    const sortie = new FormData();
+    for (const [nom, valeur] of donnees.entries()) {
+      if (valeur instanceof File) sortie.append(nom, await A.compresser(valeur), valeur.name);
+      else sortie.append(nom, valeur);
+    }
+    return sortie;
+  }
+
   async function appelPseudonymise(url, options) {
     const p = await preparer();
+    if (!p && A && avecFichiers(options)) return fetchOrigine(url, { ...options, body: await compresserEnvoi(options.body) });
     if (!p || chemin(url).startsWith(ROUTE_TABLE)) return fetchOrigine(url, options);
-    if (options.body instanceof FormData && [...options.body.values()].some(v => v instanceof File)) {
+    if (avecFichiers(options)) {
       const envoi = file.then(async () => fetchOrigine(url, { ...options, body: await pseudonymiserEnvoi(url, options.body) }));
       file = envoi.catch(() => {});
       return reidentifier(await envoi, p);

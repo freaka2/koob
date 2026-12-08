@@ -1,6 +1,7 @@
 package com.koob.infra.duckdb;
 
 import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.ExtractionInvalideException;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
@@ -109,6 +110,14 @@ public final class EntrepotCubeDuckDb implements StockageCube {
 
     @Override
     public synchronized void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
+        charger(articles, mouvements);
+    }
+
+    /**
+     * Remplace tout le contenu ; les mouvements sont écrits au fil de leur parcours, sans être gardés en mémoire
+     * (rechargement d'un instantané volumineux).
+     */
+    public synchronized void charger(List<Article> articles, Iterable<MouvementStock> mouvements) {
         try {
             connexion.setAutoCommit(false);
             try (Statement st = connexion.createStatement()) {
@@ -162,6 +171,15 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             connexion.commit();
         } catch (SQLException e) {
             annuler();
+            String message = String.valueOf(e.getMessage());
+            if (message.contains("Out of Memory") || message.contains("could not allocate")) {
+                // Version hébergée : la base de chaque espace est en mémoire, plafonnée. Le cube précédent reste en place.
+                String nb = mouvements instanceof java.util.Collection<?> c
+                        ? String.format(java.util.Locale.FRANCE, " (%,d mouvements)", c.size()) : "";
+                throw new ExtractionInvalideException("Extraction trop volumineuse pour la mémoire de cet espace" + nb
+                        + ". Réduisez la période ou le nombre de sites de l'extraction, ou utilisez koob installé sur "
+                        + "votre poste, qui n'a pas cette limite.");
+            }
             throw new IllegalStateException("Chargement de l'entrepôt DuckDB impossible", e);
         } finally {
             retablirAutoCommit();

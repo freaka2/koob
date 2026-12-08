@@ -77,8 +77,8 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public LecteurTableauTexte lecteurTableau() {
-        return new LecteurTableauTexte();
+    public LecteurTableauTexte lecteurTableau(@Value("${koob.import.decompresse-max-mo:4096}") long decompresseMaxMo) {
+        return new LecteurTableauTexte(decompresseMaxMo * 1024 * 1024);
     }
 
     @Bean

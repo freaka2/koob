@@ -50,8 +50,15 @@ public final class ServiceReceptions implements ImporterReceptions {
     @Override
     public ApercuReceptions apercu(FichierExtraction fichier) {
         Tableau tableau = lecteur.lire(fichier);
-        List<List<String>> premieres = tableau.lignes().stream().limit(LIGNES_APERCU).map(Tableau.Ligne::champs).toList();
-        return new ApercuReceptions(tableau.entetes(), premieres, tableau.lignes().size(), proposer(tableau));
+        List<List<String>> premieres = new ArrayList<>();
+        int nbLignes = 0;
+        for (Tableau.Ligne ligne : tableau.lignes()) {
+            if (premieres.size() < LIGNES_APERCU) {
+                premieres.add(ligne.champs());
+            }
+            nbLignes++;
+        }
+        return new ApercuReceptions(tableau.entetes(), premieres, nbLignes, proposer(tableau));
     }
 
     /** Pour chaque champ, le premier synonyme présent parmi les en-têtes, sans réutiliser une colonne. */

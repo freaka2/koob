@@ -13,15 +13,21 @@ import com.koob.domaine.modele.mapping.SourceChamp;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /** Traduit des tableaux bruts en articles et mouvements du modèle interne, selon un mapping. */
 final class AppliqueurMapping {
 
     private final Mapping mapping;
+    private final Map<String, String> valeurs = new HashMap<>();
+    private final Map<String, LocalDate> dates = new HashMap<>();
+    private final Map<BigDecimal, BigDecimal> quantites = new HashMap<>();
 
     AppliqueurMapping(Mapping mapping) {
         List<String> anomalies = mapping.anomalies();
@@ -98,9 +104,12 @@ final class AppliqueurMapping {
                 BigDecimal q = deuxColonnes
                         ? nombreOuZero(quantite.apply(ligne)).subtract(nombreOuZero(sortie.apply(ligne)))
                         : signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
-                mouvements.add(new MouvementStock(codeArticle(code.apply(ligne)), site.apply(ligne),
-                        videEnNull(magasin.apply(ligne)), Conversions.date(date.apply(ligne), mapping.formatDate()),
-                        typeMouvement, videEnNull(codeOrigine), q));
+                // Codes, sites, magasins et dates se répètent sur des millions de lignes : une seule instance de
+                // chaque valeur, sinon la mémoire suit la taille du fichier.
+                mouvements.add(new MouvementStock(unique(codeArticle(code.apply(ligne))), unique(site.apply(ligne)),
+                        unique(videEnNull(magasin.apply(ligne))), dates.computeIfAbsent(date.apply(ligne),
+                        d -> Conversions.date(d, mapping.formatDate())), typeMouvement, unique(videEnNull(codeOrigine)),
+                        quantites.computeIfAbsent(q, v -> v)));
             } catch (IllegalArgumentException | DateTimeParseException e) {
                 rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
             }
@@ -164,6 +173,10 @@ final class AppliqueurMapping {
     /** Une taille de lot à zéro signifie « non paramétrée » dans la plupart des ERP. */
     private static BigDecimal positifOuNull(BigDecimal valeur) {
         return valeur == null || valeur.signum() <= 0 ? null : valeur;
+    }
+
+    private String unique(String valeur) {
+        return valeur == null ? null : valeurs.computeIfAbsent(valeur, v -> v);
     }
 
     private static String videEnNull(String valeur) {

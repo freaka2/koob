@@ -119,12 +119,12 @@
     return new Uint8Array(await crypto.subtle.sign("HMAC", base, new TextEncoder().encode(usage)));
   }
 
-  /** Fonction valeur → pseudonyme, stable pour une clé donnée. */
+  /** Fonction valeur → pseudonyme, stable pour une clé donnée ; « connu » rend sans attendre un pseudonyme déjà calculé. */
   async function pseudonymiseur(cleClient) {
     const cle = await crypto.subtle.importKey("raw", await cleHmac(cleClient, "koob/pseudonymes"),
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const memo = new Map();
-    return async valeur => {
+    const calculer = async valeur => {
       const f = forme(valeur);
       let p = memo.get(f);
       if (!p) {
@@ -137,6 +137,39 @@
       }
       return p;
     };
+    calculer.connu = valeur => memo.get(forme(valeur));
+    return calculer;
+  }
+
+  /**
+   * Traitement ligne à ligne d'un fichier d'extraction : la première ligne utile donne le séparateur et les colonnes
+   * à pseudonymiser, les suivantes sont réécrites. Garde les correspondances pseudonyme → valeur réelle rencontrées.
+   */
+  function traitement(pseudonyme, supplementaires) {
+    let sep = null;
+    const t = { colonnes: [], correspondances: new Map(), aucune: false };
+    t.ligne = async l => {
+      if (t.aucune || !l.trim() || ligneDeTirets(l)) return l;
+      if (sep === null) {
+        sep = detecterSeparateur(l);
+        t.colonnes = colonnesSensibles(decouper(l, sep).map(e => e.trim()), supplementaires);
+        t.aucune = !t.colonnes.length;
+        return l;
+      }
+      const champs = decouper(l, sep);
+      let change = false;
+      for (const c of t.colonnes) {
+        const v = champs[c.i];
+        if (v == null || aGarder(v)) continue;
+        const p = pseudonyme.connu?.(v) ?? await pseudonyme(v);
+        // Forme affichée par le serveur en mode local : sans les zéros de tête d'un code numérique.
+        if (!t.correspondances.has(p)) t.correspondances.set(p, forme(v));
+        champs[c.i] = p;
+        change = true;
+      }
+      return change ? joindre(champs, sep) : l;
+    };
+    return t;
   }
 
   /**
@@ -146,39 +179,78 @@
   async function pseudonymiserTexte(texte, pseudonyme, supplementaires) {
     const lignes = texte.split(/\r\n|\n|\r/);
     const fin = texte.includes("\r\n") ? "\r\n" : "\n";
-    let sep = null, colonnes = [];
-    const correspondances = new Map();
-    for (let n = 0; n < lignes.length; n++) {
-      const l = lignes[n];
-      if (!l.trim() || ligneDeTirets(l)) continue;
-      if (sep === null) {
-        sep = detecterSeparateur(l);
-        colonnes = colonnesSensibles(decouper(l, sep).map(e => e.trim()), supplementaires);
-        if (!colonnes.length) break;
-        continue;
-      }
-      const champs = decouper(l, sep);
-      let change = false;
-      for (const c of colonnes) {
-        const v = champs[c.i];
-        if (v == null || aGarder(v)) continue;
-        const p = await pseudonyme(v);
-        // Forme affichée par le serveur en mode local : sans les zéros de tête d'un code numérique.
-        if (!correspondances.has(p)) correspondances.set(p, forme(v));
-        champs[c.i] = p;
-        change = true;
-      }
-      if (change) lignes[n] = joindre(champs, sep);
-    }
-    return { texte: colonnes.length ? lignes.join(fin) : texte, colonnes: colonnes.map(c => c.nom), correspondances };
+    const t = traitement(pseudonyme, supplementaires);
+    for (let n = 0; n < lignes.length && !t.aucune; n++) lignes[n] = await t.ligne(lignes[n]);
+    return { texte: t.colonnes.length ? lignes.join(fin) : texte, colonnes: t.colonnes.map(c => c.nom), correspondances: t.correspondances };
   }
 
+  /** Compresse un fichier en gzip, au fil de l'eau ; le serveur reconnaît la compression. */
+  async function compresser(fichier) {
+    const blob = await new Response(fichier.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    return new File([blob], fichier.name, { type: "application/gzip" });
+  }
+
+  /** Une passe sur le fichier, décodé dans l'encodage donné ; la sortie (UTF-8) est compressée au fil de l'eau. */
+  async function passe(fichier, encodage, pseudonyme, supplementaires) {
+    const t = traitement(pseudonyme, supplementaires);
+    const lecteur = fichier.stream().pipeThrough(new TextDecoderStream(encodage, { fatal: encodage === "utf-8" })).getReader();
+    const { readable, writable } = new TransformStream();
+    const sortie = new Response(readable.pipeThrough(new TextEncoderStream()).pipeThrough(new CompressionStream("gzip"))).blob();
+    const ecrivain = writable.getWriter();
+    let reste = "", fin = null, tampon = "";
+    const vider = async () => { if (tampon) { await ecrivain.write(tampon); tampon = ""; } };
+    try {
+      for (;;) {
+        const { value, done } = await lecteur.read();
+        const texte = reste + (value ?? "");
+        // Découpe en lignes complètes ; un « \r » en fin de morceau attend le suivant (peut-être un « \r\n »).
+        const coupe = done ? texte.length : Math.max(texte.lastIndexOf("\n") + 1, texte.endsWith("\r") ? 0 : texte.lastIndexOf("\r") + 1);
+        reste = texte.slice(coupe);
+        const bloc = texte.slice(0, coupe);
+        if (bloc) {
+          fin ??= bloc.includes("\r\n") ? "\r\n" : "\n";
+          const lignes = bloc.split(/\r\n|\n|\r/);
+          if (!done && lignes[lignes.length - 1] === "") lignes.pop();
+          for (let i = 0; i < lignes.length; i++) {
+            const derniere = done && i === lignes.length - 1;
+            tampon += (await t.ligne(lignes[i])) + (derniere ? "" : fin);
+            if (tampon.length > 1 << 20) await vider();
+          }
+        }
+        if (t.aucune) {
+          // Rien à pseudonymiser : on s'arrête là, l'appelant compresse le fichier tel quel.
+          await lecteur.cancel().catch(() => {});
+          await ecrivain.abort().catch(() => {});
+          sortie.catch(() => {});
+          return { t, blob: null };
+        }
+        if (done) break;
+      }
+      await vider();
+      await ecrivain.close();
+    } catch (e) {
+      sortie.catch(() => {});
+      await ecrivain.abort(e).catch(() => {});
+      await lecteur.cancel().catch(() => {});
+      throw e;
+    }
+    return { t, blob: await sortie };
+  }
+
+  /**
+   * Pseudonymise un fichier d'extraction sans jamais le tenir en entier en mémoire, et le rend compressé en gzip.
+   * Encodage : UTF-8, ou Windows-1252 si le fichier n'est pas de l'UTF-8 valide (seconde passe), comme le serveur.
+   */
   async function pseudonymiserFichier(fichier, pseudonyme, supplementaires) {
-    const texte = decoder(new Uint8Array(await fichier.arrayBuffer()));
-    const r = await pseudonymiserTexte(texte, pseudonyme, supplementaires);
-    if (!r.colonnes.length) return { ...r, fichier };
-    const nouveau = new File([new TextEncoder().encode(r.texte)], fichier.name, { type: "text/csv;charset=utf-8" });
-    return { ...r, fichier: nouveau };
+    let r;
+    try { r = await passe(fichier, "utf-8", pseudonyme, supplementaires); }
+    catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      r = await passe(fichier, "windows-1252", pseudonyme, supplementaires);
+    }
+    const colonnes = r.t.colonnes.map(c => c.nom);
+    const sortie = colonnes.length ? new File([r.blob], fichier.name, { type: "application/gzip" }) : await compresser(fichier);
+    return { fichier: sortie, colonnes, correspondances: r.t.correspondances };
   }
 
   // ---- Retour aux vraies valeurs ----
@@ -243,7 +315,7 @@
 
   racine.koobAnonymisation = {
     MOTIF, normaliser, colonnesSensibles, decouper, joindre, detecterSeparateur, decoder,
-    pseudonymiseur, pseudonymiserTexte, pseudonymiserFichier,
+    pseudonymiseur, pseudonymiserTexte, pseudonymiserFichier, compresser,
     reidentifierJson, reidentifierCsv, reidentifierTexte, versPseudonymes,
     chiffrerTable, dechiffrerTable, nouvelleCle, b64url, deB64url,
   };

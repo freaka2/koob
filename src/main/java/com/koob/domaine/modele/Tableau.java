@@ -4,12 +4,17 @@ import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 
-/** Fichier source lu en lignes et colonnes, avant tout mapping. */
-public record Tableau(String nom, List<String> entetes, List<Ligne> lignes) {
+/**
+ * Fichier source lu en lignes et colonnes, avant tout mapping. Les lignes d'un fichier lu sont fournies au fil de
+ * la lecture, sans être gardées en mémoire : elles ne se parcourent qu'une fois.
+ */
+public record Tableau(String nom, List<String> entetes, Iterable<Ligne> lignes) {
 
     public Tableau {
         entetes = entetes.stream().map(String::strip).toList();
-        lignes = List.copyOf(lignes);
+        if (lignes instanceof List<Ligne> liste) {
+            lignes = List.copyOf(liste);
+        }
     }
 
     /** Ligne de données, avec son numéro dans le fichier d'origine (1 = première ligne). */
