@@ -1,14 +1,27 @@
 version: 2
 updates:
+  # Une seule PR par semaine pour les mises à jour mineures et correctives ; les versions majeures à part.
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    groups:
+      maven-mineures:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    # Java reste en 21 (LTS) tant que le pom ne change pas de version.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+      - dependency-name: maven
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

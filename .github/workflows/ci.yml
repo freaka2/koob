@@ -13,13 +13,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Tests (domaine, architecture, version hébergée)
+      - name: Tests (domaine, architecture, version hébergée, anonymisation)
         run: mvn -B verify
       - name: Image Docker
         run: docker build -t koob:ci .
