@@ -21,8 +21,12 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
     }
 
     /**
-     * Totaux du portefeuille, actuels et cibles. Valeurs en euros.
+     * Totaux du portefeuille, actuels et cibles. Valeurs en euros. Le stock moyen cible est celui de la simulation ;
+     * le stock moyen théorique (sécurité + lot / 2) est donné pour comparaison.
      *
+     * @param tauxRemplissageSimule part de la valeur consommée servie sur stock dans la simulation de la cible
+     * @param nbArticlesAvecRupture articles dont la simulation a connu au moins un jour de rupture
+     * @param nbArticlesIrreguliers articles à demande intermittente ou erratique (loi normale fragile)
      * @param tauxServiceGlobal taux de service visé du portefeuille : moyenne des taux par article pondérée par
      *                          la valeur consommée (les articles sans consommation n'ont pas de service à rendre)
      * @param tauxRemplissageGlobal part de la demande servie depuis le stock, pondérée de la même façon
@@ -33,6 +37,8 @@ public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, L
      */
     public record Synthese(LocalDate du, LocalDate au, int joursOuvres, int nbArticles, int nbAModifier,
                            double valeurStockActuel, double valeurStockMoyenActuel, double valeurStockMoyenCible,
+                           double valeurStockMoyenCibleTheorique, Double tauxRemplissageSimule,
+                           int nbArticlesAvecRupture, int nbArticlesIrreguliers,
                            double surstockValeur, double economieSurstockAn, int nbArticlesEnSurstock,
                            double stockDormantValeur, int nbArticlesDormants,
                            double economiePossession, double economiePassation, double gainAnnuel,

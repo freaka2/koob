@@ -86,6 +86,12 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
         return politiques.getOrDefault(segment, POLITIQUE_PAR_DEFAUT);
     }
 
+    /** Mêmes réglages sur une autre période (bornes nulles = toute la période disponible). */
+    public ParametresAnalyse avecPeriode(LocalDate debut, LocalDate fin) {
+        return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, debut, fin, tauxPossession, coutCommande,
+                delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur);
+    }
+
     /** Matrice 3 × 3 classique, à adapter par l'utilisateur. */
     public static ParametresAnalyse parDefaut() {
         Map<String, PolitiqueCible> p = new LinkedHashMap<>();

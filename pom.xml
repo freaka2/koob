@@ -53,6 +53,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- La note de méthode est servie par l'application (page « Méthode »). -->
+            <resource>
+                <directory>docs</directory>
+                <targetPath>static/docs</targetPath>
+                <includes>
+                    <include>*.md</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

@@ -102,6 +102,46 @@ final class Doublures {
         }
     }
 
+    /** Dépôt en mémoire générique, pour les scénarios et les décisions. */
+    static class DepotMemoire<T> {
+        final Map<String, T> objets = new LinkedHashMap<>();
+        private final java.util.function.Function<T, String> id;
+
+        DepotMemoire(java.util.function.Function<T, String> id) {
+            this.id = id;
+        }
+
+        public List<T> lister() {
+            return List.copyOf(objets.values());
+        }
+
+        public Optional<T> obtenir(String cle) {
+            return Optional.ofNullable(objets.get(cle));
+        }
+
+        public void enregistrer(T objet) {
+            objets.put(id.apply(objet), objet);
+        }
+
+        public void supprimer(String cle) {
+            objets.remove(cle);
+        }
+    }
+
+    static final class Scenarios extends DepotMemoire<com.koob.domaine.modele.scenario.Scenario>
+            implements com.koob.domaine.port.sortant.DepotScenarios {
+        Scenarios() {
+            super(com.koob.domaine.modele.scenario.Scenario::id);
+        }
+    }
+
+    static final class Decisions extends DepotMemoire<com.koob.domaine.modele.decision.Decision>
+            implements com.koob.domaine.port.sortant.DepotDecisions {
+        Decisions() {
+            super(com.koob.domaine.modele.decision.Decision::id);
+        }
+    }
+
     static final class Entrepot implements EntrepotCube {
         List<Article> articles = new ArrayList<>();
         List<MouvementStock> mouvements = new ArrayList<>();
@@ -114,14 +154,38 @@ final class Doublures {
             remplacements++;
         }
 
+        /** Regroupement en mémoire, limité aux axes article, site et type de mouvement. */
         @Override
         public ResultatCube interroger(RequeteCube requete) {
-            throw new UnsupportedOperationException();
+            Map<List<String>, com.koob.domaine.modele.cube.CelluleCube> cellules = new LinkedHashMap<>();
+            for (MouvementStock m : mouvements) {
+                if ((!requete.types().isEmpty() && !requete.types().contains(m.type()))
+                        || (requete.du() != null && m.date().isBefore(requete.du()))
+                        || (requete.au() != null && m.date().isAfter(requete.au()))) {
+                    continue;
+                }
+                Map<com.koob.domaine.modele.cube.Dimension, String> coord = new LinkedHashMap<>();
+                for (var d : requete.dimensions()) {
+                    coord.put(d, switch (d) {
+                        case ARTICLE -> m.codeArticle();
+                        case SITE -> m.site();
+                        case TYPE_MOUVEMENT -> m.type().name();
+                        default -> throw new UnsupportedOperationException(d.name());
+                    });
+                }
+                cellules.merge(List.copyOf(coord.values()),
+                        new com.koob.domaine.modele.cube.CelluleCube(coord, m.quantite(), java.math.BigDecimal.ZERO, 1),
+                        (a, b) -> new com.koob.domaine.modele.cube.CelluleCube(a.coordonnees(),
+                                a.quantite().add(b.quantite()), java.math.BigDecimal.ZERO, a.nbMouvements() + 1));
+            }
+            return new ResultatCube(requete.dimensions(), List.copyOf(cellules.values()));
         }
 
         @Override
         public EtatEntrepot etat() {
-            throw new UnsupportedOperationException();
+            LocalDate premiere = mouvements.stream().map(MouvementStock::date).min(Comparator.naturalOrder()).orElse(null);
+            LocalDate derniere = mouvements.stream().map(MouvementStock::date).max(Comparator.naturalOrder()).orElse(null);
+            return new EtatEntrepot(articles.size(), mouvements.size(), premiere, derniere);
         }
 
         @Override

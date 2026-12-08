@@ -196,6 +196,80 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void les_grandeurs_intermediaires_redonnent_la_cible_a_la_main() {
+        article("P1", "10", "1000", 7);
+        consommationReguliere("P1", 4);
+        mvt("P1", LocalDate.of(2025, 3, 12), TypeMouvement.CONSOMMATION, -60); // un peu de variabilité
+        var politique = new PolitiqueCible("EOQ", MethodeLot.EOQ, null, 0.95, Emplacement.MAGASIN);
+
+        AnalyseArticle a = article(analyser(parametres(MailleTemps.MOIS, Map.of("AX", politique))), "P1");
+        AnalyseArticle.Intermediaires i = a.intermediaires();
+
+        assertThat(i.joursOuvres()).isEqualTo(130);
+        assertThat(i.demandeJour()).isCloseTo((4 * 130 + 60) / 130.0, within(1e-9));
+        assertThat(i.z()).isCloseTo(1.6449, within(1e-4));
+        assertThat(i.delaiJours()).isEqualTo(7);
+        assertThat(i.delaiParDefaut()).isFalse();
+        assertThat(i.delaiOuvres()).isCloseTo(5, within(1e-9));
+        assertThat(i.ecartTypeJour()).isCloseTo(i.ecartTypeMaille() / Math.sqrt(130.0 / i.nbMailles()), within(1e-9));
+        assertThat(i.securiteBrute()).isCloseTo(i.z() * i.ecartTypeJour() * Math.sqrt(i.delaiOuvres()), within(1e-9));
+        assertThat(a.cible().stockSecurite()).isEqualTo(Math.ceil(i.securiteBrute()));
+        assertThat(i.quantiteEconomique()).isCloseTo(Math.sqrt(2 * a.consommationAnnuelle() * 50 / (0.2 * 10)), within(1e-9));
+        assertThat(a.cible().tailleLot()).isEqualTo(Math.ceil(i.quantiteEconomique()));
+        assertThat(a.pointCommande()).isCloseTo(i.demandeJour() * i.delaiOuvres() + a.cible().stockSecurite(), within(1e-9));
+        assertThat(i.intervalleMoyenDemande()).isEqualTo(1.0);
+        assertThat(a.demandeIrreguliere()).isFalse();
+    }
+
+    @Test
+    void les_gains_reposent_sur_le_stock_simule_et_non_sur_la_formule() {
+        article("P1", "10", "1000", 7);
+        consommationReguliere("P1", 4);
+        mvt("P1", LocalDate.of(2025, 1, 6), TypeMouvement.RECEPTION, 520);
+        var politique = new PolitiqueCible("EOQ", MethodeLot.EOQ, null, 0.95, Emplacement.MAGASIN);
+
+        ResultatAnalyse r = analyser(parametres(MailleTemps.MOIS, Map.of("AX", politique)));
+        AnalyseArticle a = article(r, "P1");
+        AnalyseArticle.Simulation sim = a.simulation();
+
+        // Demande régulière : la simulation sert tout et tourne autour du stock moyen théorique.
+        assertThat(sim.tauxRemplissage()).isEqualTo(1.0);
+        assertThat(sim.joursRupture()).isZero();
+        assertThat(sim.stockMoyenTheorique()).isEqualTo(a.cible().stockSecurite() + 224 / 2.0);
+        assertThat(sim.stockMoyen()).isCloseTo(sim.stockMoyenTheorique(), within(0.15 * sim.stockMoyenTheorique()));
+        assertThat(sim.nbCommandes()).isBetween(1, 4);
+        // Les gains comparent le stock réel au stock simulé.
+        assertThat(a.cible().stockMoyen()).isEqualTo(sim.stockMoyen());
+        assertThat(a.cible().coutPossession()).isCloseTo(sim.stockMoyen() * 10 * 0.2, within(1e-9));
+        assertThat(a.gains().tresorerieLiberee()).isCloseTo((a.actuel().stockMoyen() - sim.stockMoyen()) * 10, within(1e-9));
+        assertThat(r.synthese().valeurStockMoyenCible()).isCloseTo(sim.stockMoyen() * 10, within(1e-9));
+        assertThat(r.synthese().valeurStockMoyenCibleTheorique()).isCloseTo(sim.stockMoyenTheorique() * 10, within(1e-9));
+        assertThat(r.synthese().tauxRemplissageSimule()).isEqualTo(1.0);
+    }
+
+    @Test
+    void la_simulation_revele_les_ruptures_quand_la_demande_n_est_pas_normale() {
+        // Petite consommation régulière et un pic de 1 000 en un jour : au plus point de commande + lot en stock,
+        // bien moins que le pic. La loi normale ne le protège pas, la simulation le montre.
+        article("PIC", "10", "0", 14);
+        consommationReguliere("PIC", 1);
+        mvt("PIC", LocalDate.of(2025, 4, 15), TypeMouvement.CONSOMMATION, -1000);
+        var politique = new PolitiqueCible("EOQ", MethodeLot.EOQ, null, 0.95, Emplacement.MAGASIN);
+
+        ResultatAnalyse r = analyser(parametres(MailleTemps.MOIS, Map.of("AZ", politique)));
+        AnalyseArticle a = article(r, "PIC");
+
+        assertThat(a.classeXyz()).isEqualTo("Z");
+        assertThat(a.demandeIrreguliere()).isTrue();
+        assertThat(a.stockMaxCible()).isLessThan(1000);
+        assertThat(a.simulation().joursRupture()).isPositive();
+        assertThat(a.simulation().tauxRemplissage()).isLessThan(0.95);
+        assertThat(r.synthese().nbArticlesAvecRupture()).isEqualTo(1);
+        assertThat(r.synthese().nbArticlesIrreguliers()).isEqualTo(1);
+        assertThat(r.synthese().tauxRemplissageSimule()).isLessThan(0.95);
+    }
+
+    @Test
     void refuse_d_analyser_un_entrepot_vide() {
         assertThatThrownBy(() -> analyser(ParametresAnalyse.parDefaut()))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("importez");

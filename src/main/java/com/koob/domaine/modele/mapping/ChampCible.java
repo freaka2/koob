@@ -47,6 +47,13 @@ public enum ChampCible {
     ARTICLE_TAILLE_LOT(NatureFichier.ARTICLES, "Taille de lot actuelle", false,
             "Taille de lot paramétrée dans l'ERP. À défaut, la quantité moyenne réceptionnée est utilisée.",
             "Taille de lot fixe", "Taille de lot", "Quantité de commande", "Fixed lot size", "BSTFE", "REOMINQTY", "Reorder Quantity", "Order quantity", "Standard order quantity", "Lot size", "Minimum order quantity", "MinOrdrQty", "FIXED_LOT_MULTIPLIER", "Quantité économique", "AF_QteMini"),
+    ARTICLE_QTE_PALETTE(NatureFichier.ARTICLES, "Quantité par palette", false,
+            "Unités de base par palette ou unité de manutention : sert à compter les emplacements et les surfaces.",
+            "Qté par palette", "Quantité par palette", "Qté par unité de manutention", "UVC par palette",
+            "Quantité par UM", "Qty per pallet", "Pallet quantity", "PAL", "PCUSTUCOE"),
+    ARTICLE_VOLUME(NatureFichier.ARTICLES, "Volume unitaire (litres)", false,
+            "Volume d'une unité de base en litres (dm³), à défaut de quantité par palette.",
+            "Volume unitaire", "Volume", "Volume (dm3)", "Volume (l)", "Unit volume", "VOLUM", "ITMVOL"),
 
     MOUVEMENT_ARTICLE(NatureFichier.MOUVEMENTS, "Code article", true, "Article mouvementé.",
             "Article", "Code article", "Référence", "Matériel", "Material", "Item", "MATNR", "ITMREF", "AR_Ref", "No.", "Item No.", "Item number", "Item code", "ItemCode", "Product", "Product code", "Produit", "Référence interne", "Internal Reference", "SKU", "Part number", "Part", "SEGMENT1", "Code produit"),

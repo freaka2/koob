@@ -4,7 +4,13 @@ import com.koob.api.rest.AnalyseControleur;
 import com.koob.api.rest.CubeControleur;
 import com.koob.domaine.modele.analyse.ResultatAnalyse;
 import com.koob.domaine.modele.analyse.ResultatAnalyse.Synthese;
+import com.koob.api.rest.DecisionControleur;
 import com.koob.api.rest.ImportControleur;
+import com.koob.api.rest.ScenarioControleur;
+import com.koob.domaine.modele.decision.Decision;
+import com.koob.domaine.modele.decision.DemandeDecision;
+import com.koob.domaine.modele.decision.ProcessusDecisionnel;
+import com.koob.domaine.modele.scenario.Scenario;
 import com.koob.api.rest.MappingControleur;
 import com.koob.domaine.modele.ResumeImport;
 import com.koob.domaine.modele.TypeMouvement;
@@ -22,7 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** De bout en bout : jeu SAP d'exemple → mapping prédéfini → domaine → DuckDB → cube. */
 @SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
-        "koob.organisation.fichier=target/test-organisation.json"})
+        "koob.organisation.fichier=target/test-organisation.json",
+        "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions"})
 class KoobApplicationTest {
 
     @Autowired
@@ -36,6 +43,15 @@ class KoobApplicationTest {
 
     @Autowired
     AnalyseControleur analyseControleur;
+
+    @Autowired
+    ScenarioControleur scenarios;
+
+    @Autowired
+    com.koob.api.rest.ReseauControleur reseau;
+
+    @Autowired
+    DecisionControleur decisions;
 
     @Test
     void livre_les_mappings_sap_predefinis() {
@@ -74,6 +90,83 @@ class KoobApplicationTest {
         assertThat(analyse.articles()).allSatisfy(a -> {
             assertThat(a.cible().stockMoyen()).isFinite();
             assertThat(a.gains().gainAnnuel()).isFinite();
+            assertThat(a.cible().stockMoyen()).isEqualTo(a.simulation().stockMoyen());
         });
+        assertThat(s.tauxRemplissageSimule()).isBetween(0.5, 1.0);
+    }
+
+    @Test
+    void exporte_l_analyse_en_csv_avec_les_grandeurs_intermediaires() throws Exception {
+        imports.importerExemple();
+
+        var reponse = analyseControleur.exporter(analyseControleur.parametresParDefaut());
+        String csv = new String(reponse.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        List<String> lignes = csv.lines().toList();
+
+        assertThat(lignes).hasSize(181);
+        assertThat(lignes.getFirst()).startsWith("\uFEFFCode;Site;Désignation")
+                .contains(";z;", ";Écart-type / jour ouvré;", ";Stock moyen simulé;", ";Taux de remplissage simulé (β);");
+        int colonnes = lignes.getFirst().split(";", -1).length;
+        assertThat(lignes).allSatisfy(l -> assertThat(l.split(";", -1)).hasSize(colonnes));
+        assertThat(lignes.get(1)).doesNotContain("E-", "E+").contains(",");
+    }
+
+    @Test
+    void enregistre_un_scenario_propose_une_decision_et_l_exporte_au_format_sap() throws Exception {
+        imports.importerExemple();
+        Scenario scenario = scenarios.creer(new Scenario(null, "Référence", "Réglages par défaut", null));
+        assertThat(scenarios.obtenir(scenario.id())).isEqualTo(scenario); // relu depuis le fichier JSON
+
+        Decision decision = decisions.proposer(new DemandeDecision("Revue MRP", ProcessusDecisionnel.REVUE_PARAMETRAGE,
+                "Supply", null, scenario.id(), null, new DemandeDecision.Perimetre(List.of(), null, null, null, false, 15)));
+        assertThat(decision.lignes()).hasSize(15);
+        assertThat(decisions.obtenir(decision.id())).isEqualTo(decision);
+
+        var reponse = decisions.exporter(decision.id(), "sap-mb51");
+        String csv = new String(reponse.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFFArticle;Division;Stock de sécurité;Taille de lot fixe;Point de commande;Stock maximum");
+        assertThat(csv.lines()).hasSize(16);
+
+        var mesure = decisions.mesurer(decision.id());
+        assertThat(mesure.nbLignes()).isEqualTo(15);
+        assertThat(mesure.nbVerifiablesErp()).isPositive(); // l'exemple SAP porte stock de sécurité et taille de lot
+    }
+
+    @Test
+    void diagnostique_le_reseau_et_dimensionne_les_surfaces_de_l_exemple() throws Exception {
+        imports.importerExemple();
+
+        var diagnostic = reseau.diagnostiquer(null);
+        assertThat(diagnostic.sites()).hasSize(2);
+        assertThat(diagnostic.mutualisation().nbArticles()).isPositive();
+        assertThat(diagnostic.mutualisation().gainStockMoyenValeur()).isPositive();
+
+        var surfaces = reseau.dimensionner(new com.koob.api.rest.ReseauControleur.DemandeSurfaces(null, null));
+        // Le conditionnement vient des colonnes « Qté par palette » et « Volume unitaire » de l'exemple.
+        assertThat(surfaces.total().nbNonDimensionnes()).isBetween(1, 40);
+        assertThat(surfaces.total().positionsActuelles()).isPositive();
+        // Pas de sens imposé : avec l'aléa fournisseur de l'exemple, les stocks de sécurité cibles peuvent dépasser
+        // les stocks actuels, déjà bas sur plusieurs références en rupture.
+        assertThat(surfaces.total().surfaceCible()).isPositive();
+    }
+
+    @Test
+    void evalue_un_scenario_de_schema_directeur_sur_l_exemple() throws Exception {
+        imports.importerExemple();
+        var actuel = scenarios.creer(new Scenario(null, "Réseau actuel", null, null));
+        var hub = scenarios.creer(new Scenario(null, "Plateforme unique à 5 ans", null, null,
+                new com.koob.domaine.modele.scenario.Projection(5,
+                        List.of(new com.koob.domaine.modele.scenario.Projection.HypotheseVolume(null, "VISSERIE", 0.08))),
+                new com.koob.domaine.modele.scenario.Reseau(java.util.Map.of("1000", "HUB", "2000", "HUB")), null,
+                new com.koob.domaine.modele.scenario.CoutsScenario(40_000, 0, 300_000), null, null));
+        assertThat(scenarios.obtenir(hub.id())).isEqualTo(hub); // aller-retour JSON complet
+
+        var comparaison = scenarios.comparer(List.of(actuel.id(), hub.id()));
+
+        assertThat(comparaison.get(0).nbSites()).isEqualTo(2);
+        assertThat(comparaison.get(1).nbSites()).isEqualTo(1);
+        assertThat(comparaison.get(1).synthese().nbArticles()).isEqualTo(150);
+        assertThat(comparaison.get(1).facteurVolume()).isGreaterThan(1);
+        assertThat(comparaison.get(1).coutAnnuelTotal()).isPositive();
     }
 }

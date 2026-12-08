@@ -41,9 +41,13 @@ final class HistoriqueArticle {
     int nbReceptions;
     double qteRecue;
     double stockMoyen;
+    /** Stock le plus haut atteint sur la période : ce qu'il a fallu loger. */
+    double stockMaxPeriode;
     Double stockAvantReception;
     double stockFinal;
     int nbMailles;
+    /** Mailles (mois ou semaines) avec au moins une consommation. */
+    int nbMaillesAvecConso;
     double moyenneMaille;
     double ecartTypeMaille;
     /** Réceptions (jours de réception) arrivées alors que le stock de la veille était épuisé : cycles en rupture. */
@@ -115,6 +119,7 @@ final class HistoriqueArticle {
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
             double niveauJour = niveau(d);
             somme += Math.max(0, niveauJour);
+            stockMaxPeriode = Math.max(stockMaxPeriode, niveauJour);
             if (d.getDayOfWeek().getValue() <= 5) {
                 joursOuvresPeriode++;
                 if (niveauJour > EPSILON) {
@@ -141,11 +146,17 @@ final class HistoriqueArticle {
         return consoTotale <= EPSILON;
     }
 
-    private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
+    /** Consommation de chaque maille de la période, dans l'ordre chronologique, mailles vides comprises. */
+    Map<Object, Double> consoParMaille(LocalDate du, LocalDate au, MailleTemps maille) {
         Map<Object, Double> parMaille = new LinkedHashMap<>();
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
             parMaille.merge(cle(d, maille), consoParJour.getOrDefault(d, 0.0), Double::sum);
         }
+        return parMaille;
+    }
+
+    private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
+        Map<Object, Double> parMaille = consoParMaille(du, au, maille);
         nbMailles = parMaille.size();
         if (nbMailles == 0) {
             return;
@@ -153,6 +164,9 @@ final class HistoriqueArticle {
         double somme = 0;
         for (double v : parMaille.values()) {
             somme += Math.max(0, v);
+            if (v > EPSILON) {
+                nbMaillesAvecConso++;
+            }
         }
         moyenneMaille = somme / nbMailles;
         if (nbMailles < 2) {
@@ -169,6 +183,14 @@ final class HistoriqueArticle {
         return maille == MailleTemps.SEMAINE
                 ? jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 : YearMonth.from(jour);
+    }
+
+    /**
+     * Intervalle moyen entre deux mailles avec demande (ADI de Syntetos et Boylan) : 1 si chaque maille
+     * consomme, nul sans consommation.
+     */
+    Double intervalleMoyenDemande() {
+        return nbMaillesAvecConso == 0 ? null : (double) nbMailles / nbMaillesAvecConso;
     }
 
     /** Coefficient de variation de la demande par maille ; nul sans consommation. */

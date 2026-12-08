@@ -205,12 +205,20 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   details.methode > *:not(summary) { display: block; }
   .jauge .barre div, .duo .piste div, .mini div, .cellule { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.note-methode { margin: -4px 0 20px; padding: 12px 16px; border-radius: 12px; background: var(--accent-doux); line-height: 1.55; }
+.note-methode b.v { font-variant-numeric: tabular-nums; }
+.avert { margin: 10px 0; padding: 9px 12px; border-radius: 9px; background: var(--perte-doux); font-size: 13px; }
+.calcul td { font-size: 12.5px; padding: 6px 8px; }
+.calcul code { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.calcul tr.section td { font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; color: var(--doux); padding-top: 14px; }
+.calcul td.app { color: var(--doux); }
+.calcul td.d { white-space: nowrap; }
 </style>
 </head>
 <body>
 <header>
   <div class="logo">koob<span>.</span></div>
-  <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
   <div class="periode num" id="periode"></div>
   <a href="/presentation.html" id="btnPresenter" class="bouton-presenter">▶ Présenter</a>
   <button id="btnImprimer" title="Imprimer ou enregistrer en PDF">Imprimer / PDF</button>
@@ -233,6 +241,13 @@ const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDi
 const pct1 = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmt2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct2 = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 2 });
+const pct1f = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+const sig4 = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 4 });
+/** Pourcentage à une décimale, « — » si la valeur manque. */
+const pctv = v => v == null ? "—" : pct1f.format(v);
+/** Nombre lisible sans perdre la précision utile à une vérification à la main. */
+function n(v) { return v == null ? "—" : Math.abs(v) >= 1000 ? fmt0.format(v) : sig4.format(v); }
+function e2(v) { return v == null ? "—" : fmt2.format(v) + " €"; }
 
 function euros(v) {
   const a = Math.abs(v);
@@ -405,6 +420,17 @@ function afficher() {
       </div>
     </section>
 
+    <div class="note-methode">
+      <b>Comment ces gains sont calculés.</b> Les paramètres cibles ont été rejoués jour par jour sur votre consommation réelle
+      du ${dateFr(s.du)} au ${dateFr(s.au)} : le stock moyen cible est celui de cette simulation
+      (<b class="v">${fmt0.format(s.valeurStockMoyenCible / 1e3)} k€</b>), pas celui de la formule SS + lot / 2
+      (${fmt0.format(s.valeurStockMoyenCibleTheorique / 1e3)} k€).
+      Taux de service simulé : <b class="v">${pctv(s.tauxRemplissageSimule)}</b> de la valeur consommée servie sur stock ;
+      <b class="v">${s.nbArticlesAvecRupture}</b> références avec au moins un jour de rupture simulé ;
+      <b class="v">${s.nbArticlesIrreguliers}</b> références à demande irrégulière, pour lesquelles la loi normale est fragile.
+      <a href="/methode.html">Formules, hypothèses et limites →</a>
+    </div>
+
     <section class="carte simulateur">
       <div><h2>Et si… ?</h2><p class="sous" style="margin:4px 0 0">Bougez un curseur : toute l'analyse est recalculée.</p>
         <div class="etat-calcul" id="etatCalcul"></div></div>
@@ -438,7 +464,7 @@ function afficher() {
     </section>
 
     <section class="comparaison">
-      ${duo("Stock moyen", "valeur immobilisée en moyenne", s.valeurStockMoyenActuel, s.valeurStockMoyenCible)}
+      ${duo("Stock moyen", "réel vs simulé avec la politique cible", s.valeurStockMoyenActuel, s.valeurStockMoyenCible)}
       ${duo("Coût annuel de gestion", "possession + passation de commandes", s.coutTotalActuel, s.coutTotalCible)}
       ${duo("Stock à date", "stock final vs stock maximum cible", s.valeurStockActuel, s.valeurStockActuel - s.surstockValeur)}
     </section>
@@ -467,6 +493,7 @@ function afficher() {
           <button data-tri="gain">Gain annuel</button>
           <button data-tri="treso">Trésorerie</button>
         </div>
+        <button id="btnExport" title="Toutes les références, avec les grandeurs intermédiaires de chaque calcul">Exporter l'analyse (Excel)</button>
       </div>
       <div style="overflow-x:auto"><table>
         <thead><tr>
@@ -587,6 +614,7 @@ function afficher() {
 
   $("onglets").onclick = e => { const b = e.target.closest("button"); if (b) { tri = b.dataset.tri; afficherTop(); } };
   $("filtreRetirer").onclick = () => { filtreSegment = null; afficherTop(); afficherMatrice(); };
+  $("btnExport").onclick = e => exporterAnalyse(e.target);
   afficherTop();
   afficherMatrice();
   afficherPareto();
@@ -1098,6 +1126,24 @@ function afficherTop() {
   $("corpsTop").onclick = e => { const tr = e.target.closest("tr[data-i]"); if (tr) ouvrirArticle(resultat.articles[+tr.dataset.i]); };
 }
 
+async function exporterAnalyse(bouton) {
+  const libelle = bouton.textContent;
+  bouton.disabled = true; bouton.textContent = "Export…";
+  try {
+    const r = await fetch("/api/analyse/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
+    if (!r.ok) throw new Error(r.status + " " + r.statusText);
+    const url = URL.createObjectURL(await r.blob());
+    const lien = document.createElement("a");
+    lien.href = url; lien.download = "koob-analyse.csv";
+    document.body.appendChild(lien); lien.click(); lien.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) {
+    alert("Export impossible : " + e.message);
+  } finally {
+    bouton.disabled = false; bouton.textContent = libelle;
+  }
+}
+
 function fleche(avant, apres) {
   return `<span class="fleche"><span class="avant">${qte(avant)}</span><span class="sens">→</span><span class="apres">${qte(apres)}</span></span>`;
 }
@@ -1295,7 +1341,8 @@ async function ouvrirArticle(a, avant) {
         ${ligne("Taille de lot", ac.tailleLot, ci.tailleLot, "", a.sourceLotActuel)}
         ${ligne("Commandes par an", ac.frequenceAn, ci.frequenceAn, "")}
         ${ligne("Stock de sécurité", ac.stockSecurite, ci.stockSecurite, "", a.sourceSecuriteActuelle)}
-        ${ligne("Stock moyen", ac.stockMoyen, ci.stockMoyen, "")}
+        ${ligne("Stock moyen (réel → simulé)", ac.stockMoyen, ci.stockMoyen, "")}
+        ${ligne("Stock moyen théorique (SS + lot / 2)", null, a.simulation.stockMoyenTheorique, "")}
         ${ligne("Couverture (jours ouvrés)", ac.couvertureJours, ci.couvertureJours, "")}
         ${ligne("Point de commande", null, a.pointCommande, "")}
         ${ligne("Stock maximum", null, a.stockMaxCible, "")}
@@ -1303,6 +1350,11 @@ async function ouvrirArticle(a, avant) {
         ${ligne("Coût de passation (€/an)", ac.coutPassation, ci.coutPassation, "")}
       </tbody>
     </table>
+    <p style="margin:12px 0 0"><b>Taux de service simulé :</b> ${pctv(a.simulation.tauxRemplissage)} de la consommation servie sur stock
+      (visé : ${pct.format(a.tauxService)} par cycle), ${a.simulation.joursRupture} jour(s) de rupture simulé(s).</p>
+    ${a.demandeIrreguliere ? `<div class="avert"><b>Demande irrégulière</b> (${a.intermediaires.intervalleMoyenDemande > 1.32 ? "intermittente : une maille sur " + fmt1.format(a.intermediaires.intervalleMoyenDemande) + " consomme" : "erratique : CV " + fmt1.format(a.coefficientVariation)}).
+      Le stock de sécurité suppose une demande normale, hypothèse fragile ici : fiez-vous au taux de service simulé et revoyez cette référence à part.</div>` : ""}
+    ${a.intermediaires.delaiParDefaut ? `<div class="avert">Délai absent de l'extraction : délai par défaut de ${a.intermediaires.delaiJours} jours utilisé.</div>` : ""}
     <p class="source" style="margin-top:6px">Consommation ${qte(a.consommationAnnuelle)} ${esc(a.unite || "")}/an (${euros(a.valeurConsommationAnnuelle)}),
       ${a.nbSorties} sorties, coefficient de variation ${a.coefficientVariation == null ? "—" : fmt1.format(a.coefficientVariation)}.
       Stock final ${qte(a.stockFinal)}${a.stockEstime ? " (estimé)" : ""}.</p>
@@ -1313,7 +1365,10 @@ async function ouvrirArticle(a, avant) {
       <span><i class="pastille" style="background:var(--gain)"></i>Stock de sécurité cible</span>
       <span><i class="pastille" style="background:var(--perte)"></i>Stock maximum cible</span>
     </div>
-    <div id="courbe" class="chargement" style="padding:60px 0">Simulation…</div>`;
+    <div id="courbe" class="chargement" style="padding:60px 0">Simulation…</div>
+    <h2 style="margin-top:22px">Détail du calcul</h2>
+    <p class="sous">Chaque formule appliquée aux valeurs de cette référence. <a href="/methode.html">Hypothèses et limites</a></p>
+    ${detailCalcul(a)}`;
   ouvrirTiroir("tiroirArticle");
   installerTauxArticle(a);
   try {
@@ -1323,6 +1378,79 @@ async function ouvrirArticle(a, avant) {
   } catch (e) {
     $("courbe").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
   }
+}
+
+const METHODE_LOT = {
+  EOQ: ["Q* (quantité économique)", i => ""],
+  COUVERTURE: ["d × jours de couverture", i => `${n(i.demandeJour)} × ${fmt0.format(i.lotBrut / i.demandeJour)}`],
+  LOT_POUR_LOT: ["C / jours avec consommation", i => ""],
+};
+
+function detailCalcul(a) {
+  const i = a.intermediaires, s = a.simulation, ci = a.cible, ac = a.actuel, g = a.gains;
+  const p = a.prix, t = parametres.tauxPossession, K = parametres.coutCommande;
+  if (a.sansConsommation) {
+    return `<p>Aucune consommation sur la période : pas de paramètre cible, tout le stock est dormant.
+      Surstock = stock final × prix = ${n(a.stockFinal)} × ${n(p)} = <b>${e2(g.surstockValeur)}</b>.</p>`;
+  }
+  const C = i.demandeJour * i.joursOuvres;
+  const lignes = [];
+  const sect = titre => lignes.push(`<tr class="section"><td colspan="4">${titre}</td></tr>`);
+  const L = (grandeur, formule, application, resultat) => lignes.push(`<tr><td>${grandeur}</td><td><code>${esc(formule)}</code></td>
+    <td class="app num">${application}</td><td class="d num"><b>${resultat}</b></td></tr>`);
+
+  sect("Demande (période de " + i.joursOuvres + " jours ouvrés)");
+  L("Demande / jour ouvré d", "C / J", `${n(C)} / ${i.joursOuvres}`, n(i.demandeJour));
+  L("Demande annuelle D", "d × 250", `${n(i.demandeJour)} × 250`, n(a.consommationAnnuelle));
+  L("Écart-type / jour ouvré σj", "σ maille / √(J / n)", `${n(i.ecartTypeMaille)} / √(${i.joursOuvres} / ${i.nbMailles})`, n(i.ecartTypeJour));
+  L("Coefficient de variation", "σ maille / moyenne maille", `${n(i.ecartTypeMaille)} / ${n(C / i.nbMailles)}`, n(a.coefficientVariation));
+  if (i.intervalleMoyenDemande != null) {
+    L("Intervalle moyen entre demandes", "mailles / mailles avec conso", `${i.nbMailles} / ${Math.round(i.nbMailles / i.intervalleMoyenDemande)}`, n(i.intervalleMoyenDemande));
+  }
+
+  sect("Stock de sécurité");
+  const alea = a.appro && a.appro.prisEnCompte;
+  L("Délai ouvré L", alea ? "délai moyen observé × 5 / 7" : "délai calendaire × 5 / 7", `${alea ? n(a.appro.delaiObserveJours) : i.delaiJours} j${i.delaiParDefaut ? " (défaut)" : alea ? " (observé)" : ""} × 5 / 7`, n(i.delaiOuvres));
+  L("z", "quantile normal de α", `α = ${pctv(a.tauxService)}`, n(i.z));
+  if (alea) {
+    L("σ du délai σL", "écart-type des délais observés × 5 / 7", `${n(a.appro.ecartTypeDelaiJours)} × 5 / 7`, n(a.appro.ecartTypeDelaiJours * 5 / 7));
+    L("Stock de sécurité SS", "z × √(L σj² + d² σL²), arrondi", `${n(i.z)} × ${n(a.ecartTypeDelai)} = ${n(i.securiteBrute)}`, n(ci.stockSecurite));
+  } else {
+    L("Stock de sécurité SS", "z × σj × √L, arrondi", `${n(i.z)} × ${n(i.ecartTypeJour)} × √${n(i.delaiOuvres)} = ${n(i.securiteBrute)}`, n(ci.stockSecurite));
+  }
+
+  sect("Taille de lot");
+  if (i.quantiteEconomique != null) {
+    L("Quantité économique Q*", "√(2 × D × K / (t × p))", `√(2 × ${n(a.consommationAnnuelle)} × ${n(K)} / (${pctv(t)} × ${n(p)}))`, n(i.quantiteEconomique));
+  }
+  const [formuleLot, appLot] = METHODE_LOT[a.methode] || ["", () => ""];
+  L("Lot selon la méthode", formuleLot, appLot(i), n(i.lotBrut));
+  const plancher = parametres.plancherEconomique && i.quantiteEconomique != null;
+  L("Taille de lot cible", (plancher ? "max(lot, Q*, d)" : "max(lot, d)") + ", arrondi",
+    `max(${n(i.lotBrut)}${plancher ? ", " + n(i.quantiteEconomique) : ""}, ${n(i.demandeJour)})`, n(ci.tailleLot));
+
+  sect("Paramètres de pilotage");
+  L("Point de commande", "d × L + SS", `${n(i.demandeJour)} × ${n(i.delaiOuvres)} + ${n(ci.stockSecurite)}`, n(a.pointCommande));
+  L("Stock maximum", "SS + lot", `${n(ci.stockSecurite)} + ${n(ci.tailleLot)}`, n(a.stockMaxCible));
+  L("Commandes / an", "D / lot", `${n(a.consommationAnnuelle)} / ${n(ci.tailleLot)}`, n(ci.frequenceAn));
+
+  sect("Simulation sur la consommation réelle");
+  L("Stock moyen théorique", "SS + lot / 2", `${n(ci.stockSecurite)} + ${n(ci.tailleLot)} / 2`, n(s.stockMoyenTheorique));
+  L("Stock moyen simulé", "moyenne des stocks de fin de jour", `${s.nbCommandes} commandes simulées`, n(s.stockMoyen));
+  L("Taux de remplissage β simulé", "conso servie / conso totale", `${s.joursRupture} jour(s) de rupture`, pctv(s.tauxRemplissage));
+
+  sect("Coûts et gains");
+  L("Possession actuelle", "stock moyen réel × p × t", `${n(ac.stockMoyen)} × ${n(p)} × ${pctv(t)}`, e2(ac.coutPossession));
+  L("Possession cible", "stock moyen simulé × p × t", `${n(s.stockMoyen)} × ${n(p)} × ${pctv(t)}`, e2(ci.coutPossession));
+  L("Passation actuelle", "réceptions / an × K", `${n(ac.frequenceAn)} × ${n(K)}`, e2(ac.coutPassation));
+  L("Passation cible", "commandes / an × K", `${n(ci.frequenceAn)} × ${n(K)}`, e2(ci.coutPassation));
+  L("Gain annuel", "Δ possession + Δ passation", `${e2(g.economiePossession)} + ${e2(g.economiePassation)}`, e2(g.gainAnnuel));
+  L("Trésorerie libérée", "max(0, moyen réel − simulé) × p", `max(0, ${n(ac.stockMoyen)} − ${n(s.stockMoyen)}) × ${n(p)}`, e2(g.tresorerieLiberee));
+  L("Surstock", "max(0, stock final − Smax) × p", `max(0, ${n(a.stockFinal)} − ${n(a.stockMaxCible)}) × ${n(p)}`, e2(g.surstockValeur));
+
+  return `<div style="overflow-x:auto"><table class="params calcul">
+    <thead><tr><th>Grandeur</th><th>Formule</th><th>Application</th><th class="d">Résultat</th></tr></thead>
+    <tbody>${lignes.join("")}</tbody></table></div>`;
 }
 
 function dessinerCourbe(c) {
