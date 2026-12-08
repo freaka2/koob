@@ -11,7 +11,7 @@ COPY src ./src
 RUN mvn -q -B package -DskipTests && cp target/koob-*.jar /src/koob.jar
 
 # 2. Exécution : JRE seul, utilisateur sans privilèges, données dans un volume
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd --system koob && useradd --system --gid koob --home-dir /app --shell /usr/sbin/nologin koob \
     && mkdir -p /app /data && chown koob:koob /data
 WORKDIR /app
