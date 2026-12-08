@@ -12,6 +12,9 @@ Le mode poste local, lui, ne change pas.
 - **Un espace par visiteur**, chiffré (AES-256-GCM) avec une clé générée à l'ouverture et **montrée une seule
   fois**. Le serveur ne la conserve pas : sans elle, les fichiers de l'espace sont illisibles, y compris pour
   l'administrateur ou en cas de vol du disque. Perdue, elle ne peut pas être régénérée.
+- Le cube de chaque espace est une **base DuckDB sur disque, chiffrée par DuckDB** (AES-256-GCM, clé dérivée de
+  celle de l'espace) : fichier de base, journal et fichiers temporaires de débordement. Les autres données
+  (mappings, scénarios, organisation…) sont des fichiers chiffrés par koob.
 - La clé voyage dans le fragment d'URL (`#k=…`), qui n'est jamais envoyé au serveur ni écrit dans les journaux ;
   le navigateur la mémorise ensuite et la transmet dans l'en-tête `X-Koob-Acces`.
 - **Démonstration libre** (désactivable) : sans code, un visiteur obtient un espace de 24 h limité à l'exemple
@@ -59,8 +62,9 @@ Un serveur avec Docker suffit. Pour des données d'entreprises européennes, pr�
 - **Clever Cloud** : plateforme gérée qui construit directement le `Dockerfile` (prévoir un volume persistant
   monté sur `/data`).
 
-Mémoire : chaque espace ouvert peut utiliser jusqu'à 512 Mo pour son cube (`koob.hebergement.memoire-espace-mo`).
-Les espaces inutilisés depuis 10 minutes sont refermés et libèrent leur mémoire.
+Mémoire : chaque espace ouvert garde au plus 512 Mo de son cube en cache (`koob.hebergement.memoire-espace-mo`) ;
+le reste est lu sur disque au besoin. Les espaces inutilisés depuis 10 minutes sont refermés et libèrent leur
+mémoire ; les rouvrir est immédiat (moins d'une seconde, même pour plusieurs millions de mouvements).
 
 ## Installation sur un serveur (Docker Compose + HTTPS automatique)
 
@@ -113,14 +117,15 @@ Un code peut être révoqué à tout moment : ses espaces sont supprimés au pas
   | Mouvements | CSV | Envoyé | Mémoire Java pendant l'import | Durée (import seul) |
   |---|---|---|---|---|
   | 1,3 million | 72 Mo | 6 Mo | ~130 Mo | ~5 s |
-  | 6,5 millions | 342 Mo | 30 Mo | ~520 Mo | ~16 s (version poste) |
+  | 6,5 millions | 342 Mo | 30 Mo | ~520 Mo | ~15 s |
 
   Dans le navigateur, la pseudonymisation de 342 Mo prend une dizaine de secondes avec ~110 Mo de mémoire.
-- **Limite de la version hébergée : la base de chaque espace tient en mémoire**, plafonnée par
-  `koob.hebergement.memoire-espace-mo` (512 Mo par défaut), soit **4 à 5 millions de mouvements**. Au-delà,
-  l'import est refusé avec un message clair et les données précédentes restent en place. Augmenter ce plafond
-  demande plus de mémoire au serveur (chaque espace ouvert peut l'utiliser). La version poste local n'a pas cette
-  limite : sa base est sur disque.
+- **La base de chaque espace est sur disque** : son volume n'est pas limité par la mémoire. Pour 6,5 millions de
+  mouvements, le fichier chiffré pèse 40 Mo, jusqu'à 2 fois plus après des imports successifs (DuckDB réutilise
+  la place libérée sans rendre le fichier plus petit) ; une analyse par famille et par mois répond en 0,2 s.
+- **Ce qui borne encore un import : la mémoire Java**, qui garde les mouvements le temps de l'import (environ
+  80 octets chacun, soit une dizaine de millions de mouvements par Go). Le conteneur réserve 60 % de sa mémoire
+  à Java. Un import qui échoue laisse les données précédentes en place.
 
 ## Durcissement déjà en place
 

@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.koob.infra.json.Chiffrement;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -18,8 +21,11 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,17 +64,21 @@ class CoffreEspacesFichiersTest {
             depots.organisation().enregistrer(Organisation.VIDE.avecPoste(PosteTravail.simple("POSTE-" + SECRET)));
         }
 
+        // Le coffre est vidé de la mémoire (la base DuckDB est fermée : Windows la verrouille tant qu'elle est ouverte)
+        coffre.fermerInactifs(Duration.ZERO);
+        assertThat(coffre.nbOuverts()).isZero();
+
         // Aucun fichier de l'espace ne contient le secret en clair (désignation, nom de poste)
         try (Stream<Path> fichiers = Files.walk(racine)) {
-            for (Path f : fichiers.filter(Files::isRegularFile).toList()) {
+            List<Path> liste = fichiers.filter(Files::isRegularFile).toList();
+            assertThat(liste).extracting(f -> f.getFileName().toString()).contains(EntrepotChiffre.FICHIER_BASE);
+            for (Path f : liste) {
                 assertThat(new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1))
                         .as(f.toString()).doesNotContain(SECRET).doesNotContain("P-001");
             }
         }
 
-        // Le coffre est vidé de la mémoire puis rouvert depuis le disque
-        coffre.fermerInactifs(Duration.ZERO);
-        assertThat(coffre.nbOuverts()).isZero();
+        // Puis rouvert depuis le disque
         try (var ouverture = coffre.ouvrir(ID, cle)) {
             var depots = EspaceCourant.exiger();
             assertThat(depots.cube().articles()).extracting(Article::designation).containsExactly(SECRET);
@@ -76,6 +86,32 @@ class CoffreEspacesFichiersTest {
             assertThat(depots.organisation().charger().postes()).hasSize(1);
         }
         assertThatThrownBy(EspaceCourant::exiger).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void un_ancien_instantane_est_verse_dans_la_base_puis_supprime() throws IOException {
+        var coffre = coffre();
+        String cle = coffre.creer(ID);
+        var json = JsonMapper.builder().build();
+        var tampon = new ByteArrayOutputStream();
+        try (var gzip = new GZIPOutputStream(tampon)) {
+            // Format des anciens instantanés : les articles, puis les mouvements
+            var instantane = new LinkedHashMap<String, Object>();
+            instantane.put("articles", List.of(article()));
+            instantane.put("mouvements", List.of(sortie(5), sortie(6)));
+            json.writeValue(gzip, instantane);
+        }
+        Path ancien = racine.resolve(ID).resolve(EntrepotChiffre.ANCIEN_CUBE);
+        Files.write(ancien, Chiffrement.aesGcm(Base64.getUrlDecoder().decode(cle)).chiffrer(tampon.toByteArray()));
+
+        try (var ouverture = coffre.ouvrir(ID, cle)) {
+            assertThat(EspaceCourant.exiger().cube().etat().nbMouvements()).isEqualTo(2);
+        }
+        assertThat(ancien).doesNotExist();
+        coffre.fermerInactifs(Duration.ZERO);
+        try (var ouverture = coffre.ouvrir(ID, cle)) {
+            assertThat(EspaceCourant.exiger().cube().articles()).extracting(Article::designation).containsExactly(SECRET);
+        }
     }
 
     @Test

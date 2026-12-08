@@ -18,6 +18,7 @@ import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
 
 import java.math.RoundingMode;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -29,6 +30,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.function.Consumer;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,12 +63,32 @@ public final class EntrepotCubeDuckDb implements StockageCube {
     private final Connection connexion;
 
     public EntrepotCubeDuckDb(String urlJdbc) {
+        this(urlJdbc, null);
+    }
+
+    /** {@code preparation} configure la connexion (base attachée, limites) avant la création du schéma. */
+    private EntrepotCubeDuckDb(String urlJdbc, Preparation preparation) {
         try {
             this.connexion = DriverManager.getConnection(urlJdbc);
-            creerSchema();
         } catch (SQLException e) {
             throw new IllegalStateException("Ouverture de la base DuckDB impossible : " + urlJdbc, e);
         }
+        try {
+            if (preparation != null) {
+                try (Statement st = connexion.createStatement()) {
+                    preparation.executer(st);
+                }
+            }
+            creerSchema();
+        } catch (SQLException e) {
+            close();
+            throw new IllegalStateException("Ouverture de la base DuckDB impossible", e);
+        }
+    }
+
+    @FunctionalInterface
+    private interface Preparation {
+        void executer(Statement st) throws SQLException;
     }
 
     private void creerSchema() throws SQLException {
@@ -397,20 +419,30 @@ public final class EntrepotCubeDuckDb implements StockageCube {
     }
 
     /**
-     * Base en mémoire d'un espace hébergé : rien n'est écrit sur disque par DuckDB (pas de fichier temporaire de
-     * débordement), la mémoire est plafonnée, et le SQL ne peut ni lire ni écrire de fichier.
+     * Base d'un espace hébergé, sur disque et chiffrée par DuckDB (AES-256-GCM) : fichier de base, journal et
+     * fichiers temporaires de débordement. La mémoire n'est qu'un cache plafonné : le volume de données n'est plus
+     * limité par elle. Une fois la base attachée, le SQL ne peut plus ni lire ni écrire d'autre fichier.
+     *
+     * @param cle 32 octets ; une clé différente de celle de création est refusée
      */
-    public static EntrepotCubeDuckDb enMemoire(int memoireMaxMo) {
-        EntrepotCubeDuckDb entrepot = new EntrepotCubeDuckDb("jdbc:duckdb:");
-        try (Statement st = entrepot.connexion.createStatement()) {
-            st.execute("SET memory_limit = '" + Math.max(64, memoireMaxMo) + "MB'");
-            st.execute("SET temp_directory = ''");
-            st.execute("SET enable_external_access = false");
-        } catch (SQLException e) {
-            entrepot.close();
-            throw new IllegalStateException("Configuration de la base en mémoire impossible", e);
+    public static EntrepotCubeDuckDb chiffre(Path fichier, byte[] cle, Path temporaires, int memoireMaxMo) {
+        if (cle.length != 32) {
+            throw new IllegalArgumentException("Clé de 256 bits attendue");
         }
-        return entrepot;
+        return new EntrepotCubeDuckDb("jdbc:duckdb:", st -> {
+            st.execute("SET memory_limit = '" + Math.max(64, memoireMaxMo) + "MB'");
+            st.execute("SET temp_directory = " + litteral(temporaires.toAbsolutePath().toString()));
+            st.execute("SET temp_file_encryption = true");
+            st.execute("ATTACH " + litteral(fichier.toAbsolutePath().toString()) + " AS espace (ENCRYPTION_KEY "
+                    + litteral(HexFormat.of().formatHex(cle)) + ")");
+            st.execute("USE espace");
+            st.execute("SET enable_external_access = false");
+            st.execute("SET lock_configuration = true");
+        });
+    }
+
+    private static String litteral(String texte) {
+        return "'" + texte.replace("'", "''") + "'";
     }
 
     private static void texteOuNull(DuckDBAppender appender, String valeur) throws SQLException {

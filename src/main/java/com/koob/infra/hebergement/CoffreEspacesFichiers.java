@@ -133,7 +133,7 @@ public final class CoffreEspacesFichiers implements CoffreEspaces {
             throw new UncheckedIOException("Lecture de l'espace impossible", e);
         }
         return new EspaceCourant.Depots(
-                new EntrepotChiffre(dossier, chiffrement, json, memoireMaxMo),
+                new EntrepotChiffre(dossier, Chiffrement.deriver(cle, "koob/cube"), chiffrement, json, memoireMaxMo),
                 new DepotMappingsJson(json, dossier.resolve("mappings"), mappingsPredefinis, chiffrement),
                 new DepotScenariosJson(json, dossier.resolve("scenarios"), chiffrement),
                 new DepotDecisionsJson(json, dossier.resolve("decisions"), chiffrement),
@@ -157,7 +157,7 @@ public final class CoffreEspacesFichiers implements CoffreEspaces {
         for (String id : List.copyOf(ouverts.keySet())) {
             synchronized (verrou(id)) {
                 Ouvert o = ouverts.get(id);
-                if (o != null && o.utilisateurs == 0 && o.dernierUsage.isBefore(limite)) {
+                if (o != null && o.utilisateurs == 0 && !o.dernierUsage.isAfter(limite)) {
                     ouverts.remove(id);
                     o.depots.cube().close();
                 }

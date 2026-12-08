@@ -93,7 +93,9 @@ class HebergementTest {
                 .as("B ne voit pas la table de A").isEqualTo(204);
         assertThat(appel("GET", "/api/espace/correspondances", null).statusCode()).isEqualTo(401);
         try (var fichiers = java.nio.file.Files.walk(java.nio.file.Path.of("target/test-hebergement"))) {
-            assertThat(fichiers.filter(java.nio.file.Files::isRegularFile).noneMatch(f -> {
+            // La base DuckDB, verrouillée tant que l'espace est ouvert, est vérifiée par CoffreEspacesFichiersTest.
+            assertThat(fichiers.filter(java.nio.file.Files::isRegularFile)
+                    .filter(f -> !f.getFileName().toString().startsWith("cube.duckdb")).noneMatch(f -> {
                 try {
                     return new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.ISO_8859_1).contains(table);
                 } catch (java.io.IOException e) {
