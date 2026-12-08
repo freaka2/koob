@@ -14,7 +14,11 @@ public final class DepotScenariosJson implements DepotScenarios {
     private final DepotFichiersJson<Scenario> fichiers;
 
     public DepotScenariosJson(JsonMapper json, Path repertoire) {
-        this.fichiers = new DepotFichiersJson<>(json, repertoire, Scenario.class, Scenario::id, "scénario");
+        this(json, repertoire, Chiffrement.AUCUN);
+    }
+
+    public DepotScenariosJson(JsonMapper json, Path repertoire, Chiffrement chiffrement) {
+        this.fichiers = new DepotFichiersJson<>(json, repertoire, Scenario.class, Scenario::id, "scénario", chiffrement);
     }
 
     @Override

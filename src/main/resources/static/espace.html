@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Mon espace</title>
+<link rel="stylesheet" href="/commun.css">
+<script src="/espace.js"></script>
+<style>
+.grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.grille .carte { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.grille .carte p { margin: 0; color: var(--doux); }
+input[type=text], textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); width: 100%; }
+textarea { min-height: 70px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.code { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.cle { font: 13px ui-monospace, Consolas, monospace; word-break: break-all; background: var(--fond); border: 1px dashed var(--accent); border-radius: 10px; padding: 12px 14px; }
+.alerte { background: var(--alerte-doux); border-radius: 12px; padding: 14px 16px; line-height: 1.55; }
+.erreur { color: var(--perte); min-height: 18px; }
+.ligne-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+dl.infos { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margin: 0; }
+dl.infos dt { color: var(--doux); }
+dl.infos dd { margin: 0; }
+.securite li { margin-bottom: 6px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/espace.html" class="actif">Mon espace</a><a href="/methode.html">Méthode</a></nav>
+</header>
+<main style="max-width:980px">
+
+<section id="vueLocale" hidden class="carte">
+  <h2>Version locale</h2>
+  <p class="sous">koob tourne sur votre poste : vos données restent dans votre dossier utilisateur, sans espace ni clé.</p>
+  <a class="bouton primaire" href="/">Ouvrir le tableau de bord</a>
+</section>
+
+<section id="vueEntree" hidden>
+  <h1 style="margin:0 0 6px">Bienvenue dans koob</h1>
+  <p class="sous" id="messageEntree">Chaque visiteur travaille dans son propre espace, chiffré avec une clé que lui seul détient.</p>
+  <div class="grille">
+    <div class="carte">
+      <h2>J'ai un code d'accès</h2>
+      <p>Il vous a été remis par l'éditeur de koob. Il ouvre un espace où charger vos propres fichiers.</p>
+      <input type="text" id="code" class="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
+      <button class="primaire" id="btnCode">Ouvrir mon espace</button>
+      <div class="erreur" id="erreurCode"></div>
+    </div>
+    <div class="carte" id="carteDemo" hidden>
+      <h2>Découvrir avec l'exemple</h2>
+      <p>Sans code : un espace de démonstration sur le jeu d'exemple fourni (180 références), conservé 24 heures.
+        Vous ne pourrez pas y charger vos fichiers.</p>
+      <button id="btnDemo">Essayer avec l'exemple</button>
+      <div class="erreur" id="erreurDemo"></div>
+    </div>
+    <div class="carte">
+      <h2>J'ai déjà ma clé</h2>
+      <p>Collez votre lien d'accès ou votre clé pour retrouver votre espace sur cet appareil.</p>
+      <textarea id="cleSaisie" placeholder="https://…/#k=… ou la clé seule" spellcheck="false"></textarea>
+      <button id="btnCle">Retrouver mon espace</button>
+      <div class="erreur" id="erreurCle"></div>
+    </div>
+  </div>
+</section>
+
+<section id="vueCle" hidden class="carte">
+  <h2>Votre espace est prêt : enregistrez votre clé maintenant</h2>
+  <div class="alerte" style="margin:12px 0">
+    <b>Cette clé ne sera plus jamais affichée.</b> koob ne la conserve pas : sans elle, personne, pas même
+    l'administrateur, ne peut lire ni récupérer vos données. Rangez-la dans un gestionnaire de mots de passe.
+  </div>
+  <p style="margin:0 0 6px"><b>Lien d'accès</b> (contient la clé) :</p>
+  <div class="cle" id="lienAcces"></div>
+  <div class="ligne-actions" style="margin:10px 0 18px">
+    <button id="btnCopier">Copier le lien</button>
+    <button id="btnTelecharger">Télécharger dans un fichier</button>
+    <span class="doux" id="copie"></span>
+  </div>
+  <dl class="infos" id="infosNouvel"></dl>
+  <label style="display:flex;gap:8px;align-items:center;margin:18px 0 12px">
+    <input type="checkbox" id="chkNote"> J'ai enregistré ma clé en lieu sûr
+  </label>
+  <button class="primaire" id="btnEntrer" disabled>Entrer dans mon espace</button>
+  <div class="erreur" id="erreurEntrer"></div>
+</section>
+
+<section id="vueEspace" hidden>
+  <div class="carte">
+    <h2>Mon espace</h2>
+    <p class="sous">Ouvert sur cet appareil. La clé est gardée dans ce navigateur jusqu'à ce que vous quittiez.</p>
+    <dl class="infos" id="infosEspace"></dl>
+    <div class="ligne-actions" style="margin-top:18px">
+      <a class="bouton primaire" href="/">Ouvrir le tableau de bord</a>
+      <button id="btnMontrer">Afficher mon lien d'accès</button>
+      <button id="btnQuitter">Quitter sur cet appareil</button>
+    </div>
+    <div class="cle" id="lienEspace" hidden style="margin-top:14px"></div>
+  </div>
+  <div class="carte">
+    <h2>Supprimer mes données</h2>
+    <p class="sous">Efface immédiatement et définitivement le cube, les mappings, scénarios, décisions et l'organisation de
+      cet espace. Sans retour possible.</p>
+    <button class="danger" id="btnSupprimer">Supprimer définitivement mon espace</button>
+    <div class="erreur" id="erreurSupprimer"></div>
+  </div>
+</section>
+
+<section class="carte" id="securite" hidden>
+  <h2>Comment vos données sont protégées</h2>
+  <ul class="securite">
+    <li><b>Un espace par utilisateur</b>, isolé des autres : son propre cube et ses propres réglages.</li>
+    <li><b>Chiffrées sur le disque</b> (AES-256-GCM) avec une clé tirée au hasard à l'ouverture de l'espace,
+      que koob ne conserve pas. Une clé perdue ne peut pas être régénérée.</li>
+    <li><b>La clé ne transite pas dans les adresses</b> : après « #k= », elle n'est pas envoyée au serveur ni
+      journalisée ; elle accompagne chaque requête dans un en-tête, sur une connexion HTTPS.</li>
+    <li><b>Durée limitée</b> : un espace est supprimé à l'expiration de son code d'accès, après 30 jours sans
+      utilisation, ou à votre demande.</li>
+    <li><b>Limite à connaître</b> : pendant que vous travaillez, le serveur déchiffre vos données en mémoire pour
+      faire les calculs. Pour des données très sensibles, installez koob sur votre poste ou chargez des
+      extractions anonymisées (codes et désignations remplacés).</li>
+  </ul>
+  <p style="margin:0"><a href="/confidentialite.html">Confidentialité et mentions légales</a></p>
+</section>
+
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const dateFr = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "—";
+const retour = new URLSearchParams(location.search).get("retour");
+
+async function appel(url, options = {}) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    const e = new Error(msg); e.statut = r.status; throw e;
+  }
+  return r.status === 204 ? null : r.json();
+}
+const montrer = id => ["vueLocale", "vueEntree", "vueCle", "vueEspace"].forEach(v => $(v).hidden = v !== id);
+const lien = jeton => `${location.origin}/#k=${jeton}`;
+
+function infos(espace) {
+  return `<dt>Type</dt><dd>${espace.demonstration ? "Démonstration (exemple fourni, pas d'envoi de fichiers)" : "Espace ouvert avec un code d'accès"}</dd>
+    <dt>Créé le</dt><dd>${dateFr(espace.creeLe)}</dd>
+    <dt>Supprimé au plus tard le</dt><dd>${dateFr(espace.expireLe)}</dd>
+    ${espace.demonstration ? "" : `<dt>Taille d'envoi maximale</dt><dd>${espace.importMaxMo} Mo</dd>`}`;
+}
+
+let nouveau = null;
+async function creer(code, erreur, bouton) {
+  $(erreur).textContent = ""; bouton.disabled = true;
+  try {
+    nouveau = await appel("/api/espaces", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+    $("lienAcces").textContent = lien(nouveau.jeton);
+    $("infosNouvel").innerHTML = infos(nouveau.espace);
+    montrer("vueCle");
+  } catch (e) { $(erreur).textContent = e.message; } finally { bouton.disabled = false; }
+}
+
+$("btnCode").onclick = e => {
+  const code = $("code").value.trim();
+  if (!code) { $("erreurCode").textContent = "Saisissez votre code d'accès."; return; }
+  creer(code, "erreurCode", e.target);
+};
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") $("btnCode").click(); });
+$("btnDemo").onclick = e => creer(null, "erreurDemo", e.target);
+$("btnCopier").onclick = async () => {
+  try { await navigator.clipboard.writeText(lien(nouveau.jeton)); $("copie").textContent = "Copié."; }
+  catch (_) { $("copie").textContent = "Sélectionnez le lien et copiez-le à la main."; }
+};
+$("btnTelecharger").onclick = () => {
+  const texte = `Accès à mon espace koob\r\n\r\nLien (contient la clé, à garder secret) :\r\n${lien(nouveau.jeton)}\r\n\r\n`
+    + `Créé le ${dateFr(nouveau.espace.creeLe)} ; supprimé au plus tard le ${dateFr(nouveau.espace.expireLe)}.\r\n`
+    + `Cette clé ne peut pas être régénérée.\r\n`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texte], { type: "text/plain;charset=utf-8" }));
+  a.download = "cle-espace-koob.txt"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("chkNote").onchange = e => $("btnEntrer").disabled = !e.target.checked;
+$("btnEntrer").onclick = async e => {
+  e.target.disabled = true;
+  koobEspace.enregistrer(nouveau.jeton);
+  try {
+    if (nouveau.espace.demonstration) await appel("/api/imports/exemple", { method: "POST" });
+    location.href = "/";
+  } catch (err) { $("erreurEntrer").textContent = err.message; e.target.disabled = false; }
+};
+
+$("btnCle").onclick = async () => {
+  const saisie = $("cleSaisie").value.trim();
+  const m = saisie.match(/k=([A-Za-z0-9._-]+)/) || saisie.match(/^([A-Za-z0-9._-]+)$/);
+  if (!m) { $("erreurCle").textContent = "Lien ou clé non reconnu."; return; }
+  try {
+    await appel("/api/espace", { headers: { "X-Koob-Acces": m[1] } });
+    koobEspace.enregistrer(m[1]);
+    location.href = retour && retour.startsWith("/") && !retour.startsWith("//") ? retour : "/";
+  } catch (e) { $("erreurCle").textContent = e.message; }
+};
+
+$("btnMontrer").onclick = () => { $("lienEspace").hidden = !$("lienEspace").hidden; $("lienEspace").textContent = lien(koobEspace.jeton()); };
+$("btnQuitter").onclick = () => {
+  if (confirm("Oublier la clé sur cet appareil ? Vous en aurez besoin pour revenir (vos données ne sont pas supprimées).")) koobEspace.quitter();
+};
+$("btnSupprimer").onclick = async () => {
+  const ok = prompt("Toutes les données de cet espace vont être effacées définitivement. Tapez SUPPRIMER pour confirmer.");
+  if (ok !== "SUPPRIMER") return;
+  try {
+    await appel("/api/espace", { method: "DELETE" });
+    koobEspace.quitter();
+  } catch (e) { $("erreurSupprimer").textContent = e.message; }
+};
+
+(async () => {
+  const etat = await koobEspace.etat();
+  if (!etat.actif) { montrer("vueLocale"); return; }
+  $("securite").hidden = false;
+  $("carteDemo").hidden = !etat.demoLibre;
+  if (!koobEspace.jeton()) { montrer("vueEntree"); return; }
+  try {
+    const espace = await appel("/api/espace");
+    $("infosEspace").innerHTML = infos(espace);
+    montrer("vueEspace");
+  } catch (e) {
+    if (e.statut === 401) {
+      try { localStorage.removeItem("koob.acces"); } catch (_) {}
+      $("messageEntree").textContent = e.message;
+    }
+    montrer("vueEntree");
+  }
+})();
+</script>
+</body>
+</html>

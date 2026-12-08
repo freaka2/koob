@@ -102,6 +102,7 @@ tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--acce
   .kanban { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
+<script src="/espace.js"></script>
 </head>
 <body>
 <header>
@@ -275,7 +276,7 @@ function installerAppro() {
 
 function telecharger(nom, lignes) {
   const csv = lignes.map(l => l.map(v => {
-    const t = typeof v === "number" ? String(Math.round(v * 1000) / 1000).replace(".", ",") : String(v ?? "");
+    const t = typeof v === "number" ? String(Math.round(v * 1000) / 1000).replace(".", ",") : neutraliserCsv(String(v ?? ""));
     return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   }).join(";")).join("\r\n");
   const a = document.createElement("a");

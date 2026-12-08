@@ -14,7 +14,11 @@ public final class DepotDecisionsJson implements DepotDecisions {
     private final DepotFichiersJson<Decision> fichiers;
 
     public DepotDecisionsJson(JsonMapper json, Path repertoire) {
-        this.fichiers = new DepotFichiersJson<>(json, repertoire, Decision.class, Decision::id, "décision");
+        this(json, repertoire, Chiffrement.AUCUN);
+    }
+
+    public DepotDecisionsJson(JsonMapper json, Path repertoire, Chiffrement chiffrement) {
+        this.fichiers = new DepotFichiersJson<>(json, repertoire, Decision.class, Decision::id, "décision", chiffrement);
     }
 
     @Override

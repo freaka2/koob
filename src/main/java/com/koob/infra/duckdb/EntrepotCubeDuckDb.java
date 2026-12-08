@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
  * Les cubes sont calculés à la demande par GROUP BY / ROLLUP, le moteur colonnaire de DuckDB
  * rendant inutile la pré-agrégation à ces volumes.
  */
-public final class EntrepotCubeDuckDb implements EntrepotCube, DepotReceptions, AutoCloseable {
+public final class EntrepotCubeDuckDb implements StockageCube {
 
     private static final int TAILLE_LOT = 10_000;
     private static final String COLONNES_ARTICLE =
@@ -368,9 +368,31 @@ public final class EntrepotCubeDuckDb implements EntrepotCube, DepotReceptions, 
             throw new IllegalStateException("Lecture des réceptions impossible", e);
         }
     }
+
     @Override
-    public synchronized void close() throws SQLException {
-        connexion.close();
+    public synchronized void close() {
+        try {
+            connexion.close();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Fermeture de la base DuckDB impossible", e);
+        }
+    }
+
+    /**
+     * Base en mémoire d'un espace hébergé : rien n'est écrit sur disque par DuckDB (pas de fichier temporaire de
+     * débordement), la mémoire est plafonnée, et le SQL ne peut ni lire ni écrire de fichier.
+     */
+    public static EntrepotCubeDuckDb enMemoire(int memoireMaxMo) {
+        EntrepotCubeDuckDb entrepot = new EntrepotCubeDuckDb("jdbc:duckdb:");
+        try (Statement st = entrepot.connexion.createStatement()) {
+            st.execute("SET memory_limit = '" + Math.max(64, memoireMaxMo) + "MB'");
+            st.execute("SET temp_directory = ''");
+            st.execute("SET enable_external_access = false");
+        } catch (SQLException e) {
+            entrepot.close();
+            throw new IllegalStateException("Configuration de la base en mémoire impossible", e);
+        }
+        return entrepot;
     }
 
     private static void texteOuNull(DuckDBAppender appender, String valeur) throws SQLException {

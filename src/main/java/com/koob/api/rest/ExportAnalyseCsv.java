@@ -1,5 +1,6 @@
 package com.koob.api.rest;
 
+import com.koob.domaine.modele.CelluleCsv;
 import com.koob.domaine.modele.analyse.AnalyseArticle;
 import com.koob.domaine.modele.analyse.AnalyseArticle.Intermediaires;
 import com.koob.domaine.modele.analyse.AnalyseArticle.Simulation;
@@ -141,7 +142,8 @@ final class ExportAnalyseCsv {
         return texte(v.toString());
     }
 
-    private static String texte(String s) {
+    private static String texte(String brut) {
+        String s = CelluleCsv.neutraliser(brut);
         if (s.contains(";") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
             return '"' + s.replace("\"", "\"\"") + '"';
         }

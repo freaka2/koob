@@ -1,0 +1,44 @@
+# Déploiement sur un serveur avec un nom de domaine : koob derrière Caddy, qui obtient et renouvelle
+# seul le certificat HTTPS (Let's Encrypt).
+#   1. copier .env.exemple en .env et le remplir
+#   2. docker compose up -d --build
+services:
+  koob:
+    build: ..
+    restart: unless-stopped
+    environment:
+      KOOB_ADMIN_JETON: ${KOOB_ADMIN_JETON:?à définir dans .env}
+      KOOB_DEMO_LIBRE: ${KOOB_DEMO_LIBRE:-true}
+      KOOB_ESPACES_MAX: ${KOOB_ESPACES_MAX:-200}
+    volumes:
+      - koob-donnees:/data
+    expose:
+      - "8080"
+    mem_limit: ${KOOB_MEMOIRE:-4g}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KOOB_DOMAINE: ${KOOB_DOMAINE:?à définir dans .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-donnees:/data
+      - caddy-config:/config
+    depends_on:
+      - koob
+
+volumes:
+  koob-donnees:
+  caddy-donnees:
+  caddy-config:

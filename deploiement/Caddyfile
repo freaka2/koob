@@ -1,0 +1,10 @@
+{$KOOB_DOMAINE} {
+	encode zstd gzip
+	# Envois de fichiers : la limite fine est portée par chaque code d'accès.
+	request_body {
+		max_size 200MB
+	}
+	# Pas de journal des requêtes : les URL ne contiennent pas de clé (elle reste dans le fragment #k=),
+	# mais il est inutile de conserver les adresses IP des visiteurs.
+	reverse_proxy koob:8080
+}

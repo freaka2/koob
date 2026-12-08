@@ -1,5 +1,7 @@
 package com.koob.api.rest;
 
+import com.koob.domaine.modele.acces.AccesRefuseException;
+
 import com.koob.domaine.modele.ExtractionInvalideException;
 import com.koob.domaine.modele.mapping.MappingIntrouvableException;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,14 @@ public class GestionErreurs {
     public ProblemDetail mappingIntrouvable(MappingIntrouvableException e) {
         var probleme = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
         probleme.setTitle("Mapping introuvable");
+        return probleme;
+    }
+
+    @ExceptionHandler(AccesRefuseException.class)
+    public ProblemDetail accesRefuse(AccesRefuseException e) {
+        var probleme = ProblemDetail.forStatusAndDetail(
+                e.authentification() ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN, e.getMessage());
+        probleme.setTitle(e.authentification() ? "Accès refusé" : "Action non autorisée");
         return probleme;
     }
 

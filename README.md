@@ -28,6 +28,20 @@ rien ne quitte le poste.
 - `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
   [`docs/methodologie.md`](docs/methodologie.md).
 
+## Version hébergée
+
+Pour donner une adresse à quelqu'un qui veut essayer koob avec ses propres extractions : profil `heberge`
+(`SPRING_PROFILES_ACTIVE=heberge`, déjà positionné dans l'image Docker).
+
+- **Codes d'accès** à la place des comptes : créés dans `/admin.html` (durée, nombre d'espaces, taille d'envoi)
+  et transmis à la main.
+- **Un espace chiffré par visiteur** (AES-256-GCM), avec une clé montrée une seule fois et jamais conservée par
+  le serveur. Démonstration libre de 24 h sur l'exemple, sans envoi de fichiers.
+- Purge automatique, limitation de débit, en-têtes de sécurité, exports CSV protégés contre l'injection de formules.
+
+Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et limites :
+[`docs/deploiement.md`](docs/deploiement.md). Page de confidentialité à compléter : `/confidentialite.html`.
+
 ## Prise en main (responsable supply chain)
 
 1. **Charger l'exemple SAP** depuis l'accueil, ou importer vos fichiers depuis *Données & mappings* : koob
@@ -50,8 +64,8 @@ rien ne quitte le poste.
 | Couche | Package | Rôle |
 |---|---|---|
 | domaine | `com.koob.domaine` | modèle (`modele`), ports entrants / sortants (`port`), services métier (`service`). Ne dépend que du JDK. |
-| api | `com.koob.api` | adaptateurs entrants REST ; n'utilise que les ports entrants. |
-| infra | `com.koob.infra` | adaptateurs sortants : lecture des fichiers (`extraction`), dépôt des mappings (`mapping`), scénarios et décisions en JSON (`json`), entrepôt DuckDB (`duckdb`), assemblage Spring (`config`). |
+| api | `com.koob.api` | adaptateurs entrants REST (`rest`) et filtres web d'accès et de sécurité (`web`) ; n'utilise que les ports entrants. |
+| infra | `com.koob.infra` | adaptateurs sortants : lecture des fichiers (`extraction`), dépôt des mappings (`mapping`), scénarios et décisions en JSON (`json`, chiffrement compris), entrepôt DuckDB (`duckdb`), espaces chiffrés de la version hébergée (`hebergement`), assemblage Spring (`config`). |
 
 Ces règles sont vérifiées par `ArchitectureTest` (ArchUnit).
 
@@ -147,6 +161,13 @@ Limite : koob ne connaît pas les commandes d'achat en cours ; l'approvisionneur
 | POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |
 | POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |
+| GET | `/api/hebergement` | version hébergée active ?, démonstration libre ?, administration active ? |
+| POST | `/api/espaces` | corps `{code}` (vide = démonstration) : crée un espace, renvoie le jeton `id.clé` une seule fois |
+| GET / DELETE | `/api/espace` | en-tête `X-Koob-Acces` : détails de l'espace / suppression définitive |
+| GET / POST / DELETE | `/api/admin/codes[/{id}]` | en-tête `X-Koob-Admin` : lister, créer, révoquer les codes d'accès |
+| GET | `/api/admin/espaces` · POST `/api/admin/purge` | en-tête `X-Koob-Admin` : espaces ouverts, purge immédiate |
+
+En version hébergée, toutes les autres routes `/api` exigent l'en-tête `X-Koob-Acces`.
 
 ## Processus décisionnels
 

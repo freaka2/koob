@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>koob · Administration</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+input[type=text], input[type=password], input[type=number] { font: inherit; padding: 7px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
+.formulaire { display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 10px; align-items: end; }
+.formulaire label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--doux); }
+.code { font: 700 22px ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+.message { white-space: pre-wrap; background: var(--fond); border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+.cree { background: var(--gain-doux); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--trait); font-size: 13px; }
+th { color: var(--doux); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+td.d, th.d { text-align: right; }
+.statut { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--fond); }
+.statut.actif { background: var(--gain-doux); color: var(--gain); }
+.statut.revoque, .statut.expire { background: var(--perte-doux); color: var(--perte); }
+.erreur { color: var(--perte); min-height: 18px; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { .formulaire { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/admin.html" class="actif">Administration</a></nav>
+  <div class="droite"><button id="btnDeconnexion" hidden>Se déconnecter</button></div>
+</header>
+<main style="max-width:1100px">
+
+<section class="carte" id="connexion">
+  <h2>Administration des codes d'accès</h2>
+  <p class="sous">Saisissez le jeton d'administration (variable d'environnement <code>KOOB_ADMIN_JETON</code> du serveur).
+    Il est gardé dans cet onglet seulement.</p>
+  <div style="display:flex;gap:8px;max-width:560px">
+    <input type="password" id="jeton" style="flex:1" autocomplete="off">
+    <button class="primaire" id="btnConnexion">Entrer</button>
+  </div>
+  <div class="erreur" id="erreurConnexion"></div>
+</section>
+
+<div id="console" hidden>
+  <section class="carte">
+    <h2>Nouveau code d'accès</h2>
+    <p class="sous">Le code n'est affiché qu'une fois : transmettez-le à la personne par un canal de confiance.</p>
+    <div class="formulaire">
+      <label>Pour qui, pour quoi<input type="text" id="libelle" placeholder="ex. Démo client, usine de Lyon" maxlength="120"></label>
+      <label>Durée (jours)<input type="number" id="duree" value="30" min="1" max="366"></label>
+      <label>Espaces (cubes)<input type="number" id="espaces" value="3" min="1" max="50"></label>
+      <label>Envoi max. (Mo)<input type="number" id="mo" value="50" min="1" max="1024"></label>
+      <button class="primaire" id="btnCreer">Créer le code</button>
+    </div>
+    <div class="erreur" id="erreurCreer"></div>
+    <div class="cree" id="cree" hidden>
+      <div>Code créé : <span class="code" id="codeCree"></span></div>
+      <p style="margin:10px 0 6px">Message prêt à envoyer :</p>
+      <div class="message" id="messageCree"></div>
+      <button style="margin-top:10px" id="btnCopierMessage">Copier le message</button>
+    </div>
+  </section>
+
+  <section class="carte">
+    <h2>Codes</h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Libellé</th><th>Id</th><th>Créé le</th><th>Expire le</th><th class="d">Espaces</th><th class="d">Envoi max.</th><th>Statut</th><th></th></tr></thead>
+      <tbody id="corpsCodes"></tbody>
+    </table></div>
+  </section>
+
+  <section class="carte">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div><h2>Espaces</h2><p class="sous" style="margin:0">Métadonnées seulement : leur contenu est chiffré avec une clé que koob n'a pas.</p></div>
+      <button style="margin-left:auto" id="btnPurger">Purger les espaces expirés</button>
+    </div>
+    <div style="overflow-x:auto;margin-top:12px"><table>
+      <thead><tr><th>Espace</th><th>Code</th><th>Créé le</th><th>Dernier accès</th><th>Supprimé le</th><th class="d">Taille</th></tr></thead>
+      <tbody id="corpsEspaces"></tbody>
+    </table></div>
+    <div class="doux" id="infoPurge"></div>
+  </section>
+</div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CLE = "koob.admin";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const date = iso => iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+const dateHeure = iso => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
+const taille = o => o >= 1048576 ? (o / 1048576).toFixed(1) + " Mo" : Math.ceil(o / 1024) + " ko";
+
+async function admin(url, options = {}) {
+  const entetes = new Headers(options.headers || {});
+  entetes.set("X-Koob-Admin", sessionStorage.getItem(CLE) || "");
+  const r = await fetch(url, { ...options, headers: entetes });
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    if (r.status === 401) { sessionStorage.removeItem(CLE); afficherConnexion(msg); }
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function afficherConnexion(msg) {
+  $("connexion").hidden = false; $("console").hidden = true; $("btnDeconnexion").hidden = true;
+  $("erreurConnexion").textContent = msg || "";
+}
+
+function statut(c) {
+  if (c.revoque) return `<span class="statut revoque">révoqué</span>`;
+  if (new Date(c.expireLe) <= new Date()) return `<span class="statut expire">expiré</span>`;
+  if (c.espacesCrees >= c.espacesMax) return `<span class="statut">épuisé</span>`;
+  return `<span class="statut actif">actif</span>`;
+}
+
+async function charger() {
+  const [codes, espaces] = await Promise.all([admin("/api/admin/codes"), admin("/api/admin/espaces")]);
+  $("connexion").hidden = true; $("console").hidden = false; $("btnDeconnexion").hidden = false;
+  $("corpsCodes").innerHTML = codes.length ? codes.map(c => `<tr>
+      <td>${esc(c.libelle)}</td><td><code>${esc(c.id)}</code></td><td>${date(c.creeLe)}</td><td>${date(c.expireLe)}</td>
+      <td class="d">${c.espacesCrees} / ${c.espacesMax}</td><td class="d">${c.importMaxMo} Mo</td><td>${statut(c)}</td>
+      <td>${c.revoque ? "" : `<button class="petit danger" data-revoquer="${esc(c.id)}">Révoquer</button>`}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="doux">Aucun code pour l'instant.</td></tr>`;
+  $("corpsEspaces").innerHTML = espaces.length ? espaces.map(e => `<tr>
+      <td><code>${esc(e.id)}</code></td><td>${e.demonstration ? "<i>démonstration</i>" : esc(e.codeLibelle || e.codeId)}</td>
+      <td>${dateHeure(e.creeLe)}</td><td>${dateHeure(e.dernierAcces)}</td><td>${date(e.expireLe)}</td>
+      <td class="d">${taille(e.octets)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="doux">Aucun espace ouvert.</td></tr>`;
+  document.querySelectorAll("[data-revoquer]").forEach(b => b.onclick = async () => {
+    if (!confirm("Révoquer ce code ? Ses espaces deviennent inaccessibles et seront supprimés à la prochaine purge.")) return;
+    await admin("/api/admin/codes/" + encodeURIComponent(b.dataset.revoquer), { method: "DELETE" });
+    charger();
+  });
+}
+
+$("btnConnexion").onclick = async () => {
+  sessionStorage.setItem(CLE, $("jeton").value.trim());
+  $("jeton").value = "";
+  try { await charger(); } catch (e) { afficherConnexion(e.message); }
+};
+$("jeton").addEventListener("keydown", e => { if (e.key === "Enter") $("btnConnexion").click(); });
+$("btnDeconnexion").onclick = () => { sessionStorage.removeItem(CLE); afficherConnexion(); };
+
+$("btnCreer").onclick = async e => {
+  $("erreurCreer").textContent = ""; e.target.disabled = true;
+  try {
+    const demande = { libelle: $("libelle").value, dureeJours: +$("duree").value, espacesMax: +$("espaces").value, importMaxMo: +$("mo").value };
+    const cree = await admin("/api/admin/codes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(demande) });
+    const d = cree.details;
+    $("codeCree").textContent = cree.code;
+    $("messageCree").textContent = `Bonjour,\n\nVoici votre accès à koob, l'outil d'analyse des stocks :\n${location.origin}/espace.html\n\n`
+      + `Code d'accès : ${cree.code}\n\nIl est valable jusqu'au ${date(d.expireLe)} et ouvre ${d.espacesMax} espace(s) de travail, `
+      + `avec des fichiers de ${d.importMaxMo} Mo au plus.\nÀ l'ouverture de votre espace, koob vous donnera une clé : `
+      + `gardez-la précieusement, elle ne peut pas être régénérée et personne d'autre ne l'a.\n`;
+    $("cree").hidden = false;
+    $("libelle").value = "";
+    charger();
+  } catch (err) { $("erreurCreer").textContent = err.message; } finally { e.target.disabled = false; }
+};
+$("btnCopierMessage").onclick = () => navigator.clipboard.writeText($("messageCree").textContent);
+$("btnPurger").onclick = async () => {
+  const r = await admin("/api/admin/purge", { method: "POST" });
+  $("infoPurge").textContent = `${r.supprimes} espace(s) supprimé(s).`;
+  charger();
+};
+
+(async () => {
+  const etat = await fetch("/api/hebergement").then(r => r.json()).catch(() => ({}));
+  if (!etat.actif) { afficherConnexion("Version locale : pas d'administration des accès."); $("btnConnexion").disabled = true; return; }
+  if (!etat.adminActif) { afficherConnexion("Administration désactivée : définissez KOOB_ADMIN_JETON sur le serveur."); $("btnConnexion").disabled = true; return; }
+  if (sessionStorage.getItem(CLE)) { try { await charger(); } catch (_) {} } else afficherConnexion();
+})();
+</script>
+</body>
+</html>

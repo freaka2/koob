@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>koob · Décisions</title>
 <link rel="stylesheet" href="/commun.css">
+<script src="/espace.js"></script>
 </head>
 <body>
 <header>
@@ -313,7 +314,8 @@ async function ouvrirDecision(id) {
     } catch (e) { $("erreurStatut").textContent = e.message; }
   });
   if ($("btnExport")) $("btnExport").onclick = () => {
-    location.href = `/api/decisions/${encodeURIComponent(d.id)}/export?mapping=${encodeURIComponent($("eMapping").value)}`;
+    koobEspace.telecharger(`/api/decisions/${encodeURIComponent(d.id)}/export?mapping=${encodeURIComponent($("eMapping").value)}`,
+      "koob-export-erp.csv").catch(e => alert(e.message));
   };
   $("btnMesurer").onclick = () => mesurer(d.id);
   $("btnSupprimer").onclick = async () => {

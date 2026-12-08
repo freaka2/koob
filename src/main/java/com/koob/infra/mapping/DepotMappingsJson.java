@@ -4,6 +4,7 @@ import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.port.sortant.DepotMappings;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import com.koob.infra.json.Chiffrement;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -31,9 +32,15 @@ public final class DepotMappingsJson implements DepotMappings {
     private final JsonMapper json;
     private final Path repertoire;
     private final Map<String, Mapping> predefinis = new LinkedHashMap<>();
+    private final Chiffrement chiffrement;
 
     public DepotMappingsJson(JsonMapper json, Path repertoire, List<Mapping> predefinis) {
+        this(json, repertoire, predefinis, Chiffrement.AUCUN);
+    }
+
+    public DepotMappingsJson(JsonMapper json, Path repertoire, List<Mapping> predefinis, Chiffrement chiffrement) {
         this.json = tolerant(json);
+        this.chiffrement = chiffrement;
         this.repertoire = repertoire;
         predefinis.stream().sorted(PAR_LIBELLE).forEach(m -> this.predefinis.put(m.id(), m.avecPredefini(true)));
     }
@@ -72,9 +79,10 @@ public final class DepotMappingsJson implements DepotMappings {
         }
         try {
             Files.createDirectories(repertoire);
-            Path temporaire = Files.createTempFile(repertoire, mapping.id(), ".tmp");
+            Path temporaire = Files.createTempFile(repertoire, "mapping", ".tmp");
+            byte[] clair = json.writer().withDefaultPrettyPrinter().writeValueAsBytes(mapping);
             try (OutputStream sortie = Files.newOutputStream(temporaire)) {
-                json.writer().withDefaultPrettyPrinter().writeValue(sortie, mapping);
+                sortie.write(chiffrement.chiffrer(clair));
             }
             Files.move(temporaire, fichier(mapping.id()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
@@ -110,13 +118,13 @@ public final class DepotMappingsJson implements DepotMappings {
     private Optional<Mapping> lireFichierSiValide(Path fichier) {
         try {
             return Optional.of(lireFichier(fichier));
-        } catch (JacksonException | IllegalArgumentException | UncheckedIOException e) {
+        } catch (JacksonException | IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
             return Optional.empty();
         }
     }
 
     private Mapping lireFichier(Path fichier) {
-        try (InputStream flux = Files.newInputStream(fichier)) {
+        try (InputStream flux = new java.io.ByteArrayInputStream(chiffrement.dechiffrer(Files.readAllBytes(fichier)))) {
             return lire(json, flux).avecPredefini(false);
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture du mapping impossible : " + fichier, e);
@@ -128,6 +136,6 @@ public final class DepotMappingsJson implements DepotMappings {
         if (id == null || !id.matches("[a-z0-9][a-z0-9-]{0,63}")) {
             throw new IllegalArgumentException("Identifiant de mapping invalide : " + id);
         }
-        return repertoire.resolve(id + ".json");
+        return repertoire.resolve(chiffrement.nomFichier(id) + ".json");
     }
 }

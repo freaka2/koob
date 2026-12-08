@@ -1,0 +1,93 @@
+package com.koob.infra.hebergement;
+
+import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.CleArticle;
+import com.koob.domaine.modele.MouvementStock;
+import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.appro.ReceptionAchat;
+import com.koob.domaine.modele.cube.EtatEntrepot;
+import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.modele.decision.Decision;
+import com.koob.domaine.modele.mapping.Mapping;
+import com.koob.domaine.modele.organisation.Organisation;
+import com.koob.domaine.modele.scenario.Scenario;
+import com.koob.domaine.port.sortant.DepotDecisions;
+import com.koob.domaine.port.sortant.DepotMappings;
+import com.koob.domaine.port.sortant.DepotOrganisation;
+import com.koob.domaine.port.sortant.DepotScenarios;
+import com.koob.infra.duckdb.StockageCube;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/**
+ * Dépôts aiguillés vers l'espace ouvert par la requête en cours : les services du domaine restent des singletons
+ * sans état et ne savent rien des espaces.
+ */
+public final class DepotsRoutes {
+
+    private DepotsRoutes() {
+    }
+
+    public static final class Cube implements StockageCube {
+        private static StockageCube c() {
+            return EspaceCourant.exiger().cube();
+        }
+
+        @Override public void remplacer(List<Article> articles, List<MouvementStock> mouvements) { c().remplacer(articles, mouvements); }
+        @Override public ResultatCube interroger(RequeteCube requete) { return c().interroger(requete); }
+        @Override public EtatEntrepot etat() { return c().etat(); }
+        @Override public List<Article> articles() { return c().articles(); }
+        @Override public void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) { c().parcourirFluxJournaliers(consommateur); }
+        @Override public Map<CleArticle, String> magasinsDeConsommation() { return c().magasinsDeConsommation(); }
+        @Override public void remplacer(List<ReceptionAchat> receptions) { c().remplacer(receptions); }
+        @Override public List<ReceptionAchat> toutes() { return c().toutes(); }
+        /** Les cubes des espaces sont fermés par le coffre, pas par Spring. */
+        @Override public void close() { }
+    }
+
+    public static final class Mappings implements DepotMappings {
+        private static DepotMappings d() {
+            return EspaceCourant.exiger().mappings();
+        }
+
+        @Override public List<Mapping> lister() { return d().lister(); }
+        @Override public Optional<Mapping> obtenir(String id) { return d().obtenir(id); }
+        @Override public void enregistrer(Mapping mapping) { d().enregistrer(mapping); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Scenarios implements DepotScenarios {
+        private static DepotScenarios d() {
+            return EspaceCourant.exiger().scenarios();
+        }
+
+        @Override public List<Scenario> lister() { return d().lister(); }
+        @Override public Optional<Scenario> obtenir(String id) { return d().obtenir(id); }
+        @Override public void enregistrer(Scenario scenario) { d().enregistrer(scenario); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Decisions implements DepotDecisions {
+        private static DepotDecisions d() {
+            return EspaceCourant.exiger().decisions();
+        }
+
+        @Override public List<Decision> lister() { return d().lister(); }
+        @Override public Optional<Decision> obtenir(String id) { return d().obtenir(id); }
+        @Override public void enregistrer(Decision decision) { d().enregistrer(decision); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Organisations implements DepotOrganisation {
+        private static DepotOrganisation d() {
+            return EspaceCourant.exiger().organisation();
+        }
+
+        @Override public Organisation charger() { return d().charger(); }
+        @Override public void enregistrer(Organisation organisation) { d().enregistrer(organisation); }
+    }
+}

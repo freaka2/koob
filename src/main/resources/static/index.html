@@ -214,6 +214,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
 .calcul td.app { color: var(--doux); }
 .calcul td.d { white-space: nowrap; }
 </style>
+<script src="/espace.js"></script>
 </head>
 <body>
 <header>
@@ -1000,7 +1001,7 @@ function afficherTout() {
  */
 function exporterCorrections() {
   const nombre = v => v == null || Number.isNaN(v) ? "" : String(Math.round(v * 1000) / 1000).replace(".", ",");
-  const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const texte = v => `"${neutraliserCsv(String(v ?? "")).replace(/"/g, '""')}"`;
   const ecart = (actuel, cible) => actuel == null ? cible > 0 : Math.abs(cible - actuel) >= 1 && Math.abs(cible - actuel) > 0.1 * Math.abs(actuel);
   const lignes = [];
   for (const a of articlesFiltres()) {
@@ -1033,7 +1034,7 @@ function exporterCorrections() {
 
 function exporter() {
   const nombre = v => v == null || Number.isNaN(v) ? "" : String(Math.round(v * 1000) / 1000).replace(".", ",");
-  const texte = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const texte = v => `"${neutraliserCsv(String(v ?? "")).replace(/"/g, '""')}"`;
   const entetes = ["Code article", "Site", "Désignation", "Famille", "Unité", "Prix unitaire", "Classe ABC", "Classe XYZ",
     "Segment", "Politique cible", "Méthode", "Taux de service visé (α)", "Taux choisi pour l'article",
     "Taux de remplissage attendu (β)", "Service observé (α)", "Réappros sur stock épuisé", "Disponibilité observée",

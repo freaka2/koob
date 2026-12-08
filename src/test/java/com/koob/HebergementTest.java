@@ -1,0 +1,97 @@
+package com.koob;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Version hébergée de bout en bout, par HTTP : codes, espaces isolés, clés, quotas, administration. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "koob.hebergement.actif=true",
+        "koob.hebergement.repertoire=target/test-hebergement",
+        "koob.hebergement.jeton-admin=jeton-admin-de-test-assez-long",
+        "koob.hebergement.creations-par-heure=1000",
+        "koob.hebergement.echecs-par-quart-heure=1000",
+        "koob.mappings.repertoire=target/test-mappings-h", "koob.organisation.fichier=target/test-organisation-h.json",
+        "koob.scenarios.repertoire=target/test-scenarios-h", "koob.decisions.repertoire=target/test-decisions-h"})
+class HebergementTest {
+
+    static final String ADMIN = "jeton-admin-de-test-assez-long";
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @LocalServerPort
+    int port;
+
+    final HttpClient client = HttpClient.newHttpClient();
+
+    HttpResponse<String> appel(String methode, String chemin, String corps, String... entetes) throws Exception {
+        var requete = HttpRequest.newBuilder(URI.create("http://localhost:" + port + chemin))
+                .method(methode, corps == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(corps));
+        if (corps != null && !java.util.List.of(entetes).contains("Content-Type")) {
+            requete.header("Content-Type", "application/json");
+        }
+        for (int i = 0; i < entetes.length; i += 2) {
+            requete.header(entetes[i], entetes[i + 1]);
+        }
+        return client.send(requete.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    JsonNode json(HttpResponse<String> r) {
+        return JSON.readTree(r.body());
+    }
+
+    @Test
+    void parcours_complet_avec_isolement_des_espaces() throws Exception {
+        assertThat(json(appel("GET", "/api/hebergement", null)).get("actif").asBoolean()).isTrue();
+
+        // Sans clé : refusé, avec les en-têtes de sécurité
+        var sansCle = appel("GET", "/api/etat", null);
+        assertThat(sansCle.statusCode()).isEqualTo(401);
+        assertThat(sansCle.headers().firstValue("Content-Security-Policy")).isPresent();
+        assertThat(sansCle.headers().firstValue("Cache-Control")).hasValue("no-store");
+
+        // Administration : jeton exigé, puis création d'un code
+        assertThat(appel("GET", "/api/admin/codes", null).statusCode()).isEqualTo(401);
+        assertThat(appel("GET", "/api/admin/codes", null, "X-Koob-Admin", "faux").statusCode()).isEqualTo(401);
+        var code = appel("POST", "/api/admin/codes", "{\"libelle\":\"Test\",\"dureeJours\":10,\"espacesMax\":1,\"importMaxMo\":5}",
+                "X-Koob-Admin", ADMIN);
+        assertThat(code.statusCode()).isEqualTo(201);
+        String leCode = json(code).get("code").asString();
+
+        // Un espace avec le code, un espace de démonstration
+        var a = appel("POST", "/api/espaces", "{\"code\":\"" + leCode + "\"}");
+        assertThat(a.statusCode()).isEqualTo(201);
+        String cleA = json(a).get("jeton").asString();
+        assertThat(appel("POST", "/api/espaces", "{\"code\":\"" + leCode + "\"}").statusCode())
+                .as("quota d'un espace atteint").isEqualTo(403);
+        String cleB = json(appel("POST", "/api/espaces", "{}")).get("jeton").asString();
+
+        // A charge l'exemple ; B ne voit rien de A
+        assertThat(appel("POST", "/api/imports/exemple", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(200);
+        assertThat(json(appel("GET", "/api/etat", null, "X-Koob-Acces", cleA)).get("nbArticles").asLong()).isEqualTo(180);
+        assertThat(json(appel("GET", "/api/etat", null, "X-Koob-Acces", cleB)).get("nbArticles").asLong()).isZero();
+
+        // Clé de B sur l'identifiant de A : refusé
+        String melange = cleA.split("\\.")[0] + "." + cleB.split("\\.")[1];
+        assertThat(appel("GET", "/api/etat", null, "X-Koob-Acces", melange).statusCode()).isEqualTo(401);
+
+        // Démonstration : pas d'envoi de fichiers
+        var envoi = appel("POST", "/api/imports", "x", "X-Koob-Acces", cleB, "Content-Type", "multipart/form-data; boundary=x");
+        assertThat(envoi.statusCode()).isEqualTo(403);
+
+        // L'utilisateur supprime son espace : la clé ne sert plus
+        assertThat(appel("DELETE", "/api/espace", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(204);
+        assertThat(appel("GET", "/api/etat", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(401);
+
+        var espaces = json(appel("GET", "/api/admin/espaces", null, "X-Koob-Admin", ADMIN));
+        assertThat(espaces.size()).isGreaterThanOrEqualTo(1);
+    }
+}

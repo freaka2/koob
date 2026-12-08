@@ -21,6 +21,8 @@ import com.koob.domaine.service.ServiceReceptions;
 import com.koob.domaine.service.ServiceReseau;
 import com.koob.domaine.service.ServiceScenarios;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
+import com.koob.infra.duckdb.StockageCube;
+import com.koob.infra.hebergement.DepotsRoutes;
 import com.koob.infra.extraction.LecteurTableauTexte;
 import com.koob.infra.json.DepotDecisionsJson;
 import com.koob.infra.json.DepotScenariosJson;
@@ -48,10 +50,30 @@ public class ConfigurationKoob {
     private static final String PREFIXE_DUCKDB = "jdbc:duckdb:";
     private static final String MAPPINGS_PREDEFINIS = "classpath*:mappings/*.json";
 
+    /** Sur le poste : la base DuckDB locale. Hébergé : le cube de l'espace ouvert par la requête. */
     @Bean
-    public EntrepotCubeDuckDb entrepotCube(@Value("${koob.duckdb.url}") String url) {
+    public StockageCube entrepotCube(@Value("${koob.duckdb.url}") String url,
+                                     @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        if (heberge) {
+            return new DepotsRoutes.Cube();
+        }
         creerRepertoireSiFichier(url);
         return new EntrepotCubeDuckDb(url);
+    }
+
+    @Bean
+    public MappingsPredefinis mappingsPredefinis(JsonMapper json) throws IOException {
+        List<Mapping> predefinis = new ArrayList<>();
+        for (Resource ressource : new PathMatchingResourcePatternResolver().getResources(MAPPINGS_PREDEFINIS)) {
+            try (InputStream flux = ressource.getInputStream()) {
+                predefinis.add(DepotMappingsJson.lire(json, flux));
+            }
+        }
+        return new MappingsPredefinis(List.copyOf(predefinis));
+    }
+
+    /** Mappings livrés avec koob (SAP, Dynamics...), communs à tous les espaces. */
+    public record MappingsPredefinis(List<Mapping> liste) {
     }
 
     @Bean
@@ -60,15 +82,10 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public DepotMappingsJson depotMappings(JsonMapper json, @Value("${koob.mappings.repertoire}") Path repertoire)
-            throws IOException {
-        List<Mapping> predefinis = new ArrayList<>();
-        for (Resource ressource : new PathMatchingResourcePatternResolver().getResources(MAPPINGS_PREDEFINIS)) {
-            try (InputStream flux = ressource.getInputStream()) {
-                predefinis.add(DepotMappingsJson.lire(json, flux));
-            }
-        }
-        return new DepotMappingsJson(json, repertoire, predefinis);
+    public DepotMappings depotMappings(JsonMapper json, @Value("${koob.mappings.repertoire}") Path repertoire,
+                                       MappingsPredefinis predefinis,
+                                       @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Mappings() : new DepotMappingsJson(json, repertoire, predefinis.liste());
     }
 
     @Bean
@@ -97,8 +114,9 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public DepotOrganisationJson depotOrganisation(JsonMapper json, @Value("${koob.organisation.fichier}") Path fichier) {
-        return new DepotOrganisationJson(json, fichier);
+    public DepotOrganisation depotOrganisation(JsonMapper json, @Value("${koob.organisation.fichier}") Path fichier,
+                                               @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Organisations() : new DepotOrganisationJson(json, fichier);
     }
 
     @Bean
@@ -122,13 +140,15 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public DepotScenariosJson depotScenarios(JsonMapper json, @Value("${koob.scenarios.repertoire}") Path repertoire) {
-        return new DepotScenariosJson(json, repertoire);
+    public DepotScenarios depotScenarios(JsonMapper json, @Value("${koob.scenarios.repertoire}") Path repertoire,
+                                         @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Scenarios() : new DepotScenariosJson(json, repertoire);
     }
 
     @Bean
-    public DepotDecisionsJson depotDecisions(JsonMapper json, @Value("${koob.decisions.repertoire}") Path repertoire) {
-        return new DepotDecisionsJson(json, repertoire);
+    public DepotDecisions depotDecisions(JsonMapper json, @Value("${koob.decisions.repertoire}") Path repertoire,
+                                         @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Decisions() : new DepotDecisionsJson(json, repertoire);
     }
 
     @Bean

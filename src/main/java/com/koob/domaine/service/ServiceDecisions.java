@@ -1,5 +1,6 @@
 package com.koob.domaine.service;
 
+import com.koob.domaine.modele.CelluleCsv;
 import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.Identifiants;
@@ -304,6 +305,7 @@ public final class ServiceDecisions implements PiloterDecisions {
         if (valeur == null) {
             return "";
         }
+        valeur = CelluleCsv.neutraliser(valeur);
         return valeur.contains(";") || valeur.contains("\"") ? "\"" + valeur.replace("\"", "\"\"") + "\"" : valeur;
     }
 

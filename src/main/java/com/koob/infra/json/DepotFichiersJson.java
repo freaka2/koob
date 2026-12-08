@@ -28,15 +28,22 @@ public class DepotFichiersJson<T> {
     private final Class<T> type;
     private final Function<T, String> identifiant;
     private final String nature;
+    private final Chiffrement chiffrement;
 
     public DepotFichiersJson(JsonMapper json, Path repertoire, Class<T> type, Function<T, String> identifiant,
                              String nature) {
+        this(json, repertoire, type, identifiant, nature, Chiffrement.AUCUN);
+    }
+
+    public DepotFichiersJson(JsonMapper json, Path repertoire, Class<T> type, Function<T, String> identifiant,
+                             String nature, Chiffrement chiffrement) {
         this.json = json.rebuild().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
         this.repertoire = repertoire;
         this.type = type;
         this.identifiant = identifiant;
         this.nature = nature;
+        this.chiffrement = chiffrement;
     }
 
     public List<T> lister() {
@@ -63,9 +70,10 @@ public class DepotFichiersJson<T> {
         String id = identifiant.apply(objet);
         try {
             Files.createDirectories(repertoire);
-            Path temporaire = Files.createTempFile(repertoire, id, ".tmp");
+            Path temporaire = Files.createTempFile(repertoire, "objet", ".tmp");
+            byte[] clair = json.writer().withDefaultPrettyPrinter().writeValueAsBytes(objet);
             try (OutputStream sortie = Files.newOutputStream(temporaire)) {
-                json.writer().withDefaultPrettyPrinter().writeValue(sortie, objet);
+                sortie.write(chiffrement.chiffrer(clair));
             }
             Files.move(temporaire, fichier(id), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
@@ -85,14 +93,14 @@ public class DepotFichiersJson<T> {
     private Optional<T> lireSiValide(Path fichier) {
         try {
             return Optional.of(lire(fichier));
-        } catch (JacksonException | IllegalArgumentException | UncheckedIOException e) {
+        } catch (JacksonException | IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
             return Optional.empty();
         }
     }
 
     private T lire(Path fichier) {
-        try (InputStream flux = Files.newInputStream(fichier)) {
-            return json.readValue(flux, type);
+        try {
+            return json.readValue(chiffrement.dechiffrer(Files.readAllBytes(fichier)), type);
         } catch (IOException e) {
             throw new UncheckedIOException("Lecture impossible : " + fichier, e);
         }
@@ -100,6 +108,6 @@ public class DepotFichiersJson<T> {
 
     /** Identifiant contraint (minuscules, chiffres, tirets) : pas de traversée de chemin possible. */
     private Path fichier(String id) {
-        return repertoire.resolve(Identifiants.exiger(id, nature) + ".json");
+        return repertoire.resolve(chiffrement.nomFichier(Identifiants.exiger(id, nature)) + ".json");
     }
 }
