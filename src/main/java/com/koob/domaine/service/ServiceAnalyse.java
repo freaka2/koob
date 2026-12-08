@@ -101,12 +101,17 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 a.stockMaxCible(), ruptures);
     }
 
-    /** État intermédiaire partagé par l'analyse et la courbe d'un article. */
-    private record Calcul(LocalDate du, LocalDate au, List<HistoriqueArticle> historiques,
-                          Map<HistoriqueArticle, AnalyseArticle> analyses, ResultatAnalyse resultat) {
+    /** État intermédiaire partagé par l'analyse, la courbe d'un article et les analyses de réseau. */
+    record Calcul(LocalDate du, LocalDate au, int joursOuvres, List<HistoriqueArticle> historiques,
+                  Map<HistoriqueArticle, AnalyseArticle> analyses, ResultatAnalyse resultat) {
     }
 
-    private Calcul calculer(ParametresAnalyse p) {
+    Calcul calculer(ParametresAnalyse p) {
+        return calculer(p, VueDonnees.IDENTITE);
+    }
+
+    /** Analyse sur les données vues à travers une transformation (projection de volumes, regroupement de sites...). */
+    Calcul calculer(ParametresAnalyse p, VueDonnees vue) {
         List<Article> articles = entrepot.articles();
         if (articles.isEmpty()) {
             throw new IllegalArgumentException("Aucune donnée : importez une extraction avant de lancer l'analyse");
@@ -132,8 +137,10 @@ public final class ServiceAnalyse implements AnalyserStocks {
             throw new IllegalArgumentException("La période analysée ne contient aucun jour ouvré");
         }
 
-        List<HistoriqueArticle> historiques = articles.stream()
-                .map(a -> new HistoriqueArticle(a, flux.getOrDefault(a.cle(), List.of()), du, au, p.maille()))
+        VueDonnees.Donnees donnees = vue.appliquer(articles, flux);
+        Map<CleArticle, List<FluxJournalier>> fluxVus = donnees.flux();
+        List<HistoriqueArticle> historiques = donnees.articles().stream()
+                .map(a -> new HistoriqueArticle(a, fluxVus.getOrDefault(a.cle(), List.of()), du, au, p.maille()))
                 .toList();
 
         // Classement ABC : tri décroissant sur le critère, classe selon la part cumulée article inclus
@@ -169,7 +176,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
             }
         }
 
-        Map<CleArticle, String> magasins = entrepot.magasinsDeConsommation();
+        Map<CleArticle, String> magasins = vue.magasins(entrepot.magasinsDeConsommation());
         Map<HistoriqueArticle, AnalyseArticle> analyses = new IdentityHashMap<>();
         for (HistoriqueArticle h : historiques) {
             String xyz = classeXyz(h.coefficientVariation(), p.classesXyz());
@@ -183,7 +190,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 .thenComparing(AnalyseArticle::code).thenComparing(AnalyseArticle::site));
         ResultatAnalyse resultat = new ResultatAnalyse(p, synthese(liste, du, au, joursOuvres),
                 matrice(liste, p), pareto, liste);
-        return new Calcul(du, au, historiques, analyses, resultat);
+        return new Calcul(du, au, joursOuvres, historiques, analyses, resultat);
     }
 
     private static String classeAbc(double partCumulee, List<Seuil> classes) {

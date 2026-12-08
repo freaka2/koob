@@ -12,6 +12,7 @@ import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
 import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
+import com.koob.domaine.service.ServiceReseau;
 import com.koob.domaine.service.ServiceScenarios;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
 import com.koob.infra.extraction.LecteurTableauTexte;
@@ -82,6 +83,11 @@ public class ConfigurationKoob {
     @Bean
     public ServiceAnalyse serviceAnalyse(EntrepotCube entrepot) {
         return new ServiceAnalyse(entrepot);
+    }
+
+    @Bean
+    public ServiceReseau serviceReseau(ServiceAnalyse analyse, EntrepotCube entrepot) {
+        return new ServiceReseau(analyse, entrepot);
     }
 
     @Bean

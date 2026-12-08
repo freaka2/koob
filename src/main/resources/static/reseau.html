@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Réseau &amp; SDLI</title>
+<link rel="stylesheet" href="/commun.css">
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/decisions.html">Décisions</a><a href="/reseau.html" class="actif">Réseau &amp; SDLI</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <div class="droite num" id="periode"></div>
+</header>
+
+<main id="contenu"><div class="chargement">Diagnostic du réseau en cours…</div></main>
+
+<div class="voile" id="voile"></div>
+
+<script src="/commun.js"></script>
+<script>
+let parametres = null;
+let diagnostic = null;
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) {
+      $("contenu").innerHTML = `<div class="carte vide"><h2>Aucune donnée</h2><p>Importez une extraction (ou l'exemple SAP) depuis le <a href="/">tableau de bord</a>.</p></div>`;
+      return;
+    }
+    parametres = await parametresCourants();
+    diagnostic = await envoyer("/api/reseau/diagnostic", "POST", parametres);
+    afficher();
+  } catch (e) {
+    $("contenu").innerHTML = `<div class="chargement erreur">Diagnostic impossible : ${esc(e.message)}</div>`;
+  }
+}
+
+function afficher() {
+  const d = diagnostic, m = d.mutualisation;
+  const total = (f) => d.sites.reduce((t, s) => t + f(s), 0);
+  $("periode").textContent = `${dateFr(d.du)} → ${dateFr(d.au)} · ${d.sites.length} site(s)`;
+  $("contenu").innerHTML = `
+    <p class="info">Diagnostic de l'existant, première étape du schéma directeur logistique et industriel : où est le stock, combien il couvre,
+      ce que coûterait le réseau actuel avec des paramètres optimisés, et ce que gagnerait une mutualisation des références communes à plusieurs sites.
+      Réglages de l'analyse : ceux du tableau de bord.</p>
+    <section class="kpis">
+      <div class="carte kpi"><div class="libelle">Stock à date, tous sites</div><div class="valeur num">${euros(total(s => s.valeurStock))}</div>
+        <div class="detail">stock moyen ${euros(total(s => s.valeurStockMoyen))} → cible ${euros(total(s => s.valeurStockMoyenCible))}</div></div>
+      <div class="carte kpi bleu"><div class="libelle">Références gérées sur plusieurs sites</div><div class="valeur num">${m.nbArticles}</div>
+        <div class="detail">consommées sur au moins deux sites</div></div>
+      <div class="carte kpi vert"><div class="libelle">Gain de la mutualisation</div><div class="valeur num">${euros(m.gainStockMoyenValeur)}</div>
+        <div class="detail">de stock moyen · ${euros(m.gainPossessionAn)}/an de possession</div></div>
+      <div class="carte kpi rouge"><div class="libelle">Surstock du réseau</div><div class="valeur num">${euros(total(s => s.surstockValeur))}</div>
+        <div class="detail">dont dormant ${euros(total(s => s.dormantValeur))}</div></div>
+    </section>
+
+    <section class="carte">
+      <h2>Indicateurs par site</h2>
+      <p class="sous">Couverture = stock moyen / consommation journalière, en jours ouvrés. Les transferts signalent les flux entre magasins ou entre sites.</p>
+      <div class="defile"><table>
+        <thead><tr><th>Site</th><th class="d">Réf.</th><th class="d">dont multi-sites</th><th class="d">Stock à date</th><th class="d">Stock moyen → cible</th>
+          <th class="d">Conso. annuelle</th><th class="d">Couverture</th><th class="d">Surstock</th><th class="d">Dormant</th><th class="d">Transferts</th></tr></thead>
+        <tbody>${d.sites.map(s => `<tr>
+          <td><b>${esc(s.site)}</b></td><td class="d num">${s.nbArticles}</td><td class="d num">${s.nbArticlesPartages}</td>
+          <td class="d num">${euros(s.valeurStock)}</td>
+          <td class="d num">${euros(s.valeurStockMoyen)} → <b>${euros(s.valeurStockMoyenCible)}</b></td>
+          <td class="d num">${euros(s.valeurConsommationAnnuelle)}</td>
+          <td class="d num">${s.couvertureJours == null ? "—" : fmt0.format(s.couvertureJours) + " j"}</td>
+          <td class="d num perte">${euros(s.surstockValeur)}</td><td class="d num">${euros(s.dormantValeur)}</td>
+          <td class="d num">${pct.format(s.partTransferts)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <h4>Stock moyen actuel et cible par site</h4>
+      <div class="barres">${barresSites(d.sites)}</div>
+    </section>
+
+    <section class="carte">
+      <h2>Mutualisation des références multi-sites</h2>
+      <p class="sous">Stock nécessaire si chaque site garde son stock, comparé à un stock unique servant la demande cumulée.
+        La variabilité cumulée est mesurée sur les demandes réelles : plus elles se compensent (corrélation faible ou négative), plus le gain est grand.
+        Le transport supplémentaire et le délai de mise à disposition aux sites ne sont pas comptés : à mettre en regard dans un scénario.</p>
+      ${m.nbArticles ? `
+      <div class="cases">
+        <div><small>Stock de sécurité</small><b class="num">${euros(m.securiteDecentraliseeValeur)} → ${euros(m.securiteCentraliseeValeur)}</b></div>
+        <div><small>Stock de cycle (quantité économique)</small><b class="num">${euros(m.cycleDecentraliseValeur)} → ${euros(m.cycleCentraliseValeur)}</b></div>
+        <div><small>Baisse du stock moyen</small><b class="gain num">${euros(m.gainStockMoyenValeur)}</b></div>
+        <div><small>Possession évitée</small><b class="gain num">${euros(m.gainPossessionAn)}/an</b></div>
+      </div>
+      <div class="defile"><table>
+        <thead><tr><th>Référence</th><th>Sites</th><th class="d">Demande / an</th><th class="d">Corrélation</th>
+          <th class="d">Stock de sécu. (qté)</th><th class="d">Stock moyen</th><th class="d">Gain</th></tr></thead>
+        <tbody>${m.articles.slice(0, 20).map(a => `<tr>
+          <td><b>${esc(a.code)}</b><div class="petit-texte">${esc(a.designation || "")}${a.famille ? " · " + esc(a.famille) : ""}</div></td>
+          <td>${a.sites.map(s => `<span class="badge gris">${esc(s)}</span>`).join(" ")}</td>
+          <td class="d num">${qte(a.demandeAnnuelle)}</td>
+          <td class="d num">${a.correlationMoyenne == null ? "—" : a.correlationMoyenne.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="d num">${qte(a.securiteDecentralisee)} → <b>${qte(a.securiteCentralisee)}</b></td>
+          <td class="d num">${euros(a.stockMoyenDecentraliseValeur)} → <b>${euros(a.stockMoyenCentraliseValeur)}</b></td>
+          <td class="d num gain">${euros(a.gainValeur)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      ${m.articles.length > 20 ? `<p class="petit-texte">20 premières références sur ${m.articles.length}, par gain décroissant.</p>` : ""}`
+      : `<p class="vide">Aucune référence n'est consommée sur plusieurs sites.</p>`}
+    </section>`;
+}
+
+function barresSites(sites) {
+  const max = Math.max(...sites.map(s => Math.max(s.valeurStockMoyen, s.valeurStockMoyenCible)), 1);
+  return sites.map(s => `
+    <div class="ligne"><span class="nom">Site ${esc(s.site)} · actuel</span><div class="piste"><div style="width:${100 * s.valeurStockMoyen / max}%;background:var(--neutre)"></div></div><span class="v num">${euros(s.valeurStockMoyen)}</span></div>
+    <div class="ligne"><span class="nom">Site ${esc(s.site)} · cible</span><div class="piste"><div style="width:${100 * s.valeurStockMoyenCible / max}%;background:var(--accent)"></div></div><span class="v num">${euros(s.valeurStockMoyenCible)}</span></div>`).join("");
+}
+
+demarrer();
+</script>
+</body>
+</html>
