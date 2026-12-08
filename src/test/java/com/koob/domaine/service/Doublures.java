@@ -86,6 +86,46 @@ final class Doublures {
         }
     }
 
+    /** Dépôt en mémoire générique, pour les scénarios et les décisions. */
+    static class DepotMemoire<T> {
+        final Map<String, T> objets = new LinkedHashMap<>();
+        private final java.util.function.Function<T, String> id;
+
+        DepotMemoire(java.util.function.Function<T, String> id) {
+            this.id = id;
+        }
+
+        public List<T> lister() {
+            return List.copyOf(objets.values());
+        }
+
+        public Optional<T> obtenir(String cle) {
+            return Optional.ofNullable(objets.get(cle));
+        }
+
+        public void enregistrer(T objet) {
+            objets.put(id.apply(objet), objet);
+        }
+
+        public void supprimer(String cle) {
+            objets.remove(cle);
+        }
+    }
+
+    static final class Scenarios extends DepotMemoire<com.koob.domaine.modele.scenario.Scenario>
+            implements com.koob.domaine.port.sortant.DepotScenarios {
+        Scenarios() {
+            super(com.koob.domaine.modele.scenario.Scenario::id);
+        }
+    }
+
+    static final class Decisions extends DepotMemoire<com.koob.domaine.modele.decision.Decision>
+            implements com.koob.domaine.port.sortant.DepotDecisions {
+        Decisions() {
+            super(com.koob.domaine.modele.decision.Decision::id);
+        }
+    }
+
     static final class Entrepot implements EntrepotCube {
         List<Article> articles = new ArrayList<>();
         List<MouvementStock> mouvements = new ArrayList<>();
@@ -105,7 +145,9 @@ final class Doublures {
 
         @Override
         public EtatEntrepot etat() {
-            throw new UnsupportedOperationException();
+            LocalDate premiere = mouvements.stream().map(MouvementStock::date).min(Comparator.naturalOrder()).orElse(null);
+            LocalDate derniere = mouvements.stream().map(MouvementStock::date).max(Comparator.naturalOrder()).orElse(null);
+            return new EtatEntrepot(articles.size(), mouvements.size(), premiere, derniere);
         }
 
         @Override

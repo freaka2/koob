@@ -4,7 +4,13 @@ import com.koob.api.rest.AnalyseControleur;
 import com.koob.api.rest.CubeControleur;
 import com.koob.domaine.modele.analyse.ResultatAnalyse;
 import com.koob.domaine.modele.analyse.ResultatAnalyse.Synthese;
+import com.koob.api.rest.DecisionControleur;
 import com.koob.api.rest.ImportControleur;
+import com.koob.api.rest.ScenarioControleur;
+import com.koob.domaine.modele.decision.Decision;
+import com.koob.domaine.modele.decision.DemandeDecision;
+import com.koob.domaine.modele.decision.ProcessusDecisionnel;
+import com.koob.domaine.modele.scenario.Scenario;
 import com.koob.api.rest.MappingControleur;
 import com.koob.domaine.modele.ResumeImport;
 import com.koob.domaine.modele.TypeMouvement;
@@ -21,7 +27,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** De bout en bout : jeu SAP d'exemple → mapping prédéfini → domaine → DuckDB → cube. */
-@SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings"})
+@SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
+        "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions"})
 class KoobApplicationTest {
 
     @Autowired
@@ -35,6 +42,12 @@ class KoobApplicationTest {
 
     @Autowired
     AnalyseControleur analyseControleur;
+
+    @Autowired
+    ScenarioControleur scenarios;
+
+    @Autowired
+    DecisionControleur decisions;
 
     @Test
     void livre_les_mappings_sap_predefinis() {
@@ -74,5 +87,26 @@ class KoobApplicationTest {
             assertThat(a.cible().stockMoyen()).isFinite();
             assertThat(a.gains().gainAnnuel()).isFinite();
         });
+    }
+
+    @Test
+    void enregistre_un_scenario_propose_une_decision_et_l_exporte_au_format_sap() throws Exception {
+        imports.importerExemple();
+        Scenario scenario = scenarios.creer(new Scenario(null, "Référence", "Réglages par défaut", null, null, null));
+        assertThat(scenarios.obtenir(scenario.id())).isEqualTo(scenario); // relu depuis le fichier JSON
+
+        Decision decision = decisions.proposer(new DemandeDecision("Revue MRP", ProcessusDecisionnel.REVUE_PARAMETRAGE,
+                "Supply", null, scenario.id(), null, new DemandeDecision.Perimetre(List.of(), null, null, null, false, 15)));
+        assertThat(decision.lignes()).hasSize(15);
+        assertThat(decisions.obtenir(decision.id())).isEqualTo(decision);
+
+        var reponse = decisions.exporter(decision.id(), "sap-mb51");
+        String csv = new String(reponse.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFFArticle;Division;Stock de sécurité;Taille de lot fixe;Point de commande;Stock maximum");
+        assertThat(csv.lines()).hasSize(16);
+
+        var mesure = decisions.mesurer(decision.id());
+        assertThat(mesure.nbLignes()).isEqualTo(15);
+        assertThat(mesure.nbVerifiablesErp()).isPositive(); // l'exemple SAP porte stock de sécurité et taille de lot
     }
 }
