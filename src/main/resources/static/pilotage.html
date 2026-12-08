@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Pilotage par métier</title>
+<style>
+:root {
+  --fond: #f4f5f7; --carte: #ffffff; --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb;
+  --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee;
+  --alerte: #b7791f; --alerte-doux: #fdf3e1; --dormant: #8a5cf5; --dormant-doux: #f1ecff;
+  --ombre: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #0f1115; --carte: #181b21; --texte: #eceef2; --doux: #9aa2ae; --trait: #2a2f38;
+    --accent: #7b9bff; --accent-doux: #1d2540; --perte: #ff8a50; --perte-doux: #3a2117;
+    --gain: #3fcf9b; --gain-doux: #14302a; --alerte: #f0b85a; --alerte-doux: #3a2e17;
+    --dormant: #b39bff; --dormant-doux: #2a2342; --ombre: none;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
+a { color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
+header .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
+header .logo span { color: var(--accent); }
+header nav { display: flex; gap: 4px; }
+header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
+header .periode { margin-left: auto; color: var(--doux); }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 6px 12px; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+input, select { font: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+input[type=number] { width: 90px; }
+main { max-width: 1320px; margin: 0 auto; padding: 20px 32px 64px; }
+.roles { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.roles a { text-decoration: none; color: var(--texte); background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 10px 14px; min-width: 150px; }
+.roles a b { display: block; }
+.roles a span { color: var(--doux); font-size: 12px; }
+.roles a.actif { border-color: var(--accent); background: var(--accent-doux); }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); padding: 18px 20px; margin-bottom: 16px; }
+h2 { font-size: 17px; margin: 0 0 4px; } h3 { font-size: 14px; margin: 0 0 8px; }
+.sous { color: var(--doux); margin: 0 0 14px; }
+.barre-outils { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 12px 14px; }
+.kpi .l { color: var(--doux); font-size: 12.5px; } .kpi .v { font-size: 24px; font-weight: 750; letter-spacing: -.4px; } .kpi .d { color: var(--doux); font-size: 12px; }
+.kpi.rouge .v { color: var(--perte); } .kpi.vert .v { color: var(--gain); } .kpi.orange .v { color: var(--alerte); } .kpi.violet .v { color: var(--dormant); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: top; }
+th { color: var(--doux); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 700; background: var(--fond); }
+tr.fait td { opacity: .45; text-decoration: line-through; }
+tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--accent-doux); }
+.badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.b-URGENT, .b-GOULOT { background: var(--perte-doux); color: var(--perte); }
+.b-COMMANDER, .b-TENSION { background: var(--alerte-doux); color: var(--alerte); }
+.b-PLANIFIER { background: var(--accent-doux); color: var(--accent); }
+.b-REPORTER, .b-DORMANT { background: var(--dormant-doux); color: var(--dormant); }
+.b-RAS, .b-FLUIDE { background: var(--gain-doux); color: var(--gain); }
+.b-INCONNU { background: var(--fond); color: var(--doux); }
+.motif { color: var(--doux); font-size: 12.5px; max-width: 460px; }
+.fournisseur { border: 1px solid var(--trait); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.fournisseur .tete { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.note { background: var(--alerte-doux); border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
+.goulot { background: var(--perte-doux); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+.goulot b { color: var(--perte); }
+.postes { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+.poste { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; padding: 16px 18px; }
+.poste.GOULOT { border-color: var(--perte); border-width: 2px; }
+.poste .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.jauge { height: 10px; background: var(--trait); border-radius: 5px; overflow: hidden; margin: 4px 0 2px; }
+.jauge div { height: 100%; background: var(--gain); }
+.jauge.haute div { background: var(--alerte); } .jauge.pleine div { background: var(--perte); }
+.ligne-jauge { display: grid; grid-template-columns: 130px 1fr 110px; gap: 10px; align-items: center; font-size: 12.5px; color: var(--doux); }
+.poste ul { margin: 10px 0 6px; padding-left: 18px; font-size: 13px; }
+.poste ul li { margin-bottom: 4px; }
+.poste details { margin-top: 8px; }
+.poste details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.reglages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; font-size: 12.5px; }
+.reglages label { display: flex; flex-direction: column; gap: 2px; color: var(--doux); }
+.reglages input { width: 100%; }
+.mini td, .mini th { font-size: 12.5px; padding: 4px 6px; }
+.cartes-kanban { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.kanban { border: 2px solid var(--texte); border-radius: 8px; padding: 10px 12px; break-inside: avoid; background: var(--carte); }
+.kanban .haut { display: flex; justify-content: space-between; font-size: 12px; color: var(--doux); }
+.kanban .code { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+.kanban .des { font-size: 13px; min-height: 34px; }
+.kanban .qte { font-size: 28px; font-weight: 800; }
+.kanban .bas { display: flex; justify-content: space-between; font-size: 12px; border-top: 1px dashed var(--trait); padding-top: 6px; margin-top: 6px; }
+.chargement { color: var(--doux); padding: 40px; text-align: center; }
+.erreur { color: var(--perte); }
+.vide { color: var(--doux); font-style: italic; }
+@media print {
+  header, .roles, .barre-outils, .pas-imprime { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .carte, .poste { box-shadow: none; break-inside: avoid; }
+  .kanban { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html" class="actif">Pilotage</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <div class="periode num" id="periode"></div>
+  <button onclick="window.print()">Imprimer</button>
+</header>
+
+<main>
+  <nav class="roles" id="roles"></nav>
+  <div id="contenu"><div class="chargement">Préparation des plans d'action…</div></div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CLE_PARAMS = "koob.parametres", CLE_MOI = "koob.approvisionneur", CLE_FAIT = "koob.suggestionsTraitees";
+const f0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const f1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const eur = v => f0.format(Math.round(v)) + " €";
+const keur = v => Math.abs(v) >= 10000 ? f0.format(Math.round(v / 1000)) + " k€" : eur(v);
+const pct = v => v == null ? "—" : f1.format(v * 100) + " %";
+const qte = v => v == null ? "—" : (Math.abs(v - Math.round(v)) < .05 ? f0.format(v) : f1.format(v));
+const date = s => s ? new Date(s + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : "—";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const ROLES = [
+  { id: "appro", titre: "Approvisionneur", detail: "mes commandes du jour" },
+  { id: "manager", titre: "Manager appro", detail: "tous les portefeuilles" },
+  { id: "atelier", titre: "Logisticien · magasinier", detail: "bord de ligne et goulots" },
+  { id: "cariste", titre: "Cariste", detail: "tournées d'approvisionnement" },
+  { id: "operateur", titre: "Opérateur", detail: "cartes kanban du poste" },
+  { id: "direction", titre: "Direction · contrôle de gestion", detail: "cash, service, provisions" },
+];
+const LIBELLES = { URGENT: "Urgent", COMMANDER: "Commander", PLANIFIER: "Planifier", REPORTER: "Reporter / annuler", DORMANT: "Ne plus commander", RAS: "Rien à faire" };
+
+let parametres, appro, atelier, analyse, horizon = 10;
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+const post = (url, corps) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+const lire = (cle, defaut) => { try { const s = localStorage.getItem(cle); return s == null ? defaut : JSON.parse(s); } catch (_) { return defaut; } };
+const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch (_) {} };
+
+async function charger() {
+  parametres = lire(CLE_PARAMS, null) || await api("/api/analyse/parametres");
+  [appro, atelier, analyse] = await Promise.all([
+    post("/api/pilotage/appro?horizon=" + horizon, parametres),
+    post("/api/pilotage/atelier", parametres),
+    post("/api/analyse", parametres)]);
+  $("periode").textContent = "Données au " + new Date(appro.dateDonnees + "T00:00:00").toLocaleDateString("fr-FR");
+}
+
+function role() { const h = location.hash.slice(1); return ROLES.some(r => r.id === h) ? h : "appro"; }
+
+function afficher() {
+  const r = role();
+  $("roles").innerHTML = ROLES.map(x => `<a href="#${x.id}" class="${x.id === r ? "actif" : ""}"><b>${x.titre}</b><span>${x.detail}</span></a>`).join("");
+  const vues = { appro: vueAppro, manager: vueManager, atelier: vueAtelier, cariste: vueCariste, operateur: vueOperateur, direction: vueDirection };
+  $("contenu").innerHTML = vues[r]();
+  const installer = { appro: installerAppro, manager: installerManager, atelier: installerAtelier, operateur: installerOperateur, cariste: installerCariste };
+  installer[r]?.();
+}
+
+function noteOrganisation() {
+  return appro.organisationChargee ? "" : `<div class="note">Aucun référentiel d'organisation chargé : tous les articles sont « Non affecté ».
+    Chargez les portefeuilles et les postes depuis <a href="/donnees.html#organisation">Données &amp; mappings</a>.</div>`;
+}
+
+// ------------------------------------------------------------------ approvisionneur
+
+function moi() {
+  const noms = appro.portefeuilles.map(p => p.approvisionneur);
+  const m = lire(CLE_MOI, null);
+  return noms.includes(m) ? m : noms[0];
+}
+const cleFait = s => appro.dateDonnees + "|" + s.code + "|" + s.site;
+const faits = () => lire(CLE_FAIT, {});
+
+function vueAppro() {
+  const nom = moi();
+  const mes = appro.suggestions.filter(s => s.approvisionneur === nom);
+  const p = appro.portefeuilles.find(x => x.approvisionneur === nom);
+  const fait = faits();
+  const aPasser = mes.filter(s => ["URGENT", "COMMANDER", "PLANIFIER"].includes(s.action));
+  const parFournisseur = new Map();
+  aPasser.forEach(s => {
+    const f = s.fournisseur || "Fournisseur inconnu";
+    if (!parFournisseur.has(f)) parFournisseur.set(f, []);
+    parFournisseur.get(f).push(s);
+  });
+  const groupes = [...parFournisseur.entries()].sort((a, b) => urgence(a[1]) - urgence(b[1]) || b[1].length - a[1].length);
+  const reporter = mes.filter(s => s.action === "REPORTER");
+  const dormants = mes.filter(s => s.action === "DORMANT");
+  const options = appro.portefeuilles.map(x => `<option ${x.approvisionneur === nom ? "selected" : ""}>${esc(x.approvisionneur)}</option>`).join("");
+  return `${noteOrganisation()}
+  <div class="barre-outils">
+    <label>Portefeuille de <select id="moi">${options}</select></label>
+    <label>Horizon de regroupement <input type="number" id="horizon" min="1" max="60" value="${appro.horizonJours}"> jours ouvrés</label>
+    <button id="btnExportAppro">Exporter les commandes (CSV)</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi rouge"><div class="l">Urgent</div><div class="v num">${p.nbUrgent}</div><div class="d">sous le stock de sécurité</div></div>
+    <div class="kpi orange"><div class="l">À commander aujourd'hui</div><div class="v num">${p.nbCommander}</div><div class="d">${keur(p.valeurACommander)} avec les urgents</div></div>
+    <div class="kpi"><div class="l">À planifier sous ${appro.horizonJours} j</div><div class="v num">${p.nbPlanifier}</div><div class="d">à grouper par fournisseur</div></div>
+    <div class="kpi violet"><div class="l">À reporter / annuler</div><div class="v num">${p.nbReporter}</div><div class="d">${keur(reporter.reduce((t, s) => t + s.valeurAReporter, 0))} au-delà du maximum</div></div>
+    <div class="kpi ${p.tauxServiceObserve != null && p.tauxServiceObserve < p.tauxServiceVise ? "rouge" : "vert"}"><div class="l">Service obtenu / visé</div><div class="v num">${pct(p.tauxServiceObserve)}</div><div class="d">visé ${pct(p.tauxServiceVise)} · ${p.nbArticlesEnRupture} réf. en rupture</div></div>
+  </div>
+  <div class="note">koob ne connaît pas les commandes déjà en cours dans l'ERP : vérifiez-les avant de commander.
+    Les quantités sont des lots entiers, arrondis au conditionnement. Cochez une ligne quand elle est traitée.</div>
+  <div class="carte"><h2>Commandes à passer, regroupées par fournisseur</h2>
+    <p class="sous">Les besoins des ${appro.horizonJours} prochains jours ouvrés sont rapprochés de ceux du jour : un seul envoi, moins de frais de port, un fournisseur mieux chargé.</p>
+    ${groupes.length ? groupes.map(([f, l]) => blocFournisseur(f, l, fait)).join("") : `<p class="vide">Rien à commander dans l'horizon.</p>`}
+  </div>
+  <div class="carte"><h2>Commandes en cours à décaler ou annuler</h2>
+    <p class="sous">Stock déjà au-delà du maximum cible : toute réception supplémentaire immobilise de la trésorerie.</p>
+    ${tableSuggestions(reporter, fait, true)}
+  </div>
+  ${dormants.length ? `<div class="carte"><h2>Stocks dormants : ne plus commander</h2>${tableSuggestions(dormants, fait, true)}</div>` : ""}`;
+}
+const urgence = l => Math.min(...l.map(s => ["URGENT", "COMMANDER", "PLANIFIER"].indexOf(s.action)));
+
+function blocFournisseur(f, liste, fait) {
+  const total = liste.reduce((t, s) => t + s.valeur, 0);
+  const ponct = liste.find(s => s.tauxALHeure != null)?.tauxALHeure;
+  const aujourdhui = liste.filter(s => s.action !== "PLANIFIER").length;
+  return `<div class="fournisseur"><div class="tete"><h3>${esc(f)}</h3>
+    <span class="motif">${liste.length} ligne(s) dont ${aujourdhui} à passer aujourd'hui · ${eur(total)}${ponct != null ? " · à l'heure " + pct(ponct) : ""}
+    ${aujourdhui && aujourdhui < liste.length ? " · <b>avancez les lignes planifiées dans la même commande</b>" : ""}</span></div>
+    ${tableSuggestions(liste, fait, false)}</div>`;
+}
+
+function tableSuggestions(liste, fait, avecReport) {
+  if (!liste.length) return `<p class="vide">Aucune ligne.</p>`;
+  return `<table><thead><tr><th></th><th>Article</th><th>Action</th><th class="n">Stock</th><th class="n">Point de cde</th>
+    <th class="n">${avecReport ? "Au-delà du max" : "Quantité"}</th><th class="n">Valeur</th><th>Date</th><th>Pourquoi</th></tr></thead><tbody>
+    ${liste.map(s => `<tr class="${fait[cleFait(s)] ? "fait" : ""}">
+      <td><input type="checkbox" class="traite" data-cle="${esc(cleFait(s))}" ${fait[cleFait(s)] ? "checked" : ""} title="Traité"></td>
+      <td><b>${esc(s.code)}</b> <span class="motif">${esc(s.site)}</span><br><span class="motif">${esc(s.designation)}</span></td>
+      <td><span class="badge b-${s.action}">${LIBELLES[s.action]}</span></td>
+      <td class="n">${qte(s.stock)}</td><td class="n">${qte(s.pointCommande)}</td>
+      <td class="n">${avecReport ? qte(s.quantiteAReporter) : qte(s.quantite)} ${esc(s.unite)}</td>
+      <td class="n">${eur(avecReport ? s.valeurAReporter : s.valeur)}</td>
+      <td class="num">${date(s.dateCommande)}</td><td class="motif">${esc(s.motif)}</td></tr>`).join("")}
+    </tbody></table>`;
+}
+
+function installerAppro() {
+  $("moi").onchange = e => { ecrire(CLE_MOI, e.target.value); afficher(); };
+  $("horizon").onchange = async e => { horizon = Math.max(1, +e.target.value || 10); appro = await post("/api/pilotage/appro?horizon=" + horizon, parametres); afficher(); };
+  document.querySelectorAll(".traite").forEach(c => c.onchange = () => {
+    const f = faits(); c.checked ? f[c.dataset.cle] = true : delete f[c.dataset.cle]; ecrire(CLE_FAIT, f);
+    c.closest("tr").classList.toggle("fait", c.checked);
+  });
+  $("btnExportAppro").onclick = () => {
+    const nom = moi();
+    const lignes = appro.suggestions.filter(s => s.approvisionneur === nom && s.action !== "RAS");
+    telecharger("commandes-" + nom.replace(/\W+/g, "-") + ".csv",
+      [["Fournisseur", "Article", "Site", "Désignation", "Action", "Stock", "Point de commande", "Quantité", "Unité", "Valeur", "Date de commande", "Au-delà du max", "Motif"],
+       ...lignes.map(s => [s.fournisseur, s.code, s.site, s.designation, LIBELLES[s.action], s.stock, s.pointCommande, s.quantite, s.unite, s.valeur.toFixed(2), s.dateCommande, s.quantiteAReporter, s.motif])]);
+  };
+}
+
+function telecharger(nom, lignes) {
+  const csv = lignes.map(l => l.map(v => {
+    const t = typeof v === "number" ? String(Math.round(v * 1000) / 1000).replace(".", ",") : String(v ?? "");
+    return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = nom; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ------------------------------------------------------------------ manager
+
+function vueManager() {
+  const P = appro.portefeuilles;
+  const t = P.reduce((a, p) => ({ n: a.n + p.nbArticles, v: a.v + p.valeurStock, s: a.s + p.surstockValeur, d: a.d + p.dormantValeur,
+    u: a.u + p.nbUrgent, c: a.c + p.nbCommander, pl: a.pl + p.nbPlanifier, r: a.r + p.nbReporter, ch: a.ch + p.charge, g: a.g + p.gainAnnuel, ru: a.ru + p.nbArticlesEnRupture }),
+    { n: 0, v: 0, s: 0, d: 0, u: 0, c: 0, pl: 0, r: 0, ch: 0, g: 0, ru: 0 });
+  const chargeMoy = t.ch / Math.max(1, P.filter(p => p.approvisionneur !== "Non affecté").length);
+  const desequilibre = P.filter(p => p.approvisionneur !== "Non affecté" && p.charge > chargeMoy * 1.3);
+  const pire = [...P].filter(p => p.tauxServiceObserve != null).sort((a, b) => (a.tauxServiceObserve - a.tauxServiceVise) - (b.tauxServiceObserve - b.tauxServiceVise))[0];
+  return `${noteOrganisation()}
+  <div class="kpis">
+    <div class="kpi"><div class="l">Valeur du stock</div><div class="v num">${keur(t.v)}</div><div class="d">${t.n} articles · ${P.length} portefeuilles</div></div>
+    <div class="kpi rouge"><div class="l">Surstock</div><div class="v num">${keur(t.s)}</div><div class="d">au-delà du maximum cible</div></div>
+    <div class="kpi orange"><div class="l">Actions ouvertes</div><div class="v num">${t.ch}</div><div class="d">${t.u} urgentes · ${t.c} commandes · ${t.r} reports</div></div>
+    <div class="kpi vert"><div class="l">Gain annuel atteignable</div><div class="v num">${keur(t.g)}</div><div class="d">possession + passation</div></div>
+    <div class="kpi ${t.ru ? "rouge" : "vert"}"><div class="l">Références en rupture</div><div class="v num">${t.ru}</div><div class="d">sur la période analysée</div></div>
+  </div>
+  ${desequilibre.length || pire ? `<div class="note">${desequilibre.length ? `<b>Charge déséquilibrée :</b> ${desequilibre.map(p => esc(p.approvisionneur) + " (" + p.charge + " actions pour " + f0.format(chargeMoy) + " en moyenne)").join(", ")}. Réaffectez des familles ou des fournisseurs. ` : ""}
+    ${pire && pire.tauxServiceObserve < pire.tauxServiceVise ? `<b>Service :</b> le portefeuille de ${esc(pire.approvisionneur)} est le plus en retrait (${pct(pire.tauxServiceObserve)} obtenu pour ${pct(pire.tauxServiceVise)} visé) : priorité aux urgents et aux fournisseurs en retard.` : ""}</div>` : ""}
+  <div class="carte"><h2>Portefeuilles des approvisionneurs</h2><p class="sous">Cliquez une ligne pour ouvrir le portefeuille comme son approvisionneur le voit.</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>Approvisionneur</th><th class="n">Articles</th><th class="n">Stock</th><th class="n">Surstock</th><th class="n">Dormant</th>
+    <th class="n">Service obtenu</th><th class="n">visé</th><th class="n">En rupture</th><th class="n">Urgent</th><th class="n">Commander</th><th class="n">Planifier</th><th class="n">Reporter</th><th class="n">Charge</th><th class="n">Gain / an</th></tr></thead><tbody>
+    ${P.map(p => `<tr class="cliquable" data-appro="${esc(p.approvisionneur)}"><td><b>${esc(p.approvisionneur)}</b></td><td class="n">${p.nbArticles}</td><td class="n">${keur(p.valeurStock)}</td>
+      <td class="n">${keur(p.surstockValeur)}</td><td class="n">${keur(p.dormantValeur)}</td>
+      <td class="n" style="color:${p.tauxServiceObserve != null && p.tauxServiceObserve < p.tauxServiceVise ? "var(--perte)" : "var(--gain)"}">${pct(p.tauxServiceObserve)}</td><td class="n">${pct(p.tauxServiceVise)}</td>
+      <td class="n">${p.nbArticlesEnRupture}</td><td class="n">${p.nbUrgent}</td><td class="n">${p.nbCommander}</td><td class="n">${p.nbPlanifier}</td><td class="n">${p.nbReporter}</td>
+      <td class="n"><b>${p.charge}</b></td><td class="n">${keur(p.gainAnnuel)}</td></tr>`).join("")}
+    <tr class="total"><td>Total</td><td class="n">${t.n}</td><td class="n">${keur(t.v)}</td><td class="n">${keur(t.s)}</td><td class="n">${keur(t.d)}</td><td></td><td></td>
+      <td class="n">${t.ru}</td><td class="n">${t.u}</td><td class="n">${t.c}</td><td class="n">${t.pl}</td><td class="n">${t.r}</td><td class="n">${t.ch}</td><td class="n">${keur(t.g)}</td></tr>
+  </tbody></table></div></div>
+  <div class="carte"><h2>Fournisseurs à recadrer</h2><p class="sous">Fiabilité mesurée sur les réceptions : un fournisseur en retard oblige tous les portefeuilles à surstocker.</p>
+  ${analyse.fournisseurs.length ? `<table><thead><tr><th>Fournisseur</th><th class="n">Livraisons</th><th class="n">À l'heure</th><th class="n">Retard moyen</th><th class="n">Délai réel</th><th class="n">Délai ERP</th><th class="n">Stock de sécurité dû à l'aléa</th></tr></thead><tbody>
+    ${analyse.fournisseurs.slice(0, 8).map(f => `<tr><td>${esc(f.fournisseur)}</td><td class="n">${f.nbLivraisons}</td><td class="n">${pct(f.tauxALHeure)}</td><td class="n">${f.retardMoyenJours == null ? "—" : f1.format(f.retardMoyenJours) + " j"}</td>
+      <td class="n">${f1.format(f.delaiObserveJours)} j</td><td class="n">${f.delaiErpJours == null ? "—" : f1.format(f.delaiErpJours) + " j"}</td><td class="n">${keur(f.valeurStockSecuriteAlea)}</td></tr>`).join("")}
+  </tbody></table>` : `<p class="vide">Chargez les réceptions de commandes d'achat pour mesurer la ponctualité.</p>`}</div>`;
+}
+function installerManager() {
+  document.querySelectorAll("tr[data-appro]").forEach(tr => tr.onclick = () => { ecrire(CLE_MOI, tr.dataset.appro); location.hash = "appro"; });
+}
+
+// ------------------------------------------------------------------ atelier
+
+function vueAtelier() {
+  if (!atelier.postes.length) return noteOrganisation() + `<div class="carte"><p class="vide">Aucun poste de travail. Chargez-les depuis <a href="/donnees.html#organisation">Données &amp; mappings</a>.</p></div>`;
+  const g = atelier.postes.find(p => p.code === atelier.goulot);
+  return `<div class="goulot">${g ? `<b>Goulot : ${esc(g.libelle)}</b> — ${g.utilisation != null ? "chargé à " + pct(g.utilisation) : ""}${g.attenteJours != null ? ", " + f1.format(g.attenteJours) + " jour(s) de travail en attente devant lui" : ""}.
+      C'est lui qui fixe le débit de l'atelier : son bord de ligne passe en premier, l'amont se cale sur son rythme.` : "Renseignez capacité, charge et encours des postes pour repérer le goulot."}
+      ${atelier.nbArticlesSansPoste ? `<br><span class="motif">${atelier.nbArticlesSansPoste} article(s) consommé(s) sans poste affecté.</span>` : ""}</div>
+    <p class="sous">Chaque article est en double bac : un bac en consommation, un bac plein derrière. Un bac couvre la consommation entre deux tournées, en contenants entiers.
+      Quand la place manque, koob resserre les tournées ; modifiez les réglages d'un poste pour voir l'effet.</p>
+    <div class="postes">${atelier.postes.map(cartePoste).join("")}</div>`;
+}
+
+function cartePoste(p) {
+  const occ = p.emplacements ? p.emplacementsNecessaires / p.emplacements : null;
+  const classe = v => v == null ? "" : v > 1 ? "pleine" : v >= .85 ? "haute" : "";
+  const jauge = (libelle, v, texte) => `<div class="ligne-jauge"><span>${libelle}</span><div class="jauge ${classe(v)}"><div style="width:${v == null ? 0 : Math.min(100, v * 100)}%"></div></div><span class="num">${texte}</span></div>`;
+  return `<div class="poste ${p.statut}"><div class="tete"><h3>${esc(p.libelle)} <span class="motif">${esc(p.code)}</span></h3><span class="badge b-${p.statut}">${{ GOULOT: "Goulot", TENSION: "Sous tension", FLUIDE: "Fluide", INCONNU: "Capacité inconnue" }[p.statut]}</span></div>
+    ${jauge("Charge / capacité", p.utilisation, p.utilisation == null ? "—" : pct(p.utilisation))}
+    ${jauge("Place bord de ligne", occ, p.emplacements == null ? p.emplacementsNecessaires + " / ∞" : p.emplacementsNecessaires + " / " + p.emplacements)}
+    <div class="motif" style="margin-top:6px">Encours : ${p.encours == null ? "—" : qte(p.encours)}${p.attenteJours != null ? " · " + f1.format(p.attenteJours) + " j d'attente" : ""}
+      · Tournée toutes les <b>${f1.format(p.frequenceConseillee)} h</b>${p.frequenceConseillee !== p.frequenceHeures ? " (au lieu de " + f1.format(p.frequenceHeures) + " h)" : ""} · ${f1.format(p.tourneesJour)} tournées/jour · ${f1.format(p.contenantsJour)} contenants/jour</div>
+    ${p.recommandations.length ? `<ul>${p.recommandations.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+    <details class="pas-imprime"><summary>Régler le poste</summary>
+      <div class="reglages" data-poste="${esc(p.code)}">
+        <label>Emplacements bord de ligne<input type="number" min="0" data-champ="emplacements" value="${p.emplacements ?? ""}" placeholder="illimité"></label>
+        <label>Tournée toutes les (h)<input type="number" min="0.5" step="0.5" data-champ="frequenceHeures" value="${p.frequenceHeures}"></label>
+        <label>Heures d'ouverture / jour<input type="number" min="1" step="0.5" data-champ="heuresJour" value="${p.heuresJour}"></label>
+        <label>Capacité / jour<input type="number" min="0" data-champ="capaciteJour" value="${p.capaciteJour ?? ""}"></label>
+        <label>Charge / jour<input type="number" min="0" data-champ="chargeJour" value="${p.chargeJour ?? ""}"></label>
+        <label>Encours<input type="number" min="0" data-champ="encours" value="${p.encours ?? ""}"></label>
+      </div><button class="primaire enregistrer-poste" data-poste="${esc(p.code)}" data-libelle="${esc(p.libelle)}">Recalculer</button></details>
+    <details><summary>${p.articles.length} article(s) en bord de ligne</summary>
+      <table class="mini"><thead><tr><th>Article</th><th class="n">Conso/j</th><th class="n">Condit.</th><th class="n">Bac</th><th class="n">Contenants</th><th class="n">Lot fournisseur</th><th>Magasin</th></tr></thead><tbody>
+      ${p.articles.map(a => `<tr><td><b>${esc(a.code)}</b> <span class="motif">${esc(a.segment)}</span><br><span class="motif">${esc(a.designation)}</span></td>
+        <td class="n">${qte(a.consommationJour)}</td>
+        <td class="n"><input type="number" min="0" class="cond" data-code="${esc(a.code)}" data-site="${esc(a.site)}" data-poste="${esc(p.code)}" data-emplacement="${esc(a.emplacementMagasin ?? "")}" value="${a.conditionnementConnu ? a.conditionnement : ""}" placeholder="?" style="width:70px"></td>
+        <td class="n">${qte(a.quantiteBac)} ${esc(a.unite)}<br><span class="motif">${a.contenantsParBac} cont.</span></td>
+        <td class="n">${a.contenants}</td>
+        <td class="n">${a.lotAppro == null ? "—" : qte(a.lotAppro)}${a.lotCoherent != null ? `<br><span style="color:var(--alerte)">→ ${qte(a.lotCoherent)}</span>` : ""}</td>
+        <td>${esc(a.emplacementMagasin ?? "—")}</td></tr>`).join("")}
+      </tbody></table></details></div>`;
+}
+
+function installerAtelier() {
+  document.querySelectorAll(".enregistrer-poste").forEach(b => b.onclick = async () => {
+    const champs = {};
+    document.querySelectorAll(`.reglages[data-poste="${CSS.escape(b.dataset.poste)}"] input`).forEach(i => champs[i.dataset.champ] = i.value === "" ? null : +i.value);
+    b.disabled = true;
+    try {
+      await api("/api/organisation/poste", { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: b.dataset.poste, libelle: b.dataset.libelle, ...champs }) });
+      atelier = await post("/api/pilotage/atelier", parametres);
+      afficher();
+    } catch (e) { alert(e.message); b.disabled = false; }
+  });
+  document.querySelectorAll("input.cond").forEach(i => i.onchange = async () => {
+    const org = await api("/api/organisation");
+    const actuelle = org.affectations.find(a => a.code === i.dataset.code && a.site === i.dataset.site) || {};
+    try {
+      await api("/api/organisation/affectation", { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...actuelle, code: i.dataset.code, site: i.dataset.site, poste: i.dataset.poste,
+          conditionnement: i.value === "" ? null : +i.value }) });
+      [atelier, appro] = await Promise.all([post("/api/pilotage/atelier", parametres), post("/api/pilotage/appro?horizon=" + horizon, parametres)]);
+      afficher();
+    } catch (e) { alert(e.message); }
+  });
+}
+
+// ------------------------------------------------------------------ cariste
+
+function vueCariste() {
+  if (!atelier.postes.length) return vueAtelier();
+  const tournees = atelier.postes.filter(p => p.articles.length);
+  return `<div class="barre-outils"><span class="motif">${f1.format(atelier.contenantsJour)} contenants à déplacer par jour entre le magasin et les postes.
+    Le goulot est servi en premier ; dans chaque tournée, les prélèvements suivent l'ordre des allées.</span></div>
+    ${tournees.map(p => {
+      const lignes = p.articles.filter(a => a.contenantsJour > 0).map(a => ({ ...a, parTournee: Math.max(1, Math.ceil(a.contenantsJour / p.tourneesJour - 1e-9)) }))
+        .sort((x, y) => String(x.emplacementMagasin ?? "~").localeCompare(String(y.emplacementMagasin ?? "~"), "fr", { numeric: true }));
+      const total = lignes.reduce((t, a) => t + a.contenantsJour / p.tourneesJour, 0);
+      return `<div class="carte"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2>${p.code === atelier.goulot ? "① " : ""}Tournée ${esc(p.libelle)}</h2>
+        <span class="badge b-${p.statut}">toutes les ${f1.format(p.frequenceConseillee)} h · ${f1.format(p.tourneesJour)} par jour</span></div>
+        <p class="sous">Environ ${f1.format(total)} contenant(s) par tournée. Ne remplacez que les bacs vides : un bac vide = un bac plein à rapporter.</p>
+        <table class="mini"><thead><tr><th style="width:28px"></th><th>Emplacement magasin</th><th>Article</th><th class="n">Bac de</th><th class="n">Bacs vides attendus / tournée</th><th class="n">Stock magasin</th></tr></thead><tbody>
+        ${lignes.map(a => `<tr><td>☐</td><td><b>${esc(a.emplacementMagasin ?? "à définir")}</b></td><td>${esc(a.code)} <span class="motif">${esc(a.designation)}</span></td>
+          <td class="n">${qte(a.quantiteBac)} ${esc(a.unite)}</td><td class="n">≤ ${a.parTournee}</td>
+          <td class="n" style="${a.stockMagasin < a.quantiteBac ? "color:var(--perte);font-weight:700" : ""}">${qte(a.stockMagasin)}${a.stockMagasin < a.quantiteBac ? " ⚠" : ""}</td></tr>`).join("")}
+        </tbody></table></div>`;
+    }).join("")}`;
+}
+function installerCariste() {}
+
+// ------------------------------------------------------------------ opérateur
+
+function vueOperateur() {
+  if (!atelier.postes.length) return vueAtelier();
+  const postes = atelier.postes.filter(p => p.articles.length);
+  const choisi = postes.find(p => p.code === lire("koob.poste", null)) || postes[0];
+  return `<div class="barre-outils"><label>Mon poste <select id="poste">${postes.map(p => `<option value="${esc(p.code)}" ${p === choisi ? "selected" : ""}>${esc(p.libelle)}</option>`).join("")}</select></label>
+    <span class="motif">Une carte par bac : posez-la sur le dessus. Quand le bac est vide, déposez la carte dans la boîte kanban ; le cariste rapporte un bac plein à la tournée suivante.</span></div>
+    <div class="cartes-kanban">${choisi.articles.flatMap(a => [1, 2].map(n => `<div class="kanban">
+      <div class="haut"><span>${esc(choisi.libelle)}</span><span>Bac ${n}/2</span></div>
+      <div class="code">${esc(a.code)}</div><div class="des">${esc(a.designation)}</div>
+      <div class="qte num">${qte(a.quantiteBac)} <span style="font-size:14px">${esc(a.unite)}</span></div>
+      <div class="motif">${a.contenantsParBac} × ${qte(a.conditionnement)} ${esc(a.unite)}${a.conditionnementConnu ? "" : " (conditionnement à confirmer)"}</div>
+      <div class="bas"><span>Magasin : <b>${esc(a.emplacementMagasin ?? "—")}</b></span><span>Tournée ${f1.format(choisi.frequenceConseillee)} h</span></div></div>`)).join("")}</div>`;
+}
+function installerOperateur() { $("poste").onchange = e => { ecrire("koob.poste", e.target.value); afficher(); }; }
+
+// ------------------------------------------------------------------ direction & contrôle de gestion
+
+function vueDirection() {
+  const s = analyse.synthese;
+  const parFamille = new Map();
+  analyse.articles.forEach(a => {
+    const f = parFamille.get(a.famille) || { famille: a.famille, stock: 0, conso: 0, surstock: 0, dormant: 0, gain: 0, n: 0, ruptures: 0 };
+    const v = Math.max(0, a.stockFinal) * a.prix;
+    f.stock += v; f.conso += a.valeurConsommationAnnuelle; f.surstock += a.gains.surstockValeur; f.dormant += a.gains.dormant ? v : 0;
+    f.gain += a.gains.gainAnnuel; f.n++; f.ruptures += a.cyclesEnRupture > 0 ? 1 : 0;
+    parFamille.set(a.famille, f);
+  });
+  const familles = [...parFamille.values()].sort((a, b) => b.stock - a.stock);
+  const conso = familles.reduce((t, f) => t + f.conso, 0);
+  const rotation = s.valeurStockActuel > 0 ? conso / s.valeurStockActuel : null;
+  const tauxPossession = parametres.tauxPossession ?? 0.2;
+  return `<div class="kpis">
+    <div class="kpi"><div class="l">Valeur du stock</div><div class="v num">${keur(s.valeurStockActuel)}</div><div class="d">${rotation ? "rotation " + f1.format(rotation) + " fois/an · " + f0.format(365 / rotation) + " j de couverture" : ""}</div></div>
+    <div class="kpi vert"><div class="l">Trésorerie libérable</div><div class="v num">${keur(s.surstockValeur)}</div><div class="d">surstock à résorber, sans dégrader le service</div></div>
+    <div class="kpi vert"><div class="l">Gain annuel</div><div class="v num">${keur(s.gainAnnuel)}</div><div class="d">coût total ${keur(s.coutTotalActuel)} → ${keur(s.coutTotalCible)}</div></div>
+    <div class="kpi violet"><div class="l">Provision à examiner</div><div class="v num">${keur(s.stockDormantValeur)}</div><div class="d">${s.nbArticlesDormants} articles sans sortie sur la période</div></div>
+    <div class="kpi ${s.tauxServiceObserveGlobal != null && s.tauxServiceObserveGlobal < s.tauxServiceGlobal ? "rouge" : "vert"}"><div class="l">Service obtenu → visé</div><div class="v num">${pct(s.tauxServiceObserveGlobal)}</div><div class="d">cible ${pct(s.tauxServiceGlobal)}</div></div>
+  </div>
+  <div class="carte"><h2>Ce que coûte le stock, famille par famille</h2>
+    <p class="sous">Coût de possession à ${pct(tauxPossession)} par an (capital, stockage, assurance, obsolescence). Couverture = stock / consommation annuelle × 365.</p>
+    <table><thead><tr><th>Famille</th><th class="n">Articles</th><th class="n">Stock</th><th class="n">Couverture</th><th class="n">Coût de possession / an</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Réf. en rupture</th><th class="n">Gain / an</th></tr></thead><tbody>
+    ${familles.map(f => `<tr><td><b>${esc(f.famille)}</b></td><td class="n">${f.n}</td><td class="n">${keur(f.stock)}</td><td class="n">${f.conso > 0 ? f0.format(f.stock / f.conso * 365) + " j" : "—"}</td>
+      <td class="n">${keur(f.stock * tauxPossession)}</td><td class="n">${keur(f.surstock)}</td><td class="n">${keur(f.dormant)}</td><td class="n">${f.ruptures}</td><td class="n">${keur(f.gain)}</td></tr>`).join("")}
+    <tr class="total"><td>Total</td><td class="n">${analyse.articles.length}</td><td class="n">${keur(s.valeurStockActuel)}</td><td class="n">${conso > 0 ? f0.format(s.valeurStockActuel / conso * 365) + " j" : "—"}</td>
+      <td class="n">${keur(s.valeurStockActuel * tauxPossession)}</td><td class="n">${keur(s.surstockValeur)}</td><td class="n">${keur(s.stockDormantValeur)}</td><td class="n">${familles.reduce((t, f) => t + f.ruptures, 0)}</td><td class="n">${keur(s.gainAnnuel)}</td></tr>
+    </tbody></table></div>
+  <div class="carte"><h2>Lecture pour le comité de direction</h2><ul>
+    <li><b>Cash :</b> ${keur(s.surstockValeur)} immobilisés au-delà du besoin ; les résorber en ne recommandant pas libère cette trésorerie en quelques mois, sans investissement.</li>
+    <li><b>Service :</b> ${s.tauxServiceObserveGlobal != null ? `${pct(s.tauxServiceObserveGlobal)} des réapprovisionnements arrivent avant la rupture, pour ${pct(s.tauxServiceGlobal)} visés` : "le service obtenu n'est pas mesurable sans stock actuel dans l'extraction"} : le problème n'est pas le niveau de stock mais sa répartition (trop sur certains articles, pas assez sur d'autres).</li>
+    <li><b>Atelier :</b> ${atelier.goulot ? `le goulot est ${esc(atelier.postes.find(p => p.code === atelier.goulot)?.libelle)} ; chaque heure qu'il perd faute de composants est perdue pour toute l'usine` : "capacités des postes non renseignées"}.</li>
+    <li><b>Contrôle de gestion :</b> ${keur(s.stockDormantValeur)} sans mouvement sur la période justifient un examen de dépréciation ; le coût de possession pris en compte est de ${pct(tauxPossession)}, à aligner sur votre coût du capital.</li>
+    <li><b>Organisation :</b> ${appro.portefeuilles.length} portefeuille(s), ${appro.suggestions.filter(x => x.action === "URGENT").length} urgence(s) aujourd'hui. <a href="#manager">Voir les portefeuilles</a>.</li>
+  </ul></div>`;
+}
+
+window.addEventListener("hashchange", afficher);
+charger().then(afficher).catch(e => {
+  $("contenu").innerHTML = `<div class="carte"><p class="erreur">${esc(e.message)}</p><p><a href="/import.html">Importer des données</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a>.</p></div>`;
+});
+</script>
+</body>
+</html>

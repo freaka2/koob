@@ -5,6 +5,7 @@ import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.ResumeImport;
 import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
+import com.koob.domaine.port.entrant.GererOrganisation;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,11 +27,16 @@ public class ImportControleur {
     private static final String EXEMPLE_ARTICLES = "exemples/sap/articles.csv";
     private static final String EXEMPLE_MOUVEMENTS = "exemples/sap/mouvements-mb51.csv";
     private static final String EXEMPLE_RECEPTIONS = "exemples/sap/receptions-achats.csv";
+    private static final String EXEMPLE_AFFECTATIONS = "exemples/sap/affectations.csv";
+    private static final String EXEMPLE_POSTES = "exemples/sap/postes.csv";
 
     private final ImporterExtraction importerExtraction;
     private final ImporterReceptions importerReceptions;
+    private final GererOrganisation organisation;
 
-    public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions) {
+    public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
+                            GererOrganisation organisation) {
+        this.organisation = organisation;
         this.importerReceptions = importerReceptions;
         this.importerExtraction = importerExtraction;
     }
@@ -60,6 +66,12 @@ public class ImportControleur {
         // Réceptions de commandes d'achat de l'exemple : délais réels et ponctualité des fournisseurs
         try (InputStream r = new ClassPathResource(EXEMPLE_RECEPTIONS).getInputStream()) {
             importerReceptions.importer(new FichierExtraction(NatureFichier.RECEPTIONS, "receptions-achats.csv", r), null);
+        }
+        // Organisation de l'exemple : trois approvisionneurs, six postes de travail
+        try (InputStream p = new ClassPathResource(EXEMPLE_POSTES).getInputStream();
+             InputStream f = new ClassPathResource(EXEMPLE_AFFECTATIONS).getInputStream()) {
+            organisation.importerPostes(new FichierExtraction(NatureFichier.ORGANISATION, "postes.csv", p));
+            organisation.importerAffectations(new FichierExtraction(NatureFichier.ORGANISATION, "affectations.csv", f));
         }
         return resume;
     }

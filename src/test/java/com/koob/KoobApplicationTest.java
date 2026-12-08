@@ -21,7 +21,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** De bout en bout : jeu SAP d'exemple → mapping prédéfini → domaine → DuckDB → cube. */
-@SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings"})
+@SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
+        "koob.organisation.fichier=target/test-organisation.json"})
 class KoobApplicationTest {
 
     @Autowired

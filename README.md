@@ -89,6 +89,28 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
   sécurité imposé par l'irrégularité de chaque fournisseur.
 - Formules et hypothèses détaillées dans l'application (« Comment koob calcule-t-il ces chiffres ? »).
 
+## Pilotage par métier
+
+Page `/pilotage.html`, une vue par métier, à partir du référentiel d'organisation (`~/.koob/organisation.json`,
+conservé d'un import à l'autre, chargé depuis « Données & mappings » puis ajusté dans l'atelier) :
+
+- **Approvisionneur** : commandes du jour (urgentes, point de commande atteint) et à venir dans l'horizon,
+  regroupées par fournisseur ; commandes en cours à reporter ou annuler (stock au-delà du maximum) ; stocks dormants.
+  Quantités en lots entiers arrondis au conditionnement ; lignes cochées « traitées » ; export CSV.
+- **Manager appro** : tous les portefeuilles (stock, surstock, dormant, service obtenu / visé, charge d'actions),
+  déséquilibres de charge, fournisseurs à recadrer.
+- **Logisticien · magasinier** : bord de ligne en double bac par poste (bac = consommation entre deux tournées, en
+  contenants entiers) ; si la place manque, koob resserre les tournées par pas de 30 min ou signale le poste saturé ;
+  lots fournisseurs incohérents avec le conditionnement ; réglage du poste et du conditionnement en direct.
+- **Goulots** : utilisation = charge / capacité, attente = encours / débit (loi de Little) ; le poste le plus chargé
+  est le goulot, recommandations tambour-tampon-corde.
+- **Cariste** : tournées par poste, goulot en premier, prélèvements dans l'ordre des allées, alertes de stock magasin.
+- **Opérateur** : cartes kanban imprimables (deux par article).
+- **Direction · contrôle de gestion** : valeur, rotation et couverture, trésorerie libérable, gain annuel,
+  coût de possession par famille, stock dormant à examiner pour dépréciation.
+
+Limite : koob ne connaît pas les commandes d'achat en cours ; l'approvisionneur les vérifie avant de commander.
+
 ## API
 
 | Méthode | Chemin | Description |
@@ -106,3 +128,8 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
 | GET | `/api/receptions/champs` | colonnes attendues pour les réceptions de commandes d'achat |
 | POST | `/api/receptions/apercu` | multipart `fichier` : en-têtes, premières lignes, colonnes reconnues |
 | POST | `/api/receptions` | multipart `fichier` (+ un paramètre par champ, ex. `ARTICLE=Code produit`, sinon reconnaissance automatique) |
+| GET | `/api/organisation` | référentiel : affectations des articles et postes de travail |
+| POST | `/api/organisation/affectations` · `/postes` | multipart `fichier` : remplace les affectations ou les postes |
+| PUT | `/api/organisation/poste` · `/affectation` | ajuste un poste ou l'affectation d'un article |
+| POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
+| POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |

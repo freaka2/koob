@@ -79,36 +79,11 @@ public final class ServiceAnalyse implements AnalyserStocks {
         long delai = Math.round(a.delaiOuvres() * 7 / 5);
         double lot = a.cible().tailleLot() == null ? 0 : a.cible().tailleLot();
 
-        // Simulation de la politique cible sur la consommation réelle : commande d'un lot dès que
-        // la position (stock + commandes en cours) atteint le point de commande, livraison après le délai.
-        List<CourbeStock.Point> points = new ArrayList<>();
-        List<double[]> enCours = new ArrayList<>();
-        double stock = a.stockMaxCible();
-        int ruptures = 0;
-        for (LocalDate d = calcul.du; !d.isAfter(calcul.au); d = d.plusDays(1)) {
-            long jour = d.toEpochDay();
-            double arrive = 0;
-            for (var it = enCours.iterator(); it.hasNext(); ) {
-                double[] commande = it.next();
-                if (commande[0] <= jour) {
-                    arrive += commande[1];
-                    it.remove();
-                }
-            }
-            stock += arrive - h.consoParJour.getOrDefault(d, 0.0);
-            if (stock < -EPSILON) {
-                ruptures++;
-                stock = 0;
-            }
-            double position = stock + enCours.stream().mapToDouble(c -> c[1]).sum();
-            while (lot > 0 && position <= a.pointCommande()) {
-                enCours.add(new double[]{jour + delai, lot});
-                position += lot;
-            }
-            points.add(new CourbeStock.Point(d, Math.max(0, h.niveau(d)), stock));
-        }
-        return new CourbeStock(cle.code(), cle.site(), points, a.cible().stockSecurite(), a.pointCommande(),
-                a.stockMaxCible(), ruptures);
+        // Simulation de la politique cible sur la consommation réelle, avec le délai retenu par l'analyse
+        SimulationPolitique.Resultat sim = SimulationPolitique.simuler(h, calcul.du, calcul.au, a.pointCommande(), lot,
+                a.stockMaxCible(), List.of(delai), true);
+        return new CourbeStock(cle.code(), cle.site(), sim.points(), a.cible().stockSecurite(), a.pointCommande(),
+                a.stockMaxCible(), sim.joursEnRupture());
     }
 
     /** État intermédiaire partagé par l'analyse et la courbe d'un article. */

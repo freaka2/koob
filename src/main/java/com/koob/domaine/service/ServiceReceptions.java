@@ -164,7 +164,7 @@ public final class ServiceReceptions implements ImporterReceptions {
     }
 
     /** Le code tel quel, ou sans ses zéros de tête (codes SAP sur 18 chiffres) ; nul s'il est inconnu. */
-    private static String codeConnu(String code, Map<String, List<String>> sitesParCode) {
+    static String codeConnu(String code, Map<String, List<String>> sitesParCode) {
         if (code == null) {
             return null;
         }

@@ -7,5 +7,7 @@ public enum NatureFichier {
     /** Mouvements de stock (SAP : MB51 / MSEG). */
     MOUVEMENTS,
     /** Réceptions de commandes d'achat, facultatives (SAP : EKKO / EKPO / EKET / EKBE). */
-    RECEPTIONS
+    RECEPTIONS,
+    /** Référentiel de l'organisation : affectations des articles, postes de travail. */
+    ORGANISATION
 }

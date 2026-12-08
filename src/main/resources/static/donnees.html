@@ -38,7 +38,7 @@
 </head>
 <body>
 <main>
-  <p style="margin:0 0 8px"><a href="/" style="color:var(--accent)">← Tableau de bord</a> · <a href="/import.html" style="color:var(--accent)">Assistant d'import guidé</a></p>
+  <p style="margin:0 0 8px"><a href="/" style="color:var(--accent)">← Tableau de bord</a> · <a href="/pilotage.html" style="color:var(--accent)">Pilotage</a> · <a href="/import.html" style="color:var(--accent)">Assistant d'import guidé</a></p>
   <h1>koob · Données</h1>
   <p class="sous-titre">Import des extractions, mappings vers le modèle interne et exploration du cube</p>
 
@@ -74,6 +74,24 @@
     </div>
     <div class="tableau" style="margin-top:10px"><table id="colonnesReceptions"></table></div>
     <p id="bilanReceptions"></p>
+  </section>
+
+  <section id="organisation">
+    <h2>Organisation : portefeuilles et postes de travail <span class="aide">(facultatif)</span></h2>
+    <p class="aide" style="font-size:13px;max-width:900px">Deux fichiers qui donnent à chaque métier sa vue dans <a href="/pilotage.html">Pilotage</a>.
+      Ce référentiel est conservé d'un import de données à l'autre et se règle ensuite directement dans l'atelier.</p>
+    <p class="aide" style="font-size:13px;max-width:900px"><b>Affectations</b> (une ligne par article, à importer après les articles) :
+      article, site, approvisionneur, poste de travail consommateur, conditionnement (quantité par contenant), emplacement magasin.
+      SAP : gestionnaire MRP (MARC-DISPO), poste de travail de la gamme ou zone d'approvisionnement PSA, quantité par UC (PKHD), emplacement (LGPLA).
+      Modèle : <a href="/modeles/koob-affectations.csv" download>affectations.csv</a>.</p>
+    <div class="ligne"><label>Fichier <input type="file" id="fichierAffectations"></label>
+      <button id="importerAffectations" disabled>Importer les affectations</button></div>
+    <p class="aide" style="font-size:13px;max-width:900px;margin-top:14px"><b>Postes de travail</b> (une ligne par poste) : emplacements disponibles en bord de ligne,
+      fréquence des tournées (h), heures d'ouverture par jour, capacité et charge par jour, encours au poste (même unité pour ces trois-là : pièces, OF ou heures).
+      Toutes les colonnes sauf le poste sont facultatives. Modèle : <a href="/modeles/koob-postes.csv" download>postes.csv</a>.</p>
+    <div class="ligne"><label>Fichier <input type="file" id="fichierPostes"></label>
+      <button id="importerPostes" disabled>Importer les postes</button></div>
+    <p id="bilanOrganisation"></p>
   </section>
 
   <section>
@@ -442,6 +460,24 @@ $("importerReceptions").onclick = async () => {
   $("importerReceptions").disabled = false;
 };
 
+
+/* ---------- Organisation ---------- */
+for (const [fichier, bouton, url] of [["fichierAffectations", "importerAffectations", "/api/organisation/affectations"],
+                                      ["fichierPostes", "importerPostes", "/api/organisation/postes"]]) {
+  $(fichier).onchange = () => { $(bouton).disabled = !$(fichier).files.length; };
+  $(bouton).onclick = async () => {
+    const donnees = new FormData(); donnees.append("fichier", $(fichier).files[0]);
+    $(bouton).disabled = true;
+    try {
+      const b = await appel(url, { method: "POST", body: donnees });
+      $("bilanOrganisation").className = "";
+      $("bilanOrganisation").innerHTML = `Référentiel à jour : ${nf.format(b.nbAffectations)} article(s) affecté(s), ${b.nbApprovisionneurs} approvisionneur(s), ${b.nbPostes} poste(s), ${b.nbRejets} rejet(s).`
+        + (b.rejets.length ? " Premier rejet : " + esc(b.rejets[0].motif) + "." : "")
+        + ' <a href="/pilotage.html">Ouvrir le pilotage →</a>';
+    } catch (e) { $("bilanOrganisation").className = "erreur"; $("bilanOrganisation").textContent = e.message; }
+    $(bouton).disabled = false;
+  };
+}
 /* ---------- Démarrage ---------- */
 (async () => {
   modele = await appel("/api/modele-interne");
