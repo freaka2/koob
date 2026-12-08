@@ -47,6 +47,9 @@ class KoobApplicationTest {
     ScenarioControleur scenarios;
 
     @Autowired
+    com.koob.api.rest.ReseauControleur reseau;
+
+    @Autowired
     DecisionControleur decisions;
 
     @Test
@@ -108,5 +111,21 @@ class KoobApplicationTest {
         var mesure = decisions.mesurer(decision.id());
         assertThat(mesure.nbLignes()).isEqualTo(15);
         assertThat(mesure.nbVerifiablesErp()).isPositive(); // l'exemple SAP porte stock de sécurité et taille de lot
+    }
+
+    @Test
+    void diagnostique_le_reseau_et_dimensionne_les_surfaces_de_l_exemple() throws Exception {
+        imports.importerExemple();
+
+        var diagnostic = reseau.diagnostiquer(null);
+        assertThat(diagnostic.sites()).hasSize(2);
+        assertThat(diagnostic.mutualisation().nbArticles()).isPositive();
+        assertThat(diagnostic.mutualisation().gainStockMoyenValeur()).isPositive();
+
+        var surfaces = reseau.dimensionner(new com.koob.api.rest.ReseauControleur.DemandeSurfaces(null, null));
+        // Le conditionnement vient des colonnes « Qté par palette » et « Volume unitaire » de l'exemple.
+        assertThat(surfaces.total().nbNonDimensionnes()).isBetween(1, 40);
+        assertThat(surfaces.total().positionsActuelles()).isPositive();
+        assertThat(surfaces.total().surfaceCible()).isLessThan(surfaces.total().surfaceActuelle());
     }
 }

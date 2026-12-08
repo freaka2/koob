@@ -14,6 +14,8 @@
     "ARTICLE_DELAI": { "colonne": "Délai de livraison prévu" },
     "ARTICLE_STOCK_SECURITE": { "colonne": "Stock de sécurité" },
     "ARTICLE_TAILLE_LOT": { "colonne": "Taille de lot fixe" },
+    "ARTICLE_QTE_PALETTE": { "colonne": "Qté par palette" },
+    "ARTICLE_VOLUME": { "colonne": "Volume unitaire" },
     "MOUVEMENT_ARTICLE": { "colonne": "Article" },
     "MOUVEMENT_SITE": { "colonne": "Division" },
     "MOUVEMENT_MAGASIN": { "colonne": "Magasin" },

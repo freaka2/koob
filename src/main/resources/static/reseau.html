@@ -101,7 +101,83 @@ function afficher() {
       </table></div>
       ${m.articles.length > 20 ? `<p class="petit-texte">20 premières références sur ${m.articles.length}, par gain décroissant.</p>` : ""}`
       : `<p class="vide">Aucune référence n'est consommée sur plusieurs sites.</p>`}
+    </section>
+
+    <section class="carte">
+      <div class="entete"><div><h2>Emplacements et surfaces</h2>
+        <p class="sous" style="margin:0">Stock converti en positions palettes (quantité par palette, ou volume unitaire) puis en m² au sol.
+          L'existant est compté en magasin ; la cible répartit chaque référence entre magasin et bord de ligne selon la politique de son segment.</p></div></div>
+      <form class="form" id="formSurfaces" onsubmit="return false">
+        <div class="grille" style="grid-template-columns: repeat(7, 1fr)">
+          <label>Base <select id="sfBase">${options({ STOCK_MAX: "Stock maximum (dédiés)", STOCK_MOYEN: "Stock moyen (banalisés)" })}</select></label>
+          <label>Volume palette (l) <input id="sfVolume" type="number" step="any"></label>
+          <label>Remplissage (%) <input id="sfRemplissage" type="number" step="any"></label>
+          <label>m² sol / position <input id="sfSol" type="number" step="any"></label>
+          <label>Niveaux magasin <input id="sfNivMag" type="number" min="1"></label>
+          <label>Niveaux bord de ligne <input id="sfNivBdl" type="number" min="1"></label>
+          <label>Coût €/m²/an <input id="sfCout" type="number" step="any"></label>
+        </div>
+        <div class="actions" style="margin-top:10px"><button id="btnSurfaces">Recalculer les surfaces</button><span id="erreurSurfaces" class="erreur"></span></div>
+      </form>
+      <div id="surfaces" class="doux" style="margin-top:14px">Calcul…</div>
     </section>`;
+  initialiserSurfaces();
+}
+
+const CLE_SURFACES = "koob.surfaces";
+const CHAMPS_SURFACES = { sfVolume: ["volumePaletteLitres", 1], sfRemplissage: ["tauxRemplissage", 100], sfSol: ["surfaceParPositionSol", 1],
+  sfNivMag: ["niveauxMagasin", 1], sfNivBdl: ["niveauxBordDeLigne", 1], sfCout: ["coutM2An", 1] };
+
+async function initialiserSurfaces() {
+  let h = null;
+  try { h = JSON.parse(localStorage.getItem(CLE_SURFACES)); } catch (_) {}
+  if (!h) h = await api("/api/reseau/surfaces/parametres");
+  $("sfBase").value = h.base;
+  for (const [id, [cle, facteur]] of Object.entries(CHAMPS_SURFACES)) $(id).value = +(h[cle] * facteur).toFixed(4);
+  $("btnSurfaces").onclick = () => calculerSurfaces(lireSurfaces());
+  calculerSurfaces(h);
+}
+
+function lireSurfaces() {
+  const h = { base: $("sfBase").value };
+  for (const [id, [cle, facteur]] of Object.entries(CHAMPS_SURFACES)) h[cle] = Number($(id).value) / facteur;
+  return h;
+}
+
+async function calculerSurfaces(h) {
+  $("erreurSurfaces").textContent = "";
+  try {
+    const r = await envoyer("/api/reseau/surfaces", "POST", { parametres, surfaces: h });
+    try { localStorage.setItem(CLE_SURFACES, JSON.stringify(h)); } catch (_) {}
+    afficherSurfaces(r);
+  } catch (e) { $("erreurSurfaces").textContent = e.message; }
+}
+
+function afficherSurfaces(r) {
+  const m2 = v => fmt0.format(v) + " m²";
+  const ligne = (s, total) => `<tr class="${total ? "total" : ""}">
+    <td>${total ? "Total" : "<b>" + esc(s.site) + "</b>"}</td>
+    <td class="d num">${fmt0.format(s.positionsActuelles)}</td><td class="d num">${m2(s.surfaceActuelle)}</td>
+    <td class="d num">${fmt0.format(s.positionsMagasinCible)}</td><td class="d num">${m2(s.surfaceMagasinCible)}</td>
+    <td class="d num">${fmt1.format(s.positionsBordDeLigneCible)}</td><td class="d num">${m2(s.surfaceBordDeLigneCible)}</td>
+    <td class="d num"><b>${m2(s.surfaceMagasinCible + s.surfaceBordDeLigneCible)}</b></td>
+    <td class="d num">${s.nbNonDimensionnes ? `<span class="perte">${s.nbNonDimensionnes}</span> <span class="petit-texte">(${euros(s.valeurNonDimensionnee)})</span>` : "0"}</td></tr>`;
+  const t = r.total;
+  const libere = t.surfaceActuelle - (t.surfaceMagasinCible + t.surfaceBordDeLigneCible);
+  $("surfaces").className = "";
+  $("surfaces").innerHTML = `
+    <div class="cases">
+      <div><small>Surface de stockage actuelle</small><b class="num">${m2(t.surfaceActuelle)}</b><small>${fmt0.format(t.positionsActuelles)} positions palettes</small></div>
+      <div><small>Surface cible</small><b class="num">${m2(t.surfaceMagasinCible + t.surfaceBordDeLigneCible)}</b><small>dont bord de ligne ${m2(t.surfaceBordDeLigneCible)}</small></div>
+      <div><small>Surface libérée</small><b class="num ${libere >= 0 ? "gain" : "perte"}">${m2(libere)}</b></div>
+      <div><small>Économie annuelle</small><b class="num ${r.gainSurfaceAn >= 0 ? "gain" : "perte"}">${euros(r.gainSurfaceAn)}/an</b></div>
+    </div>
+    ${t.nbNonDimensionnes ? `<p class="alerte">${t.nbNonDimensionnes} référence(s) sans quantité par palette ni volume (${euros(t.valeurNonDimensionnee)} de stock) ne sont pas comptées : complétez ces données dans l'ERP et ajoutez-les au mapping.</p>` : ""}
+    <div class="defile"><table>
+      <thead><tr><th>Site</th><th class="d">Positions actuelles</th><th class="d">Surface actuelle</th><th class="d">Positions magasin cible</th>
+        <th class="d">Surface magasin</th><th class="d">Équiv. palettes bord de ligne</th><th class="d">Surface bord de ligne</th><th class="d">Surface cible</th><th class="d">Non dimensionnées</th></tr></thead>
+      <tbody>${r.sites.map(s => ligne(s, false)).join("")}${r.sites.length > 1 ? ligne(t, true) : ""}</tbody>
+    </table></div>`;
 }
 
 function barresSites(sites) {

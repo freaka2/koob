@@ -6,6 +6,8 @@ import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.reseau.ArticleMutualise;
 import com.koob.domaine.modele.reseau.DiagnosticReseau;
+import com.koob.domaine.modele.reseau.Dimensionnement;
+import com.koob.domaine.modele.reseau.ParametresSurface;
 import com.koob.domaine.modele.reseau.IndicateursSite;
 import org.junit.jupiter.api.Test;
 
@@ -112,5 +114,38 @@ class ServiceReseauTest {
         assertThat(site1.couvertureJours()).isPositive();
         assertThat(site1.partTransferts()).isZero();
         assertThat(site2.partTransferts()).isCloseTo(1.0 / 26, within(1e-9));
+    }
+
+    @Test
+    void convertit_le_stock_en_positions_palettes_et_en_surface() {
+        // PAL : 100 par palette ; VOL : 2 l l'unité, palette utile 1 000 × 0,8 = 800 l ; INCONNU : rien.
+        articles.add(new Article("PAL", "1", "PAL", "PC", "F", BigDecimal.TEN, new BigDecimal("250"), 14, null, null,
+                new BigDecimal("100"), null));
+        articles.add(new Article("VOL", "1", "VOL", "PC", "F", BigDecimal.ONE, new BigDecimal("400"), 14, null, null,
+                null, new BigDecimal("2")));
+        articles.add(new Article("INCONNU", "1", "INCONNU", "PC", "F", BigDecimal.ONE, new BigDecimal("30"), 14, null, null));
+        demandeHebdo("PAL", "1", 50, 50);
+        demandeHebdo("VOL", "1", 40, 40);
+        demandeHebdo("INCONNU", "1", 5, 5);
+        entrepot.remplacer(articles, mouvements);
+        ParametresAnalyse d = ParametresAnalyse.parDefaut();
+        var reglages = new ParametresAnalyse(d.critere(), d.classesAbc(), d.classesXyz(),
+                com.koob.domaine.modele.analyse.Parametrage.MailleTemps.SEMAINE, DU, AU, 0.2, 50, 14, java.util.Map.of(), false);
+        var surfaces = new ParametresSurface(ParametresSurface.BaseDimensionnement.STOCK_MAX, 1000, 0.8, 2.5, 4, 1, 60);
+
+        Dimensionnement r = service.dimensionner(reglages, surfaces);
+
+        Dimensionnement.SurfaceSite site = r.sites().getFirst();
+        assertThat(site.nbArticles()).isEqualTo(3);
+        assertThat(site.nbNonDimensionnes()).isEqualTo(1);
+        assertThat(site.valeurNonDimensionnee()).isEqualTo(30);
+        // Stock le plus haut atteint : le stock initial reconstitué (250 + 25 × 50 pour PAL, 400 + 25 × 40 pour VOL).
+        double palPal = Math.ceil((250 + 25 * 50) / 100.0);
+        double palVol = Math.ceil((400 + 25 * 40) * 2 / 800.0);
+        assertThat(site.positionsActuelles()).isEqualTo(palPal + palVol);
+        assertThat(site.surfaceActuelle()).isCloseTo((palPal + palVol) / 4 * 2.5, within(1e-9));
+        assertThat(site.positionsMagasinCible()).isLessThan(site.positionsActuelles());
+        assertThat(r.total().surfaceActuelle()).isEqualTo(site.surfaceActuelle());
+        assertThat(r.gainSurfaceAn()).isCloseTo((site.surfaceActuelle() - site.surfaceCible()) * 60, within(1e-9));
     }
 }

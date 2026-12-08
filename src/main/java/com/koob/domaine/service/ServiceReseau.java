@@ -8,6 +8,8 @@ import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.reseau.ArticleMutualise;
 import com.koob.domaine.modele.reseau.DiagnosticReseau;
+import com.koob.domaine.modele.reseau.Dimensionnement;
+import com.koob.domaine.modele.reseau.ParametresSurface;
 import com.koob.domaine.modele.reseau.IndicateursSite;
 import com.koob.domaine.modele.reseau.Mutualisation;
 import com.koob.domaine.port.entrant.AnalyserReseau;
@@ -40,6 +42,11 @@ public final class ServiceReseau implements AnalyserReseau {
         Map<String, List<HistoriqueArticle>> parCode = new TreeMap<>();
         calcul.historiques().forEach(h -> parCode.computeIfAbsent(h.article.code(), c -> new ArrayList<>()).add(h));
         return new DiagnosticReseau(calcul.du(), calcul.au(), sites(calcul, parCode), mutualisation(calcul, parCode, p));
+    }
+
+    @Override
+    public Dimensionnement dimensionner(ParametresAnalyse p, ParametresSurface surfaces) {
+        return Dimensionneur.dimensionner(analyse.calculer(p), surfaces != null ? surfaces : ParametresSurface.parDefaut());
     }
 
     private List<IndicateursSite> sites(ServiceAnalyse.Calcul calcul, Map<String, List<HistoriqueArticle>> parCode) {
