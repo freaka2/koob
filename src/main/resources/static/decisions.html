@@ -162,7 +162,7 @@ async function enregistrerScenario() {
 }
 
 async function comparer() {
-  const ids = [...document.querySelectorAll(".choixScenario:checked")].map(c => c.value);
+  const ids = cochesDansLOrdre("choixScenario");
   if (!ids.length) { alert("Cochez au moins un scénario (le premier coché sert de référence)."); return; }
   $("comparaison").innerHTML = `<div class="chargement" style="padding:30px 0">Calcul des scénarios…</div>`;
   try {

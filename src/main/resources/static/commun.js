@@ -58,3 +58,16 @@ function ecart(v, ref, inverse = false) {
   const bien = inverse ? d > 0 : d < 0;
   return `<span class="${bien ? "gain" : "perte"}">${d > 0 ? "+" : "−"}${euros(Math.abs(d))}</span>`;
 }
+
+/** Cases cochées dans l'ordre où l'utilisateur les a cochées : la première sert de référence. */
+const ordreCoches = {};
+document.addEventListener("change", e => {
+  const c = e.target;
+  if (c.type !== "checkbox" || !c.className) return;
+  const liste = ordreCoches[c.className] = (ordreCoches[c.className] || []).filter(v => v !== c.value);
+  if (c.checked) liste.push(c.value);
+});
+function cochesDansLOrdre(classe) {
+  const presentes = new Set([...document.querySelectorAll("." + classe + ":checked")].map(c => c.value));
+  return (ordreCoches[classe] || []).filter(v => presentes.has(v));
+}

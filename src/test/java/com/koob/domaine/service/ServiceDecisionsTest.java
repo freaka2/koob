@@ -140,7 +140,7 @@ class ServiceDecisionsTest {
         ParametresAnalyse p = SEMESTRE_1;
         var reglages = new ParametresAnalyse(CritereAbc.QUANTITE, p.classesAbc(), p.classesXyz(), MailleTemps.SEMAINE,
                 p.du(), p.au(), 0.30, 80, 14, p.politiques(), true);
-        scenarios.enregistrer(new Scenario("budget-2026", "Budget 2026", null, reglages, null, null));
+        scenarios.enregistrer(new Scenario("budget-2026", "Budget 2026", null, reglages));
 
         Decision d = service.proposer(new DemandeDecision("BFR 2026", ProcessusDecisionnel.BUDGET_BFR, null, null,
                 "budget-2026", null, null));

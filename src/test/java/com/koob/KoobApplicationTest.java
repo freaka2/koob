@@ -95,7 +95,7 @@ class KoobApplicationTest {
     @Test
     void enregistre_un_scenario_propose_une_decision_et_l_exporte_au_format_sap() throws Exception {
         imports.importerExemple();
-        Scenario scenario = scenarios.creer(new Scenario(null, "Référence", "Réglages par défaut", null, null, null));
+        Scenario scenario = scenarios.creer(new Scenario(null, "Référence", "Réglages par défaut", null));
         assertThat(scenarios.obtenir(scenario.id())).isEqualTo(scenario); // relu depuis le fichier JSON
 
         Decision decision = decisions.proposer(new DemandeDecision("Revue MRP", ProcessusDecisionnel.REVUE_PARAMETRAGE,
@@ -127,5 +127,25 @@ class KoobApplicationTest {
         assertThat(surfaces.total().nbNonDimensionnes()).isBetween(1, 40);
         assertThat(surfaces.total().positionsActuelles()).isPositive();
         assertThat(surfaces.total().surfaceCible()).isLessThan(surfaces.total().surfaceActuelle());
+    }
+
+    @Test
+    void evalue_un_scenario_de_schema_directeur_sur_l_exemple() throws Exception {
+        imports.importerExemple();
+        var actuel = scenarios.creer(new Scenario(null, "Réseau actuel", null, null));
+        var hub = scenarios.creer(new Scenario(null, "Plateforme unique à 5 ans", null, null,
+                new com.koob.domaine.modele.scenario.Projection(5,
+                        List.of(new com.koob.domaine.modele.scenario.Projection.HypotheseVolume(null, "VISSERIE", 0.08))),
+                new com.koob.domaine.modele.scenario.Reseau(java.util.Map.of("1000", "HUB", "2000", "HUB")), null,
+                new com.koob.domaine.modele.scenario.CoutsScenario(40_000, 0, 300_000), null, null));
+        assertThat(scenarios.obtenir(hub.id())).isEqualTo(hub); // aller-retour JSON complet
+
+        var comparaison = scenarios.comparer(List.of(actuel.id(), hub.id()));
+
+        assertThat(comparaison.get(0).nbSites()).isEqualTo(2);
+        assertThat(comparaison.get(1).nbSites()).isEqualTo(1);
+        assertThat(comparaison.get(1).synthese().nbArticles()).isEqualTo(150);
+        assertThat(comparaison.get(1).facteurVolume()).isGreaterThan(1);
+        assertThat(comparaison.get(1).coutAnnuelTotal()).isPositive();
     }
 }

@@ -106,7 +106,7 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public ServiceScenarios serviceScenarios(DepotScenarios depot, AnalyserStocks analyse, Clock horloge) {
+    public ServiceScenarios serviceScenarios(DepotScenarios depot, ServiceAnalyse analyse, Clock horloge) {
         return new ServiceScenarios(depot, analyse, horloge);
     }
 
