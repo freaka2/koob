@@ -24,6 +24,8 @@ rien ne quitte le poste.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, explorateur du cube.
+- `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
+  [`docs/methodologie.md`](docs/methodologie.md).
 
 ## Architecture hexagonale
 
@@ -51,8 +53,13 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
 - **XYZ** sur le coefficient de variation de la demande mensuelle (ou hebdomadaire), bornes 0,5 / 1.
 - **Politique cible par segment** : quantité économique (Wilson), couverture en jours ou lot pour lot,
   taux de service → stock de sécurité, emplacement magasin / bord de ligne.
+- **Simulation** : la politique cible est rejouée jour par jour sur la consommation réelle ; le stock moyen cible
+  est le stock simulé (et non la formule SS + lot / 2), avec le taux de service obtenu (part de la consommation
+  servie) et les jours de rupture. Les demandes intermittentes ou erratiques (ADI > 1,32 ou CV > 1) sont signalées.
 - **Gains** : surstock (stock final au-delà du stock maximum cible) et son coût de possession,
   économies de possession et de passation, trésorerie libérée, stock dormant.
+- **Vérifiabilité** : détail du calcul de chaque article (formule et application numérique) et export CSV pour
+  Excel avec toutes les grandeurs intermédiaires. Formules et limites : [`docs/methodologie.md`](docs/methodologie.md).
 
 ## API
 
@@ -68,6 +75,7 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
 | GET | `/api/analyse/parametres` | paramètres d'analyse par défaut |
 | GET / POST | `/api/analyse` | analyse ABC/XYZ complète (POST : avec des paramètres personnalisés) |
 | POST | `/api/analyse/courbe?code=&site=` | stock réel et stock simulé avec la politique cible |
+| POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |
 
 ## Processus décisionnels
 

@@ -46,6 +46,8 @@ final class HistoriqueArticle {
     Double stockAvantReception;
     double stockFinal;
     int nbMailles;
+    /** Mailles (mois ou semaines) avec au moins une consommation. */
+    int nbMaillesAvecConso;
     double moyenneMaille;
     double ecartTypeMaille;
 
@@ -151,6 +153,9 @@ final class HistoriqueArticle {
         double somme = 0;
         for (double v : parMaille.values()) {
             somme += Math.max(0, v);
+            if (v > EPSILON) {
+                nbMaillesAvecConso++;
+            }
         }
         moyenneMaille = somme / nbMailles;
         if (nbMailles < 2) {
@@ -167,6 +172,14 @@ final class HistoriqueArticle {
         return maille == MailleTemps.SEMAINE
                 ? jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 : YearMonth.from(jour);
+    }
+
+    /**
+     * Intervalle moyen entre deux mailles avec demande (ADI de Syntetos et Boylan) : 1 si chaque maille
+     * consomme, nul sans consommation.
+     */
+    Double intervalleMoyenDemande() {
+        return nbMaillesAvecConso == 0 ? null : (double) nbMailles / nbMaillesAvecConso;
     }
 
     /** Coefficient de variation de la demande par maille ; nul sans consommation. */

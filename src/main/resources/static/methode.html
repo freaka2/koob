@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Méthode de calcul</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+.doc { max-width: 920px; margin: 0 auto; padding: 32px 40px 48px; line-height: 1.6; font-size: 14.5px; }
+.doc h1 { font-size: 28px; letter-spacing: -.5px; margin: 0 0 12px; }
+.doc h2 { font-size: 20px; margin: 36px 0 10px; padding-top: 12px; border-top: 1px solid var(--trait); }
+.doc h3 { font-size: 15.5px; margin: 24px 0 6px; }
+.doc h2, .doc h3 { scroll-margin-top: 80px; }
+.doc p, .doc ul, .doc ol { margin: 8px 0; }
+.doc li { margin: 3px 0; }
+.doc code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--fond); padding: 1px 5px; border-radius: 5px; }
+.doc pre { background: var(--fond); border: 1px solid var(--trait); border-radius: 10px; padding: 12px 16px; overflow-x: auto; }
+.doc pre code { background: none; padding: 0; font-size: 13.5px; }
+.doc table { margin: 10px 0 14px; }
+.doc td, .doc th { padding: 6px 10px; vertical-align: top; }
+.doc th { white-space: normal; }
+.doc hr { border: 0; }
+.sommaire { columns: 2; padding-left: 18px; color: var(--doux); }
+.sommaire a { text-decoration: none; }
+@media print { header { display: none; } .doc { box-shadow: none; border: 0; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html" class="actif">Méthode</a></nav>
+  <div class="droite"><button onclick="window.print()">Imprimer / PDF</button></div>
+</header>
+
+<main><article class="carte doc" id="doc"><div class="chargement">Chargement de la note de méthode…</div></article></main>
+
+<script src="/commun.js"></script>
+<script>
+/* Rendu Markdown minimal (titres, paragraphes, listes, tableaux, blocs de code, gras, italique, code, liens) :
+   la note est servie par l'application, rien n'est chargé depuis l'extérieur. */
+function enLigne(t) {
+  return esc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+}
+function ancre(t) {
+  return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function rendre(md) {
+  const lignes = md.replace(/\r/g, "").split("\n");
+  const html = [], titres = [];
+  let i = 0;
+  const cellules = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  while (i < lignes.length) {
+    const l = lignes[i];
+    if (/^```/.test(l)) {
+      const bloc = [];
+      for (i++; i < lignes.length && !/^```/.test(lignes[i]); i++) bloc.push(lignes[i]);
+      html.push(`<pre><code>${esc(bloc.join("\n"))}</code></pre>`); i++; continue;
+    }
+    const t = /^(#{1,4})\s+(.*)$/.exec(l);
+    if (t) {
+      const n = t[1].length, id = ancre(t[2]);
+      if (n === 2) titres.push(`<li><a href="#${id}">${enLigne(t[2])}</a></li>`);
+      html.push(`<h${n} id="${id}">${enLigne(t[2])}</h${n}>`); i++; continue;
+    }
+    if (/^---+\s*$/.test(l)) { html.push("<hr>"); i++; continue; }
+    if (/^\|/.test(l) && i + 1 < lignes.length && /^\|[\s\-:|]+\|?\s*$/.test(lignes[i + 1])) {
+      const entete = cellules(l); i += 2;
+      const corps = [];
+      for (; i < lignes.length && /^\|/.test(lignes[i]); i++) corps.push(cellules(lignes[i]));
+      html.push(`<div class="defile"><table><thead><tr>${entete.map(c => `<th>${enLigne(c)}</th>`).join("")}</tr></thead><tbody>${
+        corps.map(r => `<tr>${r.map(c => `<td>${enLigne(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      continue;
+    }
+    const puce = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(l);
+    if (puce) {
+      const ordonnee = /\d/.test(puce[2]);
+      const items = [];
+      while (i < lignes.length) {
+        const m = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(lignes[i]);
+        if (m) { items.push(m[3]); i++; continue; }
+        if (/^\s{2,}\S/.test(lignes[i]) && items.length) { items[items.length - 1] += " " + lignes[i].trim(); i++; continue; }
+        break;
+      }
+      const balise = ordonnee ? "ol" : "ul";
+      const debut = ordonnee ? ` start="${parseInt(puce[2], 10)}"` : "";
+      html.push(`<${balise}${debut}>${items.map(x => `<li>${enLigne(x)}</li>`).join("")}</${balise}>`);
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const para = [];
+    for (; i < lignes.length && lignes[i].trim() && !/^(#|```|\||\s*([-*]|\d+\.)\s|---)/.test(lignes[i]); i++) para.push(lignes[i].trim());
+    html.push(`<p>${enLigne(para.join(" "))}</p>`);
+  }
+  const sommaire = titres.length ? `<ul class="sommaire">${titres.join("")}</ul>` : "";
+  const premier = html.findIndex(h => h.startsWith("<h2"));
+  if (premier > 0) html.splice(premier, 0, sommaire);
+  return html.join("\n");
+}
+
+fetch("/docs/methodologie.md")
+  .then(r => { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.text(); })
+  .then(md => {
+    $("doc").innerHTML = rendre(md);
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  })
+  .catch(e => { $("doc").innerHTML = `<p class="erreur">Note de méthode introuvable : ${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

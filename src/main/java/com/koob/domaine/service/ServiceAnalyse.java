@@ -4,6 +4,8 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.analyse.AnalyseArticle;
 import com.koob.domaine.modele.analyse.AnalyseArticle.Gains;
+import com.koob.domaine.modele.analyse.AnalyseArticle.Intermediaires;
+import com.koob.domaine.modele.analyse.AnalyseArticle.Simulation;
 import com.koob.domaine.modele.analyse.AnalyseArticle.Parametres;
 import com.koob.domaine.modele.analyse.CourbeStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
@@ -17,6 +19,7 @@ import com.koob.domaine.modele.analyse.ResultatAnalyse.Synthese;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.sortant.EntrepotCube;
 
+import java.util.ArrayDeque;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -66,39 +69,73 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Article inconnu : " + cle.code() + " (site " + cle.site() + ")"));
         AnalyseArticle a = calcul.analyses.get(h);
-        int delai = h.article.delaiJours() != null ? h.article.delaiJours() : parametres.delaiDefautJours();
-        double lot = a.cible().tailleLot() == null ? 0 : a.cible().tailleLot();
+        Rejeu rejeu = rejouer(h, calcul.du, calcul.au, a.intermediaires().delaiJours(), a.cible().stockSecurite(),
+                a.cible().tailleLot() == null ? 0 : a.cible().tailleLot(), a.pointCommande(),
+                a.intermediaires().demandeJour(), true);
+        return new CourbeStock(cle.code(), cle.site(), rejeu.points, a.cible().stockSecurite(), a.pointCommande(),
+                a.stockMaxCible(), rejeu.joursRupture);
+    }
 
-        // Simulation de la politique cible sur la consommation réelle : commande d'un lot dès que
-        // la position (stock + commandes en cours) atteint le point de commande, livraison après le délai.
-        List<CourbeStock.Point> points = new ArrayList<>();
-        List<double[]> enCours = new ArrayList<>();
-        double stock = a.stockMaxCible();
-        int ruptures = 0;
-        for (LocalDate d = calcul.du; !d.isAfter(calcul.au); d = d.plusDays(1)) {
-            long jour = d.toEpochDay();
-            double arrive = 0;
-            for (var it = enCours.iterator(); it.hasNext(); ) {
-                double[] commande = it.next();
-                if (commande[0] <= jour) {
-                    arrive += commande[1];
-                    it.remove();
-                }
-            }
-            stock += arrive - h.consoParJour.getOrDefault(d, 0.0);
-            if (stock < -EPSILON) {
-                ruptures++;
-                stock = 0;
-            }
-            double position = stock + enCours.stream().mapToDouble(c -> c[1]).sum();
-            while (lot > 0 && position <= a.pointCommande()) {
-                enCours.add(new double[]{jour + delai, lot});
-                position += lot;
-            }
-            points.add(new CourbeStock.Point(d, Math.max(0, h.niveau(d)), stock));
+    /** Résultat d'un rejeu de la politique cible ; les points ne sont gardés que pour la courbe. */
+    record Rejeu(double stockMoyen, double consoDemandee, double consoServie, int joursRupture, int nbCommandes,
+                 List<CourbeStock.Point> points) {
+
+        Double tauxRemplissage() {
+            return consoDemandee > EPSILON ? consoServie / consoDemandee : null;
         }
-        return new CourbeStock(cle.code(), cle.site(), points, a.cible().stockSecurite(), a.pointCommande(),
-                a.stockMaxCible(), ruptures);
+    }
+
+    /**
+     * Rejoue la politique cible sur la consommation réelle, jour calendaire par jour calendaire : commande d'un lot
+     * dès que la position (stock + commandes en cours) atteint le point de commande, réception après le délai,
+     * consommation non servie perdue (comptée en rupture).
+     *
+     * <p>Départ en régime établi, pour ne pas fabriquer de ruptures ou de surstock de démarrage : stock physique au
+     * stock moyen théorique (sécurité + lot / 2) et, pendant le premier délai, des réceptions régulières égales à la
+     * consommation moyenne attendue sur ce délai (ce qui serait déjà en commande).</p>
+     */
+    static Rejeu rejouer(HistoriqueArticle h, LocalDate du, LocalDate au, int delaiJours, double securite, double lot,
+                         double pointCommande, double demandeJour, boolean avecPoints) {
+        List<CourbeStock.Point> points = avecPoints ? new ArrayList<>() : null;
+        ArrayDeque<double[]> enCours = new ArrayDeque<>();
+        double stock = securite + lot / 2;
+        double enCommande = 0;
+        if (lot > 0 && delaiJours > 0) {
+            double parJour = demandeJour * 5.0 / 7.0; // consommation moyenne par jour calendaire
+            for (int i = 1; i <= delaiJours; i++) {
+                enCours.add(new double[]{du.toEpochDay() + i - 1, parJour});
+                enCommande += parJour;
+            }
+        }
+        double somme = 0, demandee = 0, servie = 0;
+        int jours = 0, ruptures = 0, commandes = 0;
+        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
+            long jour = d.toEpochDay();
+            while (!enCours.isEmpty() && enCours.peekFirst()[0] <= jour) {
+                double[] reception = enCours.pollFirst();
+                stock += reception[1];
+                enCommande -= reception[1];
+            }
+            double conso = Math.max(0, h.consoParJour.getOrDefault(d, 0.0));
+            double sert = Math.min(conso, Math.max(0, stock));
+            demandee += conso;
+            servie += sert;
+            if (sert < conso - EPSILON) {
+                ruptures++;
+            }
+            stock -= sert;
+            while (lot > 0 && stock + enCommande <= pointCommande) {
+                enCours.add(new double[]{jour + delaiJours, lot});
+                enCommande += lot;
+                commandes++;
+            }
+            somme += stock;
+            jours++;
+            if (avecPoints) {
+                points.add(new CourbeStock.Point(d, Math.max(0, h.niveau(d)), stock));
+            }
+        }
+        return new Rejeu(jours == 0 ? 0 : somme / jours, demandee, servie, ruptures, commandes, points);
     }
 
     /** État intermédiaire partagé par l'analyse, la courbe d'un article et les analyses de réseau. */
@@ -180,7 +217,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
         Map<HistoriqueArticle, AnalyseArticle> analyses = new IdentityHashMap<>();
         for (HistoriqueArticle h : historiques) {
             String xyz = classeXyz(h.coefficientVariation(), p.classesXyz());
-            analyses.put(h, analyserArticle(h, abc.get(h), xyz, partCumulee.get(h), p, joursOuvres,
+            analyses.put(h, analyserArticle(h, abc.get(h), xyz, partCumulee.get(h), p, du, au, joursOuvres,
                     magasins.get(h.article.cle())));
         }
 
@@ -215,7 +252,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
     }
 
     private AnalyseArticle analyserArticle(HistoriqueArticle h, String abc, String xyz, double partCumulee,
-                                           ParametresAnalyse p, int joursOuvres, String magasin) {
+                                           ParametresAnalyse p, LocalDate du, LocalDate au, int joursOuvres,
+                                           String magasin) {
         Article article = h.article;
         double prix = h.prix;
         double tauxPossession = p.tauxPossession();
@@ -230,19 +268,27 @@ public final class ServiceAnalyse implements AnalyserStocks {
         boolean entier = article.unite() == null || !UNITES_CONTINUES.contains(article.unite().toUpperCase(Locale.ROOT));
 
         // ---- Cible ----
+        double z = LoiNormale.quantile(politique.tauxService());
+        double sigmaJour = 0;
+        double securiteBrute = 0;
+        double lotBrut = 0;
+        Double quantiteEconomique = null;
         double securite = 0;
         double lot = 0;
         if (!sansConso) {
-            double sigmaJour = h.nbMailles > 1 ? h.ecartTypeMaille / Math.sqrt((double) joursOuvres / h.nbMailles) : 0;
-            securite = LoiNormale.quantile(politique.tauxService()) * sigmaJour * Math.sqrt(delaiOuvres);
-            Double quantiteEconomique = prix > EPSILON && coutCommande > 0
+            // σ par maille ramené au jour ouvré en supposant des jours indépendants : σ jour = σ maille / √(jours par maille).
+            sigmaJour = h.nbMailles > 1 ? h.ecartTypeMaille / Math.sqrt((double) joursOuvres / h.nbMailles) : 0;
+            securiteBrute = z * sigmaJour * Math.sqrt(delaiOuvres);
+            securite = securiteBrute;
+            quantiteEconomique = prix > EPSILON && coutCommande > 0
                     ? Math.sqrt(2 * demandeAn * coutCommande / (tauxPossession * prix))
                     : null;
-            lot = switch (politique.methode()) {
+            lotBrut = switch (politique.methode()) {
                 case EOQ -> quantiteEconomique != null ? quantiteEconomique : demandeJour * 20;
                 case COUVERTURE -> demandeJour * politique.couvertureJours();
                 case LOT_POUR_LOT -> h.consoTotale / Math.max(1, h.nbJoursAvecConso);
             };
+            lot = lotBrut;
             if (p.plancherEconomique() && quantiteEconomique != null) {
                 lot = Math.max(lot, quantiteEconomique);
             }
@@ -252,10 +298,17 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 lot = Math.ceil(lot - EPSILON);
             }
         }
-        double stockMoyenCible = securite + lot / 2;
+        double stockMoyenTheorique = securite + lot / 2;
         double stockMaxCible = securite + lot;
         double pointCommande = sansConso ? 0 : demandeJour * delaiOuvres + securite;
         double frequenceCible = lot > 0 ? demandeAn / lot : 0;
+        Rejeu rejeu = rejouer(h, du, au, delai, securite, lot, pointCommande, demandeJour, false);
+        double stockMoyenCible = sansConso ? 0 : rejeu.stockMoyen();
+        Simulation simulation = new Simulation(stockMoyenTheorique, stockMoyenCible, rejeu.tauxRemplissage(),
+                rejeu.joursRupture(), rejeu.nbCommandes());
+        Intermediaires intermediaires = new Intermediaires(joursOuvres, demandeJour, h.nbMailles, h.ecartTypeMaille,
+                sigmaJour, delai, article.delaiJours() == null, delaiOuvres, z, quantiteEconomique, securiteBrute,
+                lotBrut, h.intervalleMoyenDemande());
         Parametres cible = new Parametres(sansConso ? null : lot, frequenceCible, securite, stockMoyenCible,
                 couverture(stockMoyenCible, demandeJour), stockMoyenCible * prix * tauxPossession,
                 frequenceCible * coutCommande);
@@ -299,7 +352,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 actuel, sourceLot, sourceSecurite, cible,
                 sansConso ? "Sans consommation : écouler, retourner ou déprécier" : politique.libelle(),
                 politique.methode(), politique.tauxService(), politique.emplacement(), pointCommande, stockMaxCible,
-                gains);
+                intermediaires, simulation,
+                !sansConso && AnalyseArticle.irreguliere(h.intervalleMoyenDemande(), h.coefficientVariation()), gains);
     }
 
     private static Double couverture(double stock, double demandeJour) {
@@ -307,7 +361,9 @@ public final class ServiceAnalyse implements AnalyserStocks {
     }
 
     private static Synthese synthese(List<AnalyseArticle> articles, LocalDate du, LocalDate au, int joursOuvres) {
-        double stockActuel = 0, moyenActuel = 0, moyenCible = 0, surstock = 0, ecoSurstock = 0, dormant = 0;
+        double stockActuel = 0, moyenActuel = 0, moyenCible = 0, moyenTheorique = 0, surstock = 0, ecoSurstock = 0;
+        double dormant = 0, consoServie = 0, consoSimulee = 0;
+        int avecRupture = 0, irreguliers = 0;
         double ecoPossession = 0, ecoPassation = 0, tresorerie = 0, coutActuel = 0, coutCible = 0;
         int aModifier = 0, enSurstock = 0, dormants = 0;
         boolean estimes = false;
@@ -316,6 +372,17 @@ public final class ServiceAnalyse implements AnalyserStocks {
             stockActuel += a.stockFinal() * a.prix();
             moyenActuel += a.actuel().stockMoyen() * a.prix();
             moyenCible += a.cible().stockMoyen() * a.prix();
+            moyenTheorique += a.simulation().stockMoyenTheorique() * a.prix();
+            if (a.simulation().tauxRemplissage() != null) {
+                consoSimulee += a.valeurConsommationAnnuelle();
+                consoServie += a.valeurConsommationAnnuelle() * a.simulation().tauxRemplissage();
+            }
+            if (a.simulation().joursRupture() > 0) {
+                avecRupture++;
+            }
+            if (a.demandeIrreguliere()) {
+                irreguliers++;
+            }
             surstock += g.surstockValeur();
             ecoSurstock += g.economieSurstockAn();
             ecoPossession += g.economiePossession();
@@ -336,6 +403,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
             estimes |= a.stockEstime();
         }
         return new Synthese(du, au, joursOuvres, articles.size(), aModifier, stockActuel, moyenActuel, moyenCible,
+                moyenTheorique, consoSimulee > EPSILON ? consoServie / consoSimulee : null, avecRupture, irreguliers,
                 surstock, ecoSurstock, enSurstock, dormant, dormants, ecoPossession, ecoPassation,
                 ecoPossession + ecoPassation, tresorerie, coutActuel, coutCible, estimes);
     }
