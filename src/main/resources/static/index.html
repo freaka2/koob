@@ -71,8 +71,8 @@ h2 { font-size: 16px; margin: 0 0 4px; }
 .tableau-fournisseurs th { text-align: left; font-size: 12px; color: var(--doux); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--trait); }
 .tableau-fournisseurs td { padding: 7px 8px; border-bottom: 1px solid var(--trait); }
 .tableau-fournisseurs .d { text-align: right; white-space: nowrap; }
-.jauge { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--trait); margin-right: 6px; vertical-align: middle; overflow: hidden; }
-.jauge i { display: block; height: 100%; }
+.jauge-mini { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--trait); margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.jauge-mini i { display: block; height: 100%; }
 .alerte-fournisseur { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--perte) 10%, transparent); font-size: 13.5px; }
 .badge.rupture { background: color-mix(in srgb, var(--perte) 15%, transparent); color: var(--perte); margin-left: 4px; }
 .badge.perso { background: color-mix(in srgb, var(--gain) 15%, transparent); color: var(--gain); margin-left: 4px; }
@@ -673,7 +673,7 @@ function sectionFournisseurs() {
         <td class="d num">${jours(f.delaiErpJours)}</td>
         <td class="d num" style="color:${derive > 2 ? "var(--perte)" : "inherit"}">${jours(f.delaiObserveJours)}</td>
         <td class="d num">± ${jours(f.ecartTypeDelaiJours)}</td>
-        <td class="d"><span class="jauge"><i style="width:${100 * (f.tauxALHeure ?? 0)}%;background:${(f.tauxALHeure ?? 1) < 0.5 ? "var(--perte)" : (f.tauxALHeure ?? 1) < 0.8 ? "var(--dormant)" : "var(--gain)"}"></i></span>
+        <td class="d"><span class="jauge-mini"><i style="width:${100 * (f.tauxALHeure ?? 0)}%;background:${(f.tauxALHeure ?? 1) < 0.5 ? "var(--perte)" : (f.tauxALHeure ?? 1) < 0.8 ? "var(--dormant)" : "var(--gain)"}"></i></span>
           <span class="num">${f.tauxALHeure == null ? "—" : pct.format(f.tauxALHeure)}</span></td>
         <td class="d num">${f.retardMoyenJours == null ? "—" : (f.retardMoyenJours > 0 ? "+" : "") + jours(f.retardMoyenJours)}</td>
         <td class="d num">${actif ? euros(f.valeurStockSecuriteAlea) : "—"}</td></tr>`;
