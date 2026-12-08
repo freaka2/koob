@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Décisions</title>
+<link rel="stylesheet" href="/commun.css">
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/decisions.html" class="actif">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <div class="droite"><button class="primaire" id="btnNouvelle">Nouvelle décision</button></div>
+</header>
+
+<main id="contenu"><div class="chargement">Chargement du journal…</div></main>
+
+<div class="voile" id="voile"></div>
+<aside class="tiroir" id="tiroirDecision"></aside>
+<aside class="tiroir" id="tiroirNouvelle"></aside>
+
+<script src="/commun.js"></script>
+<script>
+const STATUTS = { PROPOSEE: "Proposée", VALIDEE: "Validée", APPLIQUEE: "Appliquée", ABANDONNEE: "Abandonnée" };
+const ACTIONS = { VALIDEE: "Valider", APPLIQUEE: "Marquer appliquée dans l'ERP", PROPOSEE: "Rouvrir", ABANDONNEE: "Abandonner" };
+const SUIVANTS = { PROPOSEE: ["VALIDEE", "ABANDONNEE"], VALIDEE: ["APPLIQUEE", "PROPOSEE", "ABANDONNEE"], APPLIQUEE: [], ABANDONNEE: ["PROPOSEE"] };
+let processus = {};   // code → libellé
+let scenarios = [];
+let decisions = [];
+let mappings = [];
+let comparaison = null;
+
+async function demarrer() {
+  try {
+    const [p, s, d, m] = await Promise.all([api("/api/decisions/processus"), api("/api/scenarios"), api("/api/decisions"), api("/api/mappings")]);
+    p.forEach(x => processus[x.code] = x.libelle);
+    scenarios = s; decisions = d; mappings = m;
+    afficher();
+  } catch (e) {
+    $("contenu").innerHTML = `<div class="chargement erreur">Chargement impossible : ${esc(e.message)}</div>`;
+  }
+}
+
+async function recharger() {
+  [scenarios, decisions] = await Promise.all([api("/api/scenarios"), api("/api/decisions")]);
+  afficher();
+}
+
+/* ---------- Page ---------- */
+
+function afficher() {
+  const actives = decisions.filter(d => d.statut === "VALIDEE" || d.statut === "APPLIQUEE");
+  const somme = (liste, f) => liste.reduce((t, d) => t + f(d), 0);
+  const nb = s => decisions.filter(d => d.statut === s).length;
+  $("contenu").innerHTML = `
+    <section class="kpis">
+      <div class="carte kpi"><div class="libelle">Décisions en attente de revue</div><div class="valeur num">${nb("PROPOSEE")}</div>
+        <div class="detail">${nb("VALIDEE")} validée(s) à charger dans l'ERP</div></div>
+      <div class="carte kpi bleu"><div class="libelle">Décisions appliquées</div><div class="valeur num">${nb("APPLIQUEE")}</div>
+        <div class="detail">${fmt0.format(somme(decisions.filter(d => d.statut === "APPLIQUEE"), d => d.attendu.nbArticles))} références reparamétrées</div></div>
+      <div class="carte kpi vert"><div class="libelle">Trésorerie attendue (validées + appliquées)</div><div class="valeur num">${euros(somme(actives, d => d.attendu.tresorerieLiberee))}</div>
+        <div class="detail">gain annuel ${euros(somme(actives, d => d.attendu.gainAnnuel))}</div></div>
+      <div class="carte kpi"><div class="libelle">Scénarios enregistrés</div><div class="valeur num">${scenarios.length}</div>
+        <div class="detail">jeux d'hypothèses rejouables</div></div>
+    </section>
+
+    <section class="carte">
+      <div class="entete">
+        <div><h2>Journal des décisions</h2>
+          <p class="sous" style="margin:0">Chaque décision fige les paramètres cibles d'un périmètre, son contexte et son effet attendu ; le gain réel se mesure sur les extractions suivantes.</p></div>
+        <div class="actions-entete">
+          <select id="filtreProcessus" class="bouton"><option value="">Tous les processus</option>${options(processus)}</select>
+          <select id="filtreStatut" class="bouton"><option value="">Tous les statuts</option>${options(STATUTS)}</select>
+        </div>
+      </div>
+      <div class="defile"><table>
+        <thead><tr><th>Créée le</th><th>Décision</th><th>Processus</th><th>Statut</th><th class="d">Réf.</th>
+          <th class="d">Gain / an</th><th class="d">Trésorerie attendue</th><th>Appliquée le</th></tr></thead>
+        <tbody class="cliquable" id="corpsDecisions"></tbody>
+      </table></div>
+    </section>
+
+    <section class="carte">
+      <div class="entete">
+        <div><h2>Scénarios</h2>
+          <p class="sous" style="margin:0">Jeux de réglages (segmentation, politiques, coûts, période) enregistrés pour être comparés sur les mêmes données et servir de base aux décisions.</p></div>
+        <div class="actions-entete">
+          <button id="btnEnregistrerScenario">Enregistrer les réglages du tableau de bord</button>
+          <button class="primaire" id="btnComparer">Comparer la sélection</button>
+        </div>
+      </div>
+      <div class="defile"><table>
+        <thead><tr><th></th><th>Scénario</th><th>Réglages clés</th><th>Modifié le</th><th></th></tr></thead>
+        <tbody id="corpsScenarios"></tbody>
+      </table></div>
+      <div id="comparaison"></div>
+    </section>`;
+  $("filtreProcessus").onchange = afficherDecisions;
+  $("filtreStatut").onchange = afficherDecisions;
+  $("btnEnregistrerScenario").onclick = enregistrerScenario;
+  $("btnComparer").onclick = comparer;
+  afficherDecisions();
+  afficherScenarios();
+  if (comparaison) afficherComparaison();
+}
+
+function afficherDecisions() {
+  const p = $("filtreProcessus").value, s = $("filtreStatut").value;
+  const liste = decisions.filter(d => (!p || d.processus === p) && (!s || d.statut === s));
+  $("corpsDecisions").innerHTML = liste.length ? liste.map(d => `
+    <tr data-id="${esc(d.id)}">
+      <td class="num">${dateFr(d.creeLe)}</td>
+      <td><b>${esc(d.titre)}</b>${d.scenarioLibelle ? `<div class="petit-texte">scénario « ${esc(d.scenarioLibelle)} »</div>` : ""}</td>
+      <td>${esc(processus[d.processus] || d.processus)}</td>
+      <td><span class="badge ${d.statut}">${STATUTS[d.statut]}</span></td>
+      <td class="d num">${d.attendu.nbArticles}</td>
+      <td class="d num gain">${euros(d.attendu.gainAnnuel)}</td>
+      <td class="d num">${euros(d.attendu.tresorerieLiberee)}</td>
+      <td class="num">${d.dateApplication ? dateFr(d.dateApplication) : "—"}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="8" class="vide">Aucune décision${p || s ? " pour ce filtre" : ". Proposez-en une à partir de l'analyse : bouton « Nouvelle décision »"}.</td></tr>`;
+  $("corpsDecisions").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) ouvrirDecision(tr.dataset.id); };
+}
+
+function resumeReglages(p) {
+  const abc = p.classesAbc.slice(0, -1).map(c => `${c.classe} ≤ ${fmt0.format(c.borne)} %`).join(", ");
+  return `ABC ${abc} · possession ${fmt1.format(p.tauxPossession * 100)} % · commande ${fmt0.format(p.coutCommande)} €`
+    + (p.du || p.au ? ` · ${p.du ? dateFr(p.du) : "début"} → ${p.au ? dateFr(p.au) : "fin"}` : "");
+}
+
+function afficherScenarios() {
+  $("corpsScenarios").innerHTML = scenarios.length ? scenarios.map(s => `
+    <tr data-id="${esc(s.id)}">
+      <td><input type="checkbox" class="choixScenario" value="${esc(s.id)}"></td>
+      <td><b>${esc(s.libelle)}</b>${s.description ? `<div class="petit-texte">${esc(s.description)}</div>` : ""}</td>
+      <td class="petit-texte">${esc(resumeReglages(s.parametres))}</td>
+      <td class="num">${dateFr(s.modifieLe)}</td>
+      <td class="d" style="white-space:nowrap">
+        <button class="petit" data-action="utiliser">Ouvrir au tableau de bord</button>
+        <button class="petit danger" data-action="supprimer">Supprimer</button></td>
+    </tr>`).join("")
+    : `<tr><td colspan="5" class="vide">Aucun scénario. Réglez l'analyse sur le tableau de bord puis enregistrez-la ici.</td></tr>`;
+  $("corpsScenarios").onclick = async e => {
+    const b = e.target.closest("button[data-action]"); if (!b) return;
+    const s = scenarios.find(x => x.id === b.closest("tr").dataset.id);
+    if (b.dataset.action === "utiliser") utiliserSurTableauDeBord(s.parametres);
+    if (b.dataset.action === "supprimer" && confirm(`Supprimer le scénario « ${s.libelle} » ?`)) {
+      await api("/api/scenarios/" + encodeURIComponent(s.id), { method: "DELETE" });
+      comparaison = null; recharger();
+    }
+  };
+}
+
+async function enregistrerScenario() {
+  const libelle = prompt("Nom du scénario (ex. « Taux de service 98 % sur les A »)");
+  if (!libelle) return;
+  const description = prompt("Hypothèses ou commentaire (facultatif)") || null;
+  try {
+    await envoyer("/api/scenarios", "POST", { libelle, description, parametres: await parametresCourants() });
+    recharger();
+  } catch (e) { alert(e.message); }
+}
+
+async function comparer() {
+  const ids = cochesDansLOrdre("choixScenario");
+  if (!ids.length) { alert("Cochez au moins un scénario (le premier coché sert de référence)."); return; }
+  $("comparaison").innerHTML = `<div class="chargement" style="padding:30px 0">Calcul des scénarios…</div>`;
+  try {
+    comparaison = await api("/api/scenarios/comparaison?" + ids.map(i => "ids=" + encodeURIComponent(i)).join("&"));
+    afficherComparaison();
+  } catch (e) { $("comparaison").innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
+}
+
+function afficherComparaison() {
+  const ref = comparaison[0].synthese;
+  const lignes = [
+    ["Stock moyen cible", s => s.valeurStockMoyenCible, false],
+    ["Coût annuel de gestion cible", s => s.coutTotalCible, false],
+    ["Gain annuel vs actuel", s => s.gainAnnuel, true],
+    ["Trésorerie libérée", s => s.tresorerieLiberee, true],
+    ["Surstock identifié", s => s.surstockValeur, null],
+    ["Références à reparamétrer", s => s.nbAModifier, null, true],
+  ];
+  $("comparaison").innerHTML = `<h4>Comparaison — référence : ${esc(comparaison[0].libelle)}</h4>
+    <div class="defile"><table>
+      <thead><tr><th>Indicateur</th>${comparaison.map((c, i) => `<th class="d">${esc(c.libelle)}${i ? "" : " (réf.)"}</th>`).join("")}</tr></thead>
+      <tbody>${lignes.map(([nom, f, plusEstMieux, nombre]) => `<tr><td>${nom}</td>${comparaison.map((c, i) => {
+        const v = f(c.synthese);
+        const texte = nombre ? fmt0.format(v) : euros(v);
+        return `<td class="d num">${texte}${i && plusEstMieux != null && !nombre ? `<div class="petit-texte">${ecart(v, f(ref), plusEstMieux)}</div>` : ""}</td>`;
+      }).join("")}</tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+/* ---------- Nouvelle décision ---------- */
+
+async function ouvrirNouvelle() {
+  $("tiroirNouvelle").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>Nouvelle décision</h3>
+    <div class="meta">koob relance l'analyse avec les réglages choisis et fige les cibles du périmètre : c'est la référence de la mesure des gains.</div>
+    <form class="form" id="formDecision" onsubmit="return false">
+      <div class="grille deux">
+        <label class="large">Titre <input id="dTitre" required placeholder="ex. Revue MRP de janvier — classes A"></label>
+        <label>Processus <select id="dProcessus">${options(processus, "REVUE_PARAMETRAGE")}</select></label>
+        <label>Porteur <input id="dAuteur" placeholder="Nom ou fonction"></label>
+        <label class="large">Hypothèses et contexte <textarea id="dHypotheses" placeholder="Pourquoi cette décision, sur quelles hypothèses (taux de service, délais négociés…)"></textarea></label>
+        <label class="large">Réglages de l'analyse
+          <select id="dSource"><option value="">Réglages actuels du tableau de bord</option>
+            ${scenarios.map(s => `<option value="${esc(s.id)}">Scénario « ${esc(s.libelle)} »</option>`).join("")}</select></label>
+      </div>
+      <h4>Périmètre</h4>
+      <div class="grille">
+        <label>Segment <input id="dSegment" placeholder="ex. AX (tous si vide)"></label>
+        <label>Famille <input id="dFamille" placeholder="toutes si vide"></label>
+        <label>Site <input id="dSite" placeholder="tous si vide"></label>
+        <label>Nombre maximal de références <input id="dLimite" type="number" min="1" value="20"></label>
+        <label class="coche large"><input id="dDormants" type="checkbox"> Uniquement le stock dormant (revue d'obsolescence) ; sinon, les références à reparamétrer</label>
+      </div>
+      <div id="erreurDecision" class="erreur" style="margin-top:12px"></div>
+      <div class="actions"><button class="primaire" id="btnProposer">Proposer la décision</button></div>
+    </form>`;
+  $("dProcessus").onchange = () => { if ($("dProcessus").value === "OBSOLESCENCE") $("dDormants").checked = true; };
+  $("btnProposer").onclick = proposer;
+  ouvrirTiroir("tiroirNouvelle");
+}
+
+async function proposer() {
+  const b = $("btnProposer"); b.disabled = true; b.textContent = "Analyse…";
+  const v = id => $(id).value.trim() || null;
+  try {
+    const scenarioId = v("dSource");
+    const d = await envoyer("/api/decisions", "POST", {
+      titre: v("dTitre"), processus: $("dProcessus").value, auteur: v("dAuteur"), hypotheses: v("dHypotheses"),
+      scenarioId, parametres: scenarioId ? null : await parametresCourants(),
+      perimetre: { articles: [], segment: v("dSegment"), famille: v("dFamille"), site: v("dSite"),
+        dormantsSeulement: $("dDormants").checked, limite: v("dLimite") ? Number(v("dLimite")) : null },
+    });
+    await recharger();
+    ouvrirDecision(d.id);
+  } catch (e) {
+    $("erreurDecision").textContent = e.message;
+    b.disabled = false; b.textContent = "Proposer la décision";
+  }
+}
+
+/* ---------- Détail d'une décision ---------- */
+
+async function ouvrirDecision(id) {
+  fermerTiroirs();
+  const d = await api("/api/decisions/" + encodeURIComponent(id));
+  const a = d.attendu;
+  const suivants = SUIVANTS[d.statut];
+  $("tiroirDecision").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>${esc(d.titre)} <span class="badge ${d.statut}">${STATUTS[d.statut]}</span></h3>
+    <div class="meta">${esc(processus[d.processus] || d.processus)}${d.auteur ? " · porté par " + esc(d.auteur) : ""}
+      · analyse du ${dateFr(d.periodeDu)} au ${dateFr(d.periodeAu)}${d.scenarioLibelle ? ` · scénario « ${esc(d.scenarioLibelle)} »` : ""}</div>
+    ${d.hypotheses ? `<p class="info">${esc(d.hypotheses)}</p>` : ""}
+    <div class="cases">
+      <div><small>Références</small><b class="num">${a.nbArticles}</b></div>
+      <div><small>Gain annuel attendu</small><b class="gain num">${euros(a.gainAnnuel)}</b></div>
+      <div><small>Trésorerie attendue</small><b class="gain num">${euros(a.tresorerieLiberee)}</b><small>stock moyen ${euros(a.stockMoyenAvantValeur)} → ${euros(a.stockMoyenCibleValeur)}</small></div>
+      <div><small>Surstock visé</small><b class="perte num">${euros(a.surstockValeur)}</b></div>
+    </div>
+
+    ${suivants.length ? `<h4>Faire avancer la décision</h4>
+    <div class="form"><div class="grille">
+      <label>Par <input id="sAuteur" placeholder="Nom ou instance (comité S&OP…)"></label>
+      <label class="${suivants.includes("APPLIQUEE") ? "" : "large"}" style="${suivants.includes("APPLIQUEE") ? "" : "grid-column: span 2"}">Commentaire <input id="sCommentaire"></label>
+      ${suivants.includes("APPLIQUEE") ? `<label>Date de chargement dans l'ERP <input id="sDate" type="date" value="${aujourdhui()}"></label>` : ""}
+    </div>
+    <div class="actions">${suivants.map(s => `<button class="${s === "ABANDONNEE" ? "danger" : s === "PROPOSEE" ? "" : "primaire"}" data-statut="${s}">${ACTIONS[s]}</button>`).join("")}
+      <span id="erreurStatut" class="erreur"></span></div></div>` : ""}
+
+    ${d.statut !== "ABANDONNEE" ? `<h4>Charger dans l'ERP</h4>
+    <div class="actions" style="margin-top:0">
+      <select id="eMapping" class="bouton">${mappings.map(m => `<option value="${esc(m.id)}">${esc(m.libelle)}</option>`).join("")}</select>
+      <button id="btnExport">Télécharger le fichier de chargement (CSV)</button>
+    </div>
+    <p class="petit-texte">Colonnes nommées comme dans le mapping choisi (code article, site, stock de sécurité, taille de lot), plus point de commande et stock maximum,
+      au format de nombre de l'ERP : à reprendre dans votre outil de mise à jour de masse (LSMW, MM17, import Sage…).</p>` : ""}
+
+    <h4>Gains réalisés</h4>
+    <div id="mesure"><button id="btnMesurer">Mesurer sur les données chargées</button>
+      <span class="petit-texte">&nbsp;Compare le stock depuis la date d'application à la référence figée, et vérifie que l'ERP porte les nouveaux paramètres.</span></div>
+
+    <h4>Paramètres décidés</h4>
+    <div class="defile"><table>
+      <thead><tr><th>Référence</th><th>Seg.</th><th class="d">Lot</th><th class="d">Stock de sécu.</th><th class="d">Point de cde</th><th class="d">Stock moyen</th><th class="d">Trésorerie</th></tr></thead>
+      <tbody>${d.lignes.map(l => `<tr>
+        <td><b>${esc(l.code)}</b><div class="petit-texte">${esc(l.designation || "")} · site ${esc(l.site)}</div></td>
+        <td><span class="badge">${esc(l.segment)}</span></td>
+        <td class="d num">${qte(l.tailleLotAvant)} → <b>${qte(l.tailleLotCible)}</b></td>
+        <td class="d num">${qte(l.securiteAvant)} → <b>${qte(l.securiteCible)}</b></td>
+        <td class="d num">${qte(l.pointCommande)}</td>
+        <td class="d num">${qte(l.stockMoyenAvant)} → <b>${qte(l.stockMoyenCible)}</b></td>
+        <td class="d num gain">${euros(l.tresorerieLiberee)}</td></tr>`).join("")}</tbody>
+    </table></div>
+
+    <h4>Historique</h4>
+    <ul class="chrono">${d.historique.map(e => `<li><b>${STATUTS[e.statut]}</b> <span class="doux">le ${dateFr(e.date)}${e.auteur ? " par " + esc(e.auteur) : ""}</span>${e.commentaire ? `<div>${esc(e.commentaire)}</div>` : ""}</li>`).join("")}</ul>
+    <div class="actions"><button class="danger" id="btnSupprimer">Supprimer la décision</button></div>`;
+
+  document.querySelectorAll("#tiroirDecision [data-statut]").forEach(b => b.onclick = async () => {
+    try {
+      await envoyer(`/api/decisions/${encodeURIComponent(d.id)}/statut`, "POST", {
+        statut: b.dataset.statut, auteur: $("sAuteur").value || null, commentaire: $("sCommentaire").value || null,
+        dateApplication: $("sDate") ? $("sDate").value || null : null,
+      });
+      await recharger();
+      ouvrirDecision(d.id);
+    } catch (e) { $("erreurStatut").textContent = e.message; }
+  });
+  if ($("btnExport")) $("btnExport").onclick = () => {
+    location.href = `/api/decisions/${encodeURIComponent(d.id)}/export?mapping=${encodeURIComponent($("eMapping").value)}`;
+  };
+  $("btnMesurer").onclick = () => mesurer(d.id);
+  $("btnSupprimer").onclick = async () => {
+    if (!confirm("Supprimer définitivement cette décision et son historique ?")) return;
+    await api("/api/decisions/" + encodeURIComponent(d.id), { method: "DELETE" });
+    fermerTiroirs(); recharger();
+  };
+  ouvrirTiroir("tiroirDecision");
+}
+
+async function mesurer(id) {
+  $("mesure").innerHTML = `<div class="doux">Mesure en cours…</div>`;
+  try {
+    const m = await api(`/api/decisions/${encodeURIComponent(id)}/mesure`);
+    const conformite = m.nbVerifiablesErp ? `${m.nbConformesErp} / ${m.nbVerifiablesErp}` : "—";
+    $("mesure").innerHTML = `
+      ${m.avertissement ? `<p class="alerte">${esc(m.avertissement)}</p>` : ""}
+      <div class="cases">
+        <div><small>Paramétrage ERP conforme</small><b class="num">${conformite}</b><small>${m.nbVerifiablesErp ? "références vérifiables dans l'extraction" : "l'extraction ne porte pas les paramètres"}</small></div>
+        <div><small>Trésorerie réalisée</small><b class="num ${m.tresorerieRealisee >= 0 ? "gain" : "perte"}">${euros(m.tresorerieRealisee)}</b><small>attendue ${euros(m.tresorerieAttendue)}</small></div>
+        <div><small>Taux de réalisation</small><b class="num">${m.tauxRealisation == null ? "—" : pct.format(m.tauxRealisation)}</b></div>
+        <div><small>Période mesurée</small><b class="num">${m.joursMesures ? m.joursMesures + " j" : "—"}</b><small>${m.au ? dateFr(m.du) + " → " + dateFr(m.au) : ""}</small></div>
+      </div>
+      ${m.au ? `<div class="defile"><table>
+        <thead><tr><th>Référence</th><th>ERP</th><th class="d">Stock moyen avant</th><th class="d">Cible</th><th class="d">Mesuré</th><th class="d">Écart (€)</th></tr></thead>
+        <tbody>${m.lignes.map(l => `<tr><td><b>${esc(l.code)}</b> <span class="petit-texte">site ${esc(l.site)}</span></td>
+          <td>${l.conformeErp == null ? '<span class="badge gris">inconnu</span>' : l.conformeErp ? '<span class="badge APPLIQUEE">conforme</span>' : `<span class="badge PROPOSEE" title="ERP : lot ${qte(l.tailleLotErp)}, sécurité ${qte(l.securiteErp)}">à corriger</span>`}</td>
+          <td class="d num">${qte(l.stockMoyenAvant)}</td><td class="d num">${qte(l.stockMoyenCible)}</td>
+          <td class="d num"><b>${qte(l.stockMoyenApres)}</b></td>
+          <td class="d num ${l.ecartValeur >= 0 ? "gain" : "perte"}">${euros(l.ecartValeur)}</td></tr>`).join("")}</tbody>
+      </table></div>` : ""}`;
+  } catch (e) { $("mesure").innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
+}
+
+$("btnNouvelle").onclick = ouvrirNouvelle;
+demarrer();
+</script>
+</body>
+</html>

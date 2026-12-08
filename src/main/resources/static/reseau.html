@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Réseau &amp; SDLI</title>
+<link rel="stylesheet" href="/commun.css">
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/decisions.html">Décisions</a><a href="/reseau.html" class="actif">Réseau &amp; SDLI</a><a href="/donnees.html">Données &amp; mappings</a></nav>
+  <div class="droite num" id="periode"></div>
+</header>
+
+<main id="contenu"><div class="chargement">Diagnostic du réseau en cours…</div></main>
+
+<div class="voile" id="voile"></div>
+<aside class="tiroir" id="tiroirScenario"></aside>
+<datalist id="listeSites"></datalist>
+<datalist id="listeFamilles"></datalist>
+
+<script src="/commun.js"></script>
+<script>
+let parametres = null;
+let diagnostic = null;
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) {
+      $("contenu").innerHTML = `<div class="carte vide"><h2>Aucune donnée</h2><p>Importez une extraction (ou l'exemple SAP) depuis le <a href="/">tableau de bord</a>.</p></div>`;
+      return;
+    }
+    parametres = await parametresCourants();
+    diagnostic = await envoyer("/api/reseau/diagnostic", "POST", parametres);
+    afficher();
+  } catch (e) {
+    $("contenu").innerHTML = `<div class="chargement erreur">Diagnostic impossible : ${esc(e.message)}</div>`;
+  }
+}
+
+function afficher() {
+  const d = diagnostic, m = d.mutualisation;
+  const total = (f) => d.sites.reduce((t, s) => t + f(s), 0);
+  $("periode").textContent = `${dateFr(d.du)} → ${dateFr(d.au)} · ${d.sites.length} site(s)`;
+  $("contenu").innerHTML = `
+    <p class="info">Diagnostic de l'existant, première étape du schéma directeur logistique et industriel : où est le stock, combien il couvre,
+      ce que coûterait le réseau actuel avec des paramètres optimisés, et ce que gagnerait une mutualisation des références communes à plusieurs sites.
+      Réglages de l'analyse : ceux du tableau de bord.</p>
+    <section class="kpis">
+      <div class="carte kpi"><div class="libelle">Stock à date, tous sites</div><div class="valeur num">${euros(total(s => s.valeurStock))}</div>
+        <div class="detail">stock moyen ${euros(total(s => s.valeurStockMoyen))} → cible ${euros(total(s => s.valeurStockMoyenCible))}</div></div>
+      <div class="carte kpi bleu"><div class="libelle">Références gérées sur plusieurs sites</div><div class="valeur num">${m.nbArticles}</div>
+        <div class="detail">consommées sur au moins deux sites</div></div>
+      <div class="carte kpi vert"><div class="libelle">Gain de la mutualisation</div><div class="valeur num">${euros(m.gainStockMoyenValeur)}</div>
+        <div class="detail">de stock moyen · ${euros(m.gainPossessionAn)}/an de possession</div></div>
+      <div class="carte kpi rouge"><div class="libelle">Surstock du réseau</div><div class="valeur num">${euros(total(s => s.surstockValeur))}</div>
+        <div class="detail">dont dormant ${euros(total(s => s.dormantValeur))}</div></div>
+    </section>
+
+    <section class="carte">
+      <h2>Indicateurs par site</h2>
+      <p class="sous">Couverture = stock moyen / consommation journalière, en jours ouvrés. Les transferts signalent les flux entre magasins ou entre sites.</p>
+      <div class="defile"><table>
+        <thead><tr><th>Site</th><th class="d">Réf.</th><th class="d">dont multi-sites</th><th class="d">Stock à date</th><th class="d">Stock moyen → cible</th>
+          <th class="d">Conso. annuelle</th><th class="d">Couverture</th><th class="d">Surstock</th><th class="d">Dormant</th><th class="d">Transferts</th></tr></thead>
+        <tbody>${d.sites.map(s => `<tr>
+          <td><b>${esc(s.site)}</b></td><td class="d num">${s.nbArticles}</td><td class="d num">${s.nbArticlesPartages}</td>
+          <td class="d num">${euros(s.valeurStock)}</td>
+          <td class="d num">${euros(s.valeurStockMoyen)} → <b>${euros(s.valeurStockMoyenCible)}</b></td>
+          <td class="d num">${euros(s.valeurConsommationAnnuelle)}</td>
+          <td class="d num">${s.couvertureJours == null ? "—" : fmt0.format(s.couvertureJours) + " j"}</td>
+          <td class="d num perte">${euros(s.surstockValeur)}</td><td class="d num">${euros(s.dormantValeur)}</td>
+          <td class="d num">${pct.format(s.partTransferts)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <h4>Stock moyen actuel et cible par site</h4>
+      <div class="barres">${barresSites(d.sites)}</div>
+    </section>
+
+    <section class="carte">
+      <h2>Mutualisation des références multi-sites</h2>
+      <p class="sous">Stock nécessaire si chaque site garde son stock, comparé à un stock unique servant la demande cumulée.
+        La variabilité cumulée est mesurée sur les demandes réelles : plus elles se compensent (corrélation faible ou négative), plus le gain est grand.
+        Le transport supplémentaire et le délai de mise à disposition aux sites ne sont pas comptés : à mettre en regard dans un scénario.</p>
+      ${m.nbArticles ? `
+      <div class="cases">
+        <div><small>Stock de sécurité</small><b class="num">${euros(m.securiteDecentraliseeValeur)} → ${euros(m.securiteCentraliseeValeur)}</b></div>
+        <div><small>Stock de cycle (quantité économique)</small><b class="num">${euros(m.cycleDecentraliseValeur)} → ${euros(m.cycleCentraliseValeur)}</b></div>
+        <div><small>Baisse du stock moyen</small><b class="gain num">${euros(m.gainStockMoyenValeur)}</b></div>
+        <div><small>Possession évitée</small><b class="gain num">${euros(m.gainPossessionAn)}/an</b></div>
+      </div>
+      <div class="defile"><table>
+        <thead><tr><th>Référence</th><th>Sites</th><th class="d">Demande / an</th><th class="d">Corrélation</th>
+          <th class="d">Stock de sécu. (qté)</th><th class="d">Stock moyen</th><th class="d">Gain</th></tr></thead>
+        <tbody>${m.articles.slice(0, 20).map(a => `<tr>
+          <td><b>${esc(a.code)}</b><div class="petit-texte">${esc(a.designation || "")}${a.famille ? " · " + esc(a.famille) : ""}</div></td>
+          <td>${a.sites.map(s => `<span class="badge gris">${esc(s)}</span>`).join(" ")}</td>
+          <td class="d num">${qte(a.demandeAnnuelle)}</td>
+          <td class="d num">${a.correlationMoyenne == null ? "—" : a.correlationMoyenne.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td class="d num">${qte(a.securiteDecentralisee)} → <b>${qte(a.securiteCentralisee)}</b></td>
+          <td class="d num">${euros(a.stockMoyenDecentraliseValeur)} → <b>${euros(a.stockMoyenCentraliseValeur)}</b></td>
+          <td class="d num gain">${euros(a.gainValeur)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      ${m.articles.length > 20 ? `<p class="petit-texte">20 premières références sur ${m.articles.length}, par gain décroissant.</p>` : ""}`
+      : `<p class="vide">Aucune référence n'est consommée sur plusieurs sites.</p>`}
+    </section>
+
+    <section class="carte">
+      <div class="entete"><div><h2>Emplacements et surfaces</h2>
+        <p class="sous" style="margin:0">Stock converti en positions palettes (quantité par palette, ou volume unitaire) puis en m² au sol.
+          L'existant est compté en magasin ; la cible répartit chaque référence entre magasin et bord de ligne selon la politique de son segment.</p></div></div>
+      <form class="form" id="formSurfaces" onsubmit="return false">
+        <div class="grille" style="grid-template-columns: repeat(7, 1fr)">
+          <label>Base <select id="sfBase">${options({ STOCK_MAX: "Stock maximum (dédiés)", STOCK_MOYEN: "Stock moyen (banalisés)" })}</select></label>
+          <label>Volume palette (l) <input id="sfVolume" type="number" step="any"></label>
+          <label>Remplissage (%) <input id="sfRemplissage" type="number" step="any"></label>
+          <label>m² sol / position <input id="sfSol" type="number" step="any"></label>
+          <label>Niveaux magasin <input id="sfNivMag" type="number" min="1"></label>
+          <label>Niveaux bord de ligne <input id="sfNivBdl" type="number" min="1"></label>
+          <label>Coût €/m²/an <input id="sfCout" type="number" step="any"></label>
+        </div>
+        <div class="actions" style="margin-top:10px"><button id="btnSurfaces">Recalculer les surfaces</button><span id="erreurSurfaces" class="erreur"></span></div>
+      </form>
+      <div id="surfaces" class="doux" style="margin-top:14px">Calcul…</div>
+    </section>
+
+    <section class="carte">
+      <div class="entete"><div><h2>Scénarios de schéma directeur</h2>
+        <p class="sous" style="margin:0">Chaque scénario rejoue l'analyse sur un réseau envisagé : volumes projetés à l'horizon, sites regroupés
+          (stocks et demandes fusionnés jour par jour), surfaces, et coûts que vous chiffrez (transport, loyers, investissement).
+          Le premier scénario coché sert de référence pour les écarts et le retour sur investissement :
+          pour isoler l'effet d'une organisation, comparez-la au réseau actuel avec les mêmes volumes et le même horizon.</p></div>
+        <div class="actions-entete"><button id="btnNouveauScenario">Nouveau scénario</button><button class="primaire" id="btnComparerScenarios">Comparer la sélection</button></div>
+      </div>
+      <div class="defile"><table>
+        <thead><tr><th></th><th>Scénario</th><th>Volumes</th><th>Réseau</th><th class="d">Coûts saisis</th><th>Modifié le</th><th></th></tr></thead>
+        <tbody id="corpsScenarios"><tr><td colspan="7" class="doux">Chargement…</td></tr></tbody>
+      </table></div>
+      <div id="comparaisonScenarios"></div>
+    </section>`;
+  initialiserSurfaces();
+  chargerScenarios();
+}
+
+/* ---------- Scénarios de schéma directeur ---------- */
+
+let scenarios = [];
+let comparaisonSdli = null;
+
+async function chargerScenarios() {
+  scenarios = await api("/api/scenarios");
+  $("listeSites").innerHTML = diagnostic.sites.map(s => `<option value="${esc(s.site)}">`).join("");
+  try {
+    const familles = await api("/api/cube?dimensions=FAMILLE");
+    $("listeFamilles").innerHTML = familles.cellules.map(c => `<option value="${esc(c.coordonnees.FAMILLE)}">`).join("");
+  } catch (_) {}
+  afficherScenarios();
+  $("btnNouveauScenario").onclick = () => editerScenario(null);
+  $("btnComparerScenarios").onclick = comparerScenarios;
+}
+
+function resumeVolumes(s) {
+  const p = s.projection;
+  if (!p || !p.horizonAns || !p.hypotheses.length) return '<span class="doux">volumes actuels</span>';
+  return `à ${p.horizonAns} an(s) : ` + p.hypotheses.map(h =>
+    `${h.famille || "tout"}${h.site ? " / " + esc(h.site) : ""} ${h.croissanceAnnuelle >= 0 ? "+" : ""}${fmt1.format(h.croissanceAnnuelle * 100)} %/an`).join(", ");
+}
+function resumeReseau(s) {
+  const r = Object.entries(s.reseau?.regroupements || {});
+  if (!r.length) return '<span class="doux">réseau actuel</span>';
+  const parAccueil = {};
+  r.forEach(([src, dst]) => (parAccueil[dst] = parAccueil[dst] || []).push(src));
+  return Object.entries(parAccueil).map(([dst, srcs]) => `${srcs.map(esc).join(" + ")} → <b>${esc(dst)}</b>`).join(" · ");
+}
+
+function afficherScenarios() {
+  $("corpsScenarios").innerHTML = scenarios.length ? scenarios.map(s => `<tr data-id="${esc(s.id)}">
+      <td><input type="checkbox" class="choixSdli" value="${esc(s.id)}"></td>
+      <td><b>${esc(s.libelle)}</b>${s.description ? `<div class="petit-texte">${esc(s.description)}</div>` : ""}</td>
+      <td class="petit-texte">${resumeVolumes(s)}</td>
+      <td class="petit-texte">${resumeReseau(s)}</td>
+      <td class="d num petit-texte">${s.couts.transportAnnuel || s.couts.autresCoutsAnnuels ? euros(s.couts.transportAnnuel + s.couts.autresCoutsAnnuels) + "/an" : ""}
+        ${s.couts.investissement ? "<br>invest. " + euros(s.couts.investissement) : ""}</td>
+      <td class="num">${dateFr(s.modifieLe)}</td>
+      <td class="d" style="white-space:nowrap"><button class="petit" data-action="editer">Modifier</button>
+        <button class="petit danger" data-action="supprimer">Supprimer</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="vide">Aucun scénario. Commencez par « Réseau actuel » (sans changement) comme référence, puis créez les variantes.</td></tr>`;
+  $("corpsScenarios").onclick = async e => {
+    const b = e.target.closest("button[data-action]"); if (!b) return;
+    const s = scenarios.find(x => x.id === b.closest("tr").dataset.id);
+    if (b.dataset.action === "editer") editerScenario(s);
+    if (b.dataset.action === "supprimer" && confirm(`Supprimer le scénario « ${s.libelle} » ?`)) {
+      await api("/api/scenarios/" + encodeURIComponent(s.id), { method: "DELETE" });
+      comparaisonSdli = null; $("comparaisonScenarios").innerHTML = "";
+      chargerScenarios();
+    }
+  };
+}
+
+function ligneHypothese(h = {}) {
+  return `<tr><td><input data-h="site" list="listeSites" value="${esc(h.site || "")}" placeholder="tous"></td>
+    <td><input data-h="famille" list="listeFamilles" value="${esc(h.famille || "")}" placeholder="toutes"></td>
+    <td><input data-h="croissance" type="number" step="any" value="${h.croissanceAnnuelle != null ? +(h.croissanceAnnuelle * 100).toFixed(2) : ""}" placeholder="ex. 5"></td>
+    <td><button type="button" class="petit" onclick="this.closest('tr').remove()">×</button></td></tr>`;
+}
+function ligneRegroupement(src = "", dst = "") {
+  return `<tr><td><input data-r="source" list="listeSites" value="${esc(src)}" placeholder="site regroupé"></td>
+    <td><input data-r="accueil" list="listeSites" value="${esc(dst)}" placeholder="site d'accueil (existant ou nouveau, ex. HUB)"></td>
+    <td><button type="button" class="petit" onclick="this.closest('tr').remove()">×</button></td></tr>`;
+}
+
+function editerScenario(s) {
+  const nouveau = !s;
+  const p = s?.projection || { horizonAns: 5, hypotheses: [] };
+  const c = s?.couts || { transportAnnuel: 0, autresCoutsAnnuels: 0, investissement: 0 };
+  $("tiroirScenario").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>${nouveau ? "Nouveau scénario" : "Scénario « " + esc(s.libelle) + " »"}</h3>
+    <div class="meta">Les réglages d'analyse (segmentation, politiques, coûts de possession et de commande) et les hypothèses de surface
+      sont ${nouveau ? "repris du tableau de bord et de la section Surfaces" : "ceux enregistrés avec le scénario"}.</div>
+    <form class="form" id="formScenario" onsubmit="return false">
+      <div class="grille deux">
+        <label>Libellé <input id="scLibelle" value="${esc(s?.libelle || "")}" placeholder="ex. Plateforme unique à 5 ans"></label>
+        <label>Description <input id="scDescription" value="${esc(s?.description || "")}"></label>
+      </div>
+      <h4>Volumes à l'horizon</h4>
+      <div class="grille"><label>Horizon (années) <input id="scHorizon" type="number" min="0" max="20" value="${p.horizonAns}"></label></div>
+      <table style="margin-top:8px"><thead><tr><th>Site</th><th>Famille</th><th>Croissance annuelle (%)</th><th></th></tr></thead>
+        <tbody id="scHypotheses">${p.hypotheses.map(ligneHypothese).join("")}</tbody></table>
+      <button type="button" class="petit" id="scAjoutHypothese" style="margin-top:6px">+ Hypothèse de volume</button>
+      <p class="petit-texte">L'hypothèse la plus précise s'applique (site et famille, puis famille, puis site, puis tout le périmètre). Exemple : +8 %/an sur la visserie. Un arrêt d'activité se simule avec −99 %.</p>
+      <h4>Organisation des sites</h4>
+      <table><thead><tr><th>Site regroupé</th><th>Site d'accueil</th><th></th></tr></thead>
+        <tbody id="scRegroupements">${Object.entries(s?.reseau?.regroupements || {}).map(([a, b]) => ligneRegroupement(a, b)).join("")}</tbody></table>
+      <button type="button" class="petit" id="scAjoutRegroupement" style="margin-top:6px">+ Regroupement</button>
+      <p class="petit-texte">Stock et demande du site regroupé sont portés par le site d'accueil. Un même site d'accueil pour tous = entrepôt central.</p>
+      <h4>Coûts chiffrés par vous (écarts par rapport à aujourd'hui)</h4>
+      <div class="grille">
+        <label>Transport, navettes (€/an) <input id="scTransport" type="number" step="any" value="${c.transportAnnuel}"></label>
+        <label>Autres coûts annuels (€/an) <input id="scAutres" type="number" step="any" value="${c.autresCoutsAnnuels}"></label>
+        <label>Investissement (€) <input id="scInvest" type="number" step="any" min="0" value="${c.investissement}"></label>
+      </div>
+      ${nouveau ? "" : `<label class="coche" style="margin-top:12px"><input id="scReglagesActuels" type="checkbox"> Remplacer les réglages d'analyse et de surface par ceux affichés actuellement</label>`}
+      <div id="erreurScenario" class="erreur" style="margin-top:12px"></div>
+      <div class="actions">
+        <button class="primaire" id="scEnregistrer">Enregistrer</button>
+        <button id="scEvaluer">Évaluer sans enregistrer</button>
+      </div>
+      <div id="scResultat"></div>
+    </form>`;
+  $("scAjoutHypothese").onclick = () => $("scHypotheses").insertAdjacentHTML("beforeend", ligneHypothese());
+  $("scAjoutRegroupement").onclick = () => $("scRegroupements").insertAdjacentHTML("beforeend", ligneRegroupement());
+  $("scEvaluer").onclick = async () => {
+    $("erreurScenario").textContent = "";
+    $("scResultat").innerHTML = `<p class="doux">Calcul…</p>`;
+    try { afficherEvaluation(await envoyer("/api/scenarios/evaluation", "POST", lireScenario(s))); }
+    catch (e) { $("scResultat").innerHTML = ""; $("erreurScenario").textContent = e.message; }
+  };
+  $("scEnregistrer").onclick = async () => {
+    $("erreurScenario").textContent = "";
+    try {
+      const corps = lireScenario(s);
+      if (nouveau) await envoyer("/api/scenarios", "POST", corps);
+      else await envoyer("/api/scenarios/" + encodeURIComponent(s.id), "PUT", corps);
+      fermerTiroirs(); chargerScenarios();
+    } catch (e) { $("erreurScenario").textContent = e.message; }
+  };
+  ouvrirTiroir("tiroirScenario");
+}
+
+function lireScenario(s) {
+  const reprendre = !s || ($("scReglagesActuels") && $("scReglagesActuels").checked);
+  const hypotheses = [...document.querySelectorAll("#scHypotheses tr")].map(tr => {
+    const v = k => tr.querySelector(`[data-h="${k}"]`).value.trim();
+    return v("croissance") === "" ? null : { site: v("site") || null, famille: v("famille") || null, croissanceAnnuelle: Number(v("croissance")) / 100 };
+  }).filter(Boolean);
+  const regroupements = {};
+  document.querySelectorAll("#scRegroupements tr").forEach(tr => {
+    const src = tr.querySelector('[data-r="source"]').value.trim(), dst = tr.querySelector('[data-r="accueil"]').value.trim();
+    if (src && dst) regroupements[src] = dst;
+  });
+  const nombre = id => Number($(id).value || 0);
+  return {
+    id: s?.id || null, libelle: $("scLibelle").value.trim() || null, description: $("scDescription").value.trim() || null,
+    parametres: reprendre ? parametres : s.parametres,
+    projection: { horizonAns: nombre("scHorizon"), hypotheses },
+    reseau: { regroupements },
+    surfaces: reprendre ? lireSurfaces() : s.surfaces,
+    couts: { transportAnnuel: nombre("scTransport"), autresCoutsAnnuels: nombre("scAutres"), investissement: nombre("scInvest") },
+  };
+}
+
+function afficherEvaluation(e) {
+  const y = e.synthese;
+  $("scResultat").innerHTML = `<h4>Résultat</h4><div class="cases">
+    <div><small>Sites</small><b class="num">${e.nbSites}</b><small>volumes × ${fmt1.format(e.facteurVolume)}</small></div>
+    <div><small>Stock moyen cible</small><b class="num">${euros(y.valeurStockMoyenCible)}</b><small>aujourd'hui ${euros(y.valeurStockMoyenActuel)}</small></div>
+    <div><small>Surface cible</small><b class="num">${fmt0.format(e.surfaces.total.surfaceMagasinCible + e.surfaces.total.surfaceBordDeLigneCible)} m²</b></div>
+    <div><small>Coût annuel total</small><b class="num">${euros(e.coutAnnuelTotal)}</b><small>invest. ${euros(e.investissement)}</small></div></div>`;
+}
+
+async function comparerScenarios() {
+  const ids = cochesDansLOrdre("choixSdli");
+  if (!ids.length) { alert("Cochez au moins un scénario (le premier coché sert de référence)."); return; }
+  $("comparaisonScenarios").innerHTML = `<div class="chargement" style="padding:30px 0">Calcul des scénarios…</div>`;
+  try {
+    comparaisonSdli = await api("/api/scenarios/comparaison?" + ids.map(i => "ids=" + encodeURIComponent(i)).join("&"));
+    afficherComparaisonSdli();
+  } catch (e) { $("comparaisonScenarios").innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
+}
+
+function afficherComparaisonSdli() {
+  const c = comparaisonSdli, ref = c[0];
+  const surf = e => e.surfaces.total.surfaceMagasinCible + e.surfaces.total.surfaceBordDeLigneCible;
+  const lignes = [
+    ["Sites", e => e.nbSites, "n"],
+    ["Volumes (× aujourd'hui)", e => e.facteurVolume, "x"],
+    ["Taux de service visé", e => e.tauxServiceMoyen, "%"],
+    ["Stock moyen cible", e => e.synthese.valeurStockMoyenCible, "€", false],
+    ["Surface de stockage cible", e => surf(e), "m2", false],
+    ["Possession + passation", e => e.synthese.coutTotalCible, "€", false],
+    ["Coût de la surface", e => e.coutSurfaceAn, "€", false],
+    ["Transport et autres coûts saisis", e => e.transportAnnuel + e.autresCoutsAnnuels, "€", false],
+    ["Coût annuel total", e => e.coutAnnuelTotal, "€", false, true],
+    ["Investissement", e => e.investissement, "€", false],
+  ];
+  const format = (v, f) => f === "n" ? fmt0.format(v) : f === "x" ? "× " + fmt1.format(v) : f === "%" ? (v * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %"
+    : f === "m2" ? fmt0.format(v) + " m²" : euros(v);
+  const retour = e => {
+    const economie = ref.coutAnnuelTotal - e.coutAnnuelTotal, surcout = e.investissement - ref.investissement;
+    if (e === ref) return "—";
+    if (surcout <= 0) return economie >= 0 ? '<span class="gain">immédiat</span>' : '<span class="perte">jamais</span>';
+    return economie > 0 ? fmt1.format(surcout / economie) + " an(s)" : '<span class="perte">jamais</span>';
+  };
+  const max = Math.max(...c.map(e => e.coutAnnuelTotal), 1);
+  $("comparaisonScenarios").innerHTML = `<h4>Comparaison — référence : ${esc(ref.libelle)}</h4>
+    <div class="defile"><table>
+      <thead><tr><th>Indicateur</th>${c.map((e, i) => `<th class="d">${esc(e.libelle)}${i ? "" : " (réf.)"}</th>`).join("")}</tr></thead>
+      <tbody>${lignes.map(([nom, f, fm, plusEstMieux, fort]) => `<tr class="${fort ? "total" : ""}"><td>${nom}</td>${c.map((e, i) => {
+        const v = f(e);
+        const delta = i && fm === "€" && plusEstMieux != null ? `<div class="petit-texte">${ecart(v, f(ref), plusEstMieux)}</div>` : "";
+        return `<td class="d num">${format(v, fm)}${delta}</td>`;
+      }).join("")}</tr>`).join("")}
+      <tr class="total"><td>Retour sur investissement</td>${c.map(e => `<td class="d num">${retour(e)}</td>`).join("")}</tr></tbody>
+    </table></div>
+    <h4>Coût annuel total</h4>
+    <div class="barres">${c.map(e => `<div class="ligne"><span class="nom">${esc(e.libelle)}</span><div class="piste"><div style="width:${100 * Math.max(0, e.coutAnnuelTotal) / max}%;background:${e === ref ? "var(--neutre)" : "var(--accent)"}"></div></div><span class="v num">${euros(e.coutAnnuelTotal)}</span></div>`).join("")}</div>
+    <p class="petit-texte">Le stock à date ne dépend pas du scénario ; le stock cible et les coûts de gestion sont recalculés sur le réseau et les volumes du scénario.
+      Retour sur investissement = surcroît d'investissement / économie annuelle par rapport à la référence.</p>`;
+}
+
+const CLE_SURFACES = "koob.surfaces";
+const CHAMPS_SURFACES = { sfVolume: ["volumePaletteLitres", 1], sfRemplissage: ["tauxRemplissage", 100], sfSol: ["surfaceParPositionSol", 1],
+  sfNivMag: ["niveauxMagasin", 1], sfNivBdl: ["niveauxBordDeLigne", 1], sfCout: ["coutM2An", 1] };
+
+async function initialiserSurfaces() {
+  let h = null;
+  try { h = JSON.parse(localStorage.getItem(CLE_SURFACES)); } catch (_) {}
+  if (!h) h = await api("/api/reseau/surfaces/parametres");
+  $("sfBase").value = h.base;
+  for (const [id, [cle, facteur]] of Object.entries(CHAMPS_SURFACES)) $(id).value = +(h[cle] * facteur).toFixed(4);
+  $("btnSurfaces").onclick = () => calculerSurfaces(lireSurfaces());
+  calculerSurfaces(h);
+}
+
+function lireSurfaces() {
+  const h = { base: $("sfBase").value };
+  for (const [id, [cle, facteur]] of Object.entries(CHAMPS_SURFACES)) h[cle] = Number($(id).value) / facteur;
+  return h;
+}
+
+async function calculerSurfaces(h) {
+  $("erreurSurfaces").textContent = "";
+  try {
+    const r = await envoyer("/api/reseau/surfaces", "POST", { parametres, surfaces: h });
+    try { localStorage.setItem(CLE_SURFACES, JSON.stringify(h)); } catch (_) {}
+    afficherSurfaces(r);
+  } catch (e) { $("erreurSurfaces").textContent = e.message; }
+}
+
+function afficherSurfaces(r) {
+  const m2 = v => fmt0.format(v) + " m²";
+  const ligne = (s, total) => `<tr class="${total ? "total" : ""}">
+    <td>${total ? "Total" : "<b>" + esc(s.site) + "</b>"}</td>
+    <td class="d num">${fmt0.format(s.positionsActuelles)}</td><td class="d num">${m2(s.surfaceActuelle)}</td>
+    <td class="d num">${fmt0.format(s.positionsMagasinCible)}</td><td class="d num">${m2(s.surfaceMagasinCible)}</td>
+    <td class="d num">${fmt1.format(s.positionsBordDeLigneCible)}</td><td class="d num">${m2(s.surfaceBordDeLigneCible)}</td>
+    <td class="d num"><b>${m2(s.surfaceMagasinCible + s.surfaceBordDeLigneCible)}</b></td>
+    <td class="d num">${s.nbNonDimensionnes ? `<span class="perte">${s.nbNonDimensionnes}</span> <span class="petit-texte">(${euros(s.valeurNonDimensionnee)})</span>` : "0"}</td></tr>`;
+  const t = r.total;
+  const libere = t.surfaceActuelle - (t.surfaceMagasinCible + t.surfaceBordDeLigneCible);
+  $("surfaces").className = "";
+  $("surfaces").innerHTML = `
+    <div class="cases">
+      <div><small>Surface de stockage actuelle</small><b class="num">${m2(t.surfaceActuelle)}</b><small>${fmt0.format(t.positionsActuelles)} positions palettes</small></div>
+      <div><small>Surface cible</small><b class="num">${m2(t.surfaceMagasinCible + t.surfaceBordDeLigneCible)}</b><small>dont bord de ligne ${m2(t.surfaceBordDeLigneCible)}</small></div>
+      <div><small>Surface libérée</small><b class="num ${libere >= 0 ? "gain" : "perte"}">${m2(libere)}</b></div>
+      <div><small>Économie annuelle</small><b class="num ${r.gainSurfaceAn >= 0 ? "gain" : "perte"}">${euros(r.gainSurfaceAn)}/an</b></div>
+    </div>
+    ${t.nbNonDimensionnes ? `<p class="alerte">${t.nbNonDimensionnes} référence(s) sans quantité par palette ni volume (${euros(t.valeurNonDimensionnee)} de stock) ne sont pas comptées : complétez ces données dans l'ERP et ajoutez-les au mapping.</p>` : ""}
+    <div class="defile"><table>
+      <thead><tr><th>Site</th><th class="d">Positions actuelles</th><th class="d">Surface actuelle</th><th class="d">Positions magasin cible</th>
+        <th class="d">Surface magasin</th><th class="d">Équiv. palettes bord de ligne</th><th class="d">Surface bord de ligne</th><th class="d">Surface cible</th><th class="d">Non dimensionnées</th></tr></thead>
+      <tbody>${r.sites.map(s => ligne(s, false)).join("")}${r.sites.length > 1 ? ligne(t, true) : ""}</tbody>
+    </table></div>`;
+}
+
+function barresSites(sites) {
+  const max = Math.max(...sites.map(s => Math.max(s.valeurStockMoyen, s.valeurStockMoyenCible)), 1);
+  return sites.map(s => `
+    <div class="ligne"><span class="nom">Site ${esc(s.site)} · actuel</span><div class="piste"><div style="width:${100 * s.valeurStockMoyen / max}%;background:var(--neutre)"></div></div><span class="v num">${euros(s.valeurStockMoyen)}</span></div>
+    <div class="ligne"><span class="nom">Site ${esc(s.site)} · cible</span><div class="piste"><div style="width:${100 * s.valeurStockMoyenCible / max}%;background:var(--accent)"></div></div><span class="v num">${euros(s.valeurStockMoyenCible)}</span></div>`).join("");
+}
+
+demarrer();
+</script>
+</body>
+</html>

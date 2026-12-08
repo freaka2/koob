@@ -41,6 +41,8 @@ final class HistoriqueArticle {
     int nbReceptions;
     double qteRecue;
     double stockMoyen;
+    /** Stock le plus haut atteint sur la période : ce qu'il a fallu loger. */
+    double stockMaxPeriode;
     Double stockAvantReception;
     double stockFinal;
     int nbMailles;
@@ -102,7 +104,9 @@ final class HistoriqueArticle {
         double somme = 0;
         int jours = 0;
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            somme += Math.max(0, niveau(d));
+            double niveau = Math.max(0, niveau(d));
+            somme += niveau;
+            stockMaxPeriode = Math.max(stockMaxPeriode, niveau);
             jours++;
         }
         stockMoyen = jours == 0 ? 0 : somme / jours;
@@ -129,11 +133,17 @@ final class HistoriqueArticle {
                 .count();
     }
 
-    private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
+    /** Consommation de chaque maille de la période, dans l'ordre chronologique, mailles vides comprises. */
+    Map<Object, Double> consoParMaille(LocalDate du, LocalDate au, MailleTemps maille) {
         Map<Object, Double> parMaille = new LinkedHashMap<>();
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
             parMaille.merge(cle(d, maille), consoParJour.getOrDefault(d, 0.0), Double::sum);
         }
+        return parMaille;
+    }
+
+    private void calculerMailles(LocalDate du, LocalDate au, MailleTemps maille) {
+        Map<Object, Double> parMaille = consoParMaille(du, au, maille);
         nbMailles = parMaille.size();
         if (nbMailles == 0) {
             return;
