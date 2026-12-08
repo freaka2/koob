@@ -85,6 +85,22 @@
         ["Vérifier le résultat", "/", "Le tableau de bord sur vos données."],
       ],
     },
+    {
+      id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
+      question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
+      menu: [["Importer", "/import.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
+        ["Réseau", "/reseau.html"], ["Plan d'actions", "/decisions.html"], ["Restitution", "/presentation.html"],
+        ["Méthode", "/methode.html"]],
+      etapes: [
+        ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],
+        ["Contrôler les données", "/donnees.html#cube", "Totaux par site, type et mois, à rapprocher de l'ERP avec le client."],
+        ["Poser le diagnostic", "/#matrice", "Surstock, dormants et ruptures, segment par segment (matrice ABC/XYZ)."],
+        ["Mesurer les fournisseurs", "/#fournisseurs", "Retards et délais réels : souvent la vraie cause du surstock."],
+        ["Chiffrer les leviers", "/#sTaux", "« Et si… ? » et scénarios : trésorerie libérée et gain annuel par politique."],
+        ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
+        ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
+      ],
+    },
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
