@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/commun.css">
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
+<script src="/parcours.js"></script>
 </head>
 <body>
 <header>
@@ -61,7 +62,7 @@ function afficher() {
         <div class="detail">dont dormant ${euros(total(s => s.dormantValeur))}</div></div>
     </section>
 
-    <section class="carte">
+    <section class="carte" id="sites">
       <h2>Indicateurs par site</h2>
       <p class="sous">Couverture = stock moyen / consommation journalière, en jours ouvrés. Les transferts signalent les flux entre magasins ou entre sites.</p>
       <div class="defile"><table>
@@ -80,7 +81,7 @@ function afficher() {
       <div class="barres">${barresSites(d.sites)}</div>
     </section>
 
-    <section class="carte">
+    <section class="carte" id="mutualisation">
       <h2>Mutualisation des références multi-sites</h2>
       <p class="sous">Stock nécessaire si chaque site garde son stock, comparé à un stock unique servant la demande cumulée.
         La variabilité cumulée est mesurée sur les demandes réelles : plus elles se compensent (corrélation faible ou négative), plus le gain est grand.
@@ -108,7 +109,7 @@ function afficher() {
       : `<p class="vide">Aucune référence n'est consommée sur plusieurs sites.</p>`}
     </section>
 
-    <section class="carte">
+    <section class="carte" id="emplacements">
       <div class="entete"><div><h2>Emplacements et surfaces</h2>
         <p class="sous" style="margin:0">Stock converti en positions palettes (quantité par palette, ou volume unitaire) puis en m² au sol.
           L'existant est compté en magasin ; la cible répartit chaque référence entre magasin et bord de ligne selon la politique de son segment.</p></div></div>
@@ -127,7 +128,7 @@ function afficher() {
       <div id="surfaces" class="doux" style="margin-top:14px">Calcul…</div>
     </section>
 
-    <section class="carte">
+    <section class="carte" id="scenarios">
       <div class="entete"><div><h2>Scénarios de schéma directeur</h2>
         <p class="sous" style="margin:0">Chaque scénario rejoue l'analyse sur un réseau envisagé : volumes projetés à l'horizon, sites regroupés
           (stocks et demandes fusionnés jour par jour), surfaces, et coûts que vous chiffrez (transport, loyers, investissement).

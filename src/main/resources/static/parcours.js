@@ -1,0 +1,289 @@
+/*
+ * Menus et parcours par profil. Chaque profil (direction, approvisionneur, logisticien…) a son menu, dans ses
+ * mots, et un parcours pas à pas affiché sous l'en-tête. Le choix est gardé dans ce navigateur ; « Tous les
+ * écrans » rend le menu complet. Aucun écran n'est caché : seul le chemin proposé change.
+ */
+(() => {
+  const CLE_PROFIL = "koob.profil";
+  const CLE_REPLIE = "koob.parcoursReplie";
+  const TOUT = "tout";
+
+  const PROFILS = [
+    {
+      id: "direction", titre: "Direction", detail: "DG, DAF, contrôle de gestion",
+      question: "Combien d'argent dort dans les stocks, et que gagne-t-on à agir ?", pilotage: "direction",
+      menu: [["Synthèse", "/"], ["Coût par famille", "/pilotage.html#direction"], ["Décisions", "/decisions.html"],
+        ["Présenter", "/presentation.html"], ["Méthode", "/methode.html"]],
+      etapes: [
+        ["Mesurer l'argent immobilisé", "/", "Stock, surstock et gain de trésorerie possible, en tête du tableau de bord."],
+        ["Voir ce que coûte le stock", "/pilotage.html#direction", "Coût de possession famille par famille, lecture pour le comité de direction."],
+        ["Arbitrer", "/decisions.html", "Les décisions proposées, leurs gains estimés, puis mesurés."],
+        ["Présenter au comité", "/presentation.html", "Une présentation prête à projeter, construite sur vos chiffres."],
+      ],
+    },
+    {
+      id: "supply", titre: "Responsable supply chain", detail: "politique de stock, manager appro",
+      question: "Où est le surstock, quelle politique appliquer, et qui doit agir ?", pilotage: "manager",
+      menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Décisions", "/decisions.html"],
+        ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
+      etapes: [
+        ["Repérer le surstock", "/#matrice", "Matrice ABC/XYZ : cliquez un segment pour filtrer les références."],
+        ["Simuler une politique", "/#sTaux", "« Et si… ? » : taux de service, délais, coût de possession."],
+        ["Comparer les portefeuilles", "/pilotage.html#manager", "Surstock, dormants et service, approvisionneur par approvisionneur."],
+        ["Décider et suivre", "/decisions.html", "Consigner la décision, puis mesurer son effet au prochain import."],
+        ["Appliquer dans l'ERP", "/#sectionTout", "Exporter vers Excel les paramètres cibles à saisir dans l'ERP."],
+      ],
+    },
+    {
+      id: "appro", titre: "Approvisionneur", detail: "commandes du jour, fournisseurs",
+      question: "Que dois-je commander, décaler ou ne plus commander aujourd'hui ?", pilotage: "appro",
+      menu: [["Mes commandes", "/pilotage.html#appro"], ["Mes références", "/#sectionTout"],
+        ["Fournisseurs", "/#fournisseurs"], ["Décisions", "/decisions.html"]],
+      etapes: [
+        ["Passer les commandes du jour", "/pilotage.html#appro", "Urgences, commandes groupées par fournisseur, réceptions à décaler."],
+        ["Comprendre une référence", "/#corpsTop", "Ouvrez une référence : sa courbe de stock et le détail du calcul."],
+        ["Recadrer les fournisseurs", "/#fournisseurs", "Retards et délais réels mesurés sur les réceptions."],
+        ["Mettre à jour l'ERP", "/#sectionTout", "Filtrer ses références et exporter les paramètres cibles."],
+      ],
+    },
+    {
+      id: "logistique", titre: "Logistique & atelier", detail: "magasin, bord de ligne, tournées",
+      question: "Que mettre en bord de ligne, comment alimenter les postes, quelle place faut-il ?", pilotage: "atelier",
+      menu: [["Implantation", "/#implantation"], ["Bord de ligne", "/pilotage.html#atelier"], ["Tournées", "/pilotage.html#cariste"],
+        ["Cartes kanban", "/pilotage.html#operateur"], ["Surfaces", "/reseau.html#emplacements"]],
+      etapes: [
+        ["Choisir l'implantation", "/#implantation", "Magasin ou bord de ligne, référence par référence."],
+        ["Régler les postes", "/pilotage.html#atelier", "Double bac, goulot, articles en bord de ligne par poste."],
+        ["Organiser les tournées", "/pilotage.html#cariste", "Contenants à livrer à chaque tournée du cariste."],
+        ["Imprimer les cartes kanban", "/pilotage.html#operateur", "Les cartes du poste, pour l'opérateur."],
+        ["Dimensionner les surfaces", "/reseau.html#emplacements", "Positions palettes et m² au sol, par site."],
+      ],
+    },
+    {
+      id: "reseau", titre: "Schéma directeur", detail: "sites, mutualisation, scénarios",
+      question: "Quel réseau de sites et de stocks pour demain ?",
+      menu: [["Sites", "/reseau.html#sites"], ["Mutualisation", "/reseau.html#mutualisation"],
+        ["Surfaces", "/reseau.html#emplacements"], ["Scénarios", "/reseau.html#scenarios"], ["Décisions", "/decisions.html"]],
+      etapes: [
+        ["Comparer les sites", "/reseau.html#sites", "Couverture, stock et transferts, site par site."],
+        ["Mesurer la mutualisation", "/reseau.html#mutualisation", "Stock gagné si les références multi-sites partageaient un stock."],
+        ["Chiffrer les surfaces", "/reseau.html#emplacements", "Positions palettes et m² nécessaires."],
+        ["Bâtir des scénarios", "/reseau.html#scenarios", "Regroupements de sites, volumes projetés, investissements."],
+        ["Décider", "/decisions.html", "Retenir un scénario et suivre sa mise en œuvre."],
+      ],
+    },
+    {
+      id: "donnees", titre: "Référent données", detail: "extractions ERP, mappings, contrôles",
+      question: "Comment alimenter koob avec les données de l'ERP, et les vérifier ?",
+      menu: [["Importer", "/import.html"], ["Réceptions", "/donnees.html#receptions"], ["Organisation", "/donnees.html#organisation"],
+        ["Mappings", "/donnees.html#mappings"], ["Cube", "/donnees.html#cube"], ["Méthode", "/methode.html"]],
+      etapes: [
+        ["Importer articles et mouvements", "/import.html", "Déposez les extractions, associez les colonnes, importez."],
+        ["Ajouter les réceptions d'achat", "/donnees.html#receptions", "Pour mesurer les délais réels des fournisseurs."],
+        ["Charger l'organisation", "/donnees.html#organisation", "Portefeuilles des approvisionneurs et postes de travail."],
+        ["Contrôler dans le cube", "/donnees.html#cube", "Totaux par article, site, type et mois, à rapprocher de l'ERP."],
+        ["Vérifier le résultat", "/", "Le tableau de bord sur vos données."],
+      ],
+    },
+  ];
+
+  const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
+    ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Données & mappings", "/donnees.html"],
+    ["Méthode", "/methode.html"]];
+
+  const lire = cle => { try { return localStorage.getItem(cle); } catch (_) { return null; } };
+  const ecrire = (cle, v) => { try { v == null ? localStorage.removeItem(cle) : localStorage.setItem(cle, v); } catch (_) {} };
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const profil = () => PROFILS.find(p => p.id === lire(CLE_PROFIL)) || null;
+  const choisi = () => lire(CLE_PROFIL) != null;
+
+  // Pilotage sans vue précisée : celle du profil (lu par la page après ce script).
+  const p0 = profil();
+  if (p0?.pilotage && location.pathname === "/pilotage.html" && !location.hash) {
+    history.replaceState(null, "", "#" + p0.pilotage);
+  }
+
+  /** Lien correspondant à l'adresse courante : même page, et même ancre s'il y en a une. */
+  function rang(href) {
+    const u = new URL(href, location.origin);
+    if (u.pathname !== location.pathname) return 0;
+    if (!u.hash) return 1;
+    return u.hash === location.hash ? 2 : 0;
+  }
+  function courant(liens) {
+    let meilleur = -1, score = 0;
+    liens.forEach(([, href], i) => { const r = rang(href); if (r > score) { score = r; meilleur = i; } });
+    return meilleur;
+  }
+
+  function style() {
+    const s = document.createElement("style");
+    s.textContent = `
+.profil-bouton { border: 1px solid var(--trait, #e3e6eb); background: var(--carte, #fff); color: var(--texte, #16181d); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.profil-bouton b { font-weight: 600; }
+.entete-parcours nav a { text-decoration: none; color: var(--doux, #5d6470); padding: 6px 12px; border-radius: 8px; }
+.entete-parcours nav a.actif { background: var(--accent-doux, #e8eeff); color: var(--accent, #2f5bea); font-weight: 600; }
+.parcours { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 32px; background: var(--fond, #f4f5f7); border-bottom: 1px solid var(--trait, #e3e6eb); font-size: 13px; }
+.parcours .titre { font-weight: 600; margin-right: 4px; }
+.parcours a.etape { color: var(--texte, #16181d); text-decoration: none; padding: 3px 8px; border-radius: 6px; }
+.parcours a.etape:hover { background: var(--accent-doux, #e8eeff); }
+.parcours a.etape.fait { color: var(--doux, #5d6470); }
+.parcours a.etape.actif { background: var(--accent, #2f5bea); color: var(--carte, #fff); }
+.parcours .aide { flex-basis: 100%; color: var(--doux, #5d6470); }
+.parcours .suivant { margin-left: auto; color: var(--accent, #2f5bea); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.parcours button { border: 0; background: transparent; color: var(--doux, #5d6470); font-size: 16px; cursor: pointer; padding: 0 4px; }
+.profils { padding: 18px 32px; background: var(--fond, #f4f5f7); border-bottom: 1px solid var(--trait, #e3e6eb); }
+.profils h2 { margin: 0 0 4px; font-size: 17px; }
+.profils p { margin: 0 0 12px; color: var(--doux, #5d6470); font-size: 13px; }
+.profils .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.profils .grille button { text-align: left; border: 1px solid var(--trait, #e3e6eb); background: var(--carte, #fff); color: var(--texte, #16181d); border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.profils .grille button:hover, .profils .grille button.actif { border-color: var(--accent, #2f5bea); box-shadow: 0 0 0 2px var(--accent-doux, #e8eeff); }
+.profils .grille b { display: block; font-size: 14px; }
+.profils .grille span { display: block; color: var(--doux, #5d6470); font-size: 12px; margin-top: 2px; }
+.profils .grille i { display: block; color: var(--accent, #2f5bea); font-size: 12px; font-style: normal; margin-top: 6px; }
+.profils .bas { display: flex; gap: 14px; margin-top: 10px; font-size: 13px; }
+.profils .bas a { color: var(--accent, #2f5bea); cursor: pointer; }
+section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px); }
+.cible-parcours { outline: 3px solid var(--accent, #2f5bea); outline-offset: 4px; border-radius: 6px; transition: outline-color 1.5s; }
+@media print { .parcours, .profils, .profil-bouton { display: none !important; } }`;
+    document.head.appendChild(s);
+  }
+
+  function menu(header) {
+    const nav = header.querySelector("nav");
+    if (!nav) return;
+    const p = profil();
+    const liens = p ? p.menu : MENU_COMPLET;
+    const actif = courant(liens);
+    nav.innerHTML = liens.map(([libelle, href], i) =>
+      `<a href="${href}"${i === actif ? ' class="actif"' : ""}>${esc(libelle)}</a>`).join("");
+  }
+
+  function bouton(header) {
+    const b = document.createElement("button");
+    b.className = "profil-bouton";
+    b.type = "button";
+    const p = profil();
+    b.innerHTML = p ? `Profil : <b>${esc(p.titre)}</b> ▾` : "Choisir mon profil ▾";
+    b.title = "Changer de profil : menu et parcours adaptés à votre métier";
+    b.onclick = () => basculerChoix(header);
+    const nav = header.querySelector("nav");
+    if (nav) nav.after(b); else header.appendChild(b);
+  }
+
+  function basculerChoix(header) {
+    const ouvert = document.querySelector(".profils");
+    if (ouvert) { ouvert.remove(); return; }
+    const actuel = lire(CLE_PROFIL);
+    const bloc = document.createElement("section");
+    bloc.className = "profils";
+    bloc.innerHTML = `<h2>Qui êtes-vous ?</h2>
+      <p>koob adapte son menu et vous propose un parcours pas à pas. Vous pourrez changer à tout moment.</p>
+      <div class="grille">${PROFILS.map(p => `<button type="button" data-profil="${p.id}" class="${p.id === actuel ? "actif" : ""}">
+        <b>${esc(p.titre)}</b><span>${esc(p.detail)}</span><i>${esc(p.question)}</i></button>`).join("")}</div>
+      <div class="bas"><a data-profil="${TOUT}">Voir tous les écrans, sans parcours</a>
+        ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}</div>`;
+    bloc.onclick = e => {
+      const cible = e.target.closest("[data-profil],[data-fermer]");
+      if (!cible) return;
+      if (cible.hasAttribute("data-fermer")) { ecrire(CLE_PROFIL, TOUT); bloc.remove(); installer(); return; }
+      const id = cible.dataset.profil;
+      ecrire(CLE_PROFIL, id);
+      ecrire(CLE_REPLIE, null);
+      const p = PROFILS.find(x => x.id === id);
+      // Le parcours commence à sa première étape, sauf si la page courante en fait déjà partie.
+      if (p && courant(p.etapes) < 0) location.href = p.etapes[0][1];
+      else location.reload();
+    };
+    (document.querySelector(".parcours") || header).after(bloc);
+  }
+
+  function bandeau(header) {
+    const p = profil();
+    if (!p) return;
+    const i = courant(p.etapes);
+    const bloc = document.createElement("nav");
+    bloc.className = "parcours";
+    bloc.setAttribute("aria-label", "Parcours " + p.titre);
+    if (lire(CLE_REPLIE) === p.id && i < 0) {
+      bloc.innerHTML = `<span class="titre">Parcours ${esc(p.titre)}</span>
+        <a class="etape" href="${p.etapes[0][1]}">Reprendre</a>`;
+    } else {
+      const suivante = p.etapes[i + 1];
+      bloc.innerHTML = `<span class="titre">Parcours ${esc(p.titre)}</span>
+        ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}">${"①②③④⑤⑥⑦⑧"[k]} ${esc(titre)}</a>`).join("")}
+        ${suivante ? `<a class="suivant" href="${suivante[1]}">Étape suivante : ${esc(suivante[0])} →</a>`
+          : i >= 0 ? `<span class="suivant">Parcours terminé ✓</span>` : ""}
+        <button type="button" title="Replier le parcours">×</button>
+        ${i >= 0 ? `<div class="aide">${esc(p.etapes[i][2])}</div>` : ""}`;
+      bloc.querySelector("button").onclick = () => { ecrire(CLE_REPLIE, p.id); bloc.remove(); };
+    }
+    header.after(bloc);
+  }
+
+  /** Ancre d'une étape : l'élément peut n'apparaître qu'une fois la page calculée. */
+  function viser() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id || location.pathname === "/pilotage.html") return;
+    let essais = 0;
+    const chercher = () => {
+      const el = document.getElementById(id);
+      if (!el) { if (++essais < 60) setTimeout(chercher, 250); return; }
+      const zone = el.closest("section, .carte, details") || el;
+      if (zone.tagName === "DETAILS") zone.open = true;
+      // La page finit parfois de se dessiner au-dessus de la cible : on recale une fois.
+      const aller = () => zone.scrollIntoView({ block: "start" });
+      aller();
+      setTimeout(aller, 600);
+      zone.classList.add("cible-parcours");
+      setTimeout(() => zone.classList.remove("cible-parcours"), 2500);
+    };
+    chercher();
+  }
+
+  /** Page sans en-tête (Données) : un en-tête minimal pour porter le menu et le parcours. */
+  function entete() {
+    let header = document.querySelector("header");
+    if (header) return header;
+    header = document.createElement("header");
+    header.className = "entete-parcours";
+    header.style.cssText = "display:flex;align-items:center;gap:24px;padding:14px 32px;border-bottom:1px solid var(--trait, #e3e6eb);background:var(--carte, #fff)";
+    header.innerHTML = `<a href="/" style="font-weight:800;font-size:20px;color:inherit;text-decoration:none">koob<span style="color:var(--accent, #2f5bea)">.</span></a><nav style="display:flex;gap:4px;flex-wrap:wrap"></nav>`;
+    document.body.prepend(header);
+    return header;
+  }
+
+  /** L'en-tête reste collé en haut de l'écran : les ancres s'arrêtent juste en dessous. */
+  function marge(header) {
+    const haut = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+    document.documentElement.style.setProperty("--marge-parcours", haut + 12 + "px");
+  }
+
+  function installer() {
+    document.querySelectorAll(".parcours, .profils, .profil-bouton").forEach(e => e.remove());
+    const header = entete();
+    marge(header);
+    if (!header.querySelector("nav")) return;
+    menu(header);
+    bouton(header);
+    bandeau(header);
+    // Première visite du tableau de bord : on demande le profil.
+    if (!choisi() && location.pathname === "/") basculerChoix(header);
+  }
+
+  function demarrer() {
+    if (document.body.dataset.sansParcours != null) return;
+    style();
+    installer();
+    viser();
+    window.addEventListener("hashchange", () => { installer(); viser(); });
+    // La hauteur de l'en-tête change quand la page se remplit (période, boutons) ou que la fenêtre change.
+    const h = document.querySelector("header");
+    if (h && window.ResizeObserver) new ResizeObserver(() => marge(h)).observe(h);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", demarrer);
+  else demarrer();
+
+  window.koobParcours = { PROFILS, profil };
+})();
