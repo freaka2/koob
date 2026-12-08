@@ -197,7 +197,8 @@ public final class ServiceDecisions implements PiloterDecisions {
             }
             au = etat.derniereDate();
             try {
-                apres = analyse.analyser(decision.parametres().avecPeriode(du, au)).articles().stream()
+                // Sans périmètre fournisseurs : un article dont le fournisseur principal a changé reste mesuré.
+                apres = analyse.analyser(decision.parametres().sansPerimetre().avecPeriode(du, au)).articles().stream()
                         .collect(Collectors.toMap(a -> new CleArticle(a.code(), a.site()), Function.identity()));
             } catch (IllegalArgumentException e) {
                 avertissement = "Mesure impossible sur la période du " + du + " au " + au + " : " + e.getMessage();

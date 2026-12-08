@@ -217,6 +217,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
+<script src="/perimetre.js"></script>
 </head>
 <body>
 <header>
@@ -348,6 +349,11 @@ function afficherVide() {
 /* ---------- Rendu principal ---------- */
 
 function afficher() {
+  afficherAnalyse();
+  window.koobPerimetre?.monter($("contenu"), resultat.perimetre, resultat.parametres);
+}
+
+function afficherAnalyse() {
   const s = resultat.synthese;
   $("periode").textContent = `${dateFr(s.du)} → ${dateFr(s.au)} · ${s.nbArticles} références`;
   const besoin = Math.max(0, s.valeurStockActuel - s.surstockValeur);
@@ -1574,6 +1580,7 @@ function lireFormulaire() {
     delaiDefautJours: nombre($("pDelai").value) ?? 14, politiques, plancherEconomique: $("pPlancher").checked,
     tauxServiceArticles: parametres.tauxServiceArticles || {},
     aleaFournisseur: parametres.aleaFournisseur,
+    fournisseurs: parametres.fournisseurs || [],
   };
 }
 

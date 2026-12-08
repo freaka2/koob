@@ -336,6 +336,50 @@ class ServiceAnalyseTest {
         assertThat(r.synthese().tauxServiceObserveGlobal()).isEqualTo(0.5);
     }
 
+    private void reception(String code, String fournisseur) {
+        receptions.receptions = new ArrayList<>(receptions.receptions);
+        LocalDate recue = LocalDate.of(2025, 3, 10);
+        receptions.receptions.add(new com.koob.domaine.modele.appro.ReceptionAchat(code, "1000", fournisseur,
+                null, recue.minusDays(14), recue.minusDays(4), recue, null));
+    }
+
+    @Test
+    void le_perimetre_fournisseurs_restreint_les_articles_sans_les_reclasser() {
+        article("CHER", "100", "50", 10);
+        consommationReguliere("CHER", 10);
+        article("MOYEN", "10", "50", 10);
+        consommationReguliere("MOYEN", 10);
+        article("ORPHELIN", "1", "50", 10);
+        consommationReguliere("ORPHELIN", 10);
+        reception("CHER", "Acier SA");
+        reception("CHER", "Acier SA");
+        reception("CHER", "Autre");
+        reception("MOYEN", "Visserie & Co");
+
+        ParametresAnalyse d = parametres(MailleTemps.SEMAINE, Map.of());
+        ResultatAnalyse tout = analyser(d);
+        ParametresAnalyse acier = new ParametresAnalyse(d.critere(), d.classesAbc(), d.classesXyz(), d.maille(), d.du(),
+                d.au(), d.tauxPossession(), d.coutCommande(), d.delaiDefautJours(), d.politiques(),
+                d.plancherEconomique(), Map.of(), null, List.of("Acier SA", ParametresAnalyse.SANS_FOURNISSEUR));
+        ResultatAnalyse filtre = service.analyser(acier);
+
+        // Fournisseur principal = celui qui a livré le plus de lignes ; sans réception, le fournisseur « vide »
+        assertThat(filtre.articles()).extracting(AnalyseArticle::code).containsExactlyInAnyOrder("CHER", "ORPHELIN");
+        assertThat(filtre.synthese().nbArticles()).isEqualTo(2);
+        assertThat(filtre.matrice().stream().mapToInt(ResultatAnalyse.CelluleMatrice::nbArticles).sum()).isEqualTo(2);
+        assertThat(filtre.fournisseurs()).extracting(ResultatAnalyse.AnalyseFournisseur::fournisseur)
+                .containsExactly("Acier SA");
+        // Les classes restent celles du portefeuille entier
+        assertThat(article(filtre, "ORPHELIN").classeAbc()).isEqualTo(article(tout, "ORPHELIN").classeAbc());
+        // Le choix du périmètre voit tous les fournisseurs, du plus gros stock au plus petit
+        assertThat(filtre.perimetre().retenus()).containsExactly("Acier SA", "");
+        assertThat(filtre.perimetre().nbArticlesTotal()).isEqualTo(3);
+        assertThat(filtre.perimetre().disponibles()).extracting(ResultatAnalyse.FournisseurPerimetre::fournisseur)
+                .containsExactly("Acier SA", "Visserie & Co", "");
+        assertThat(tout.perimetre().retenus()).isEmpty();
+        assertThat(tout.articles()).hasSize(3);
+    }
+
     @Test
     void utilise_le_delai_reellement_observe_et_sa_variabilite() {
         // Délai ERP 10 jours ; livraisons réelles en 14, 20 et 26 jours (moyenne 20, écart-type 6)

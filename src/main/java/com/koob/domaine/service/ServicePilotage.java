@@ -205,7 +205,8 @@ public final class ServicePilotage implements PiloterFlux {
 
     @Override
     public PlanAtelier planAtelier(ParametresAnalyse parametres) {
-        ResultatAnalyse r = analyse.analyser(parametres);
+        // Bord de ligne et tournées servent tous les articles d'un poste : le périmètre fournisseurs ne s'applique pas.
+        ResultatAnalyse r = analyse.analyser(parametres.sansPerimetre());
         Organisation organisation = depot.charger();
         Map<CleArticle, AnalyseArticle> parCle = new LinkedHashMap<>();
         r.articles().forEach(a -> parCle.put(new CleArticle(a.code(), a.site()), a));

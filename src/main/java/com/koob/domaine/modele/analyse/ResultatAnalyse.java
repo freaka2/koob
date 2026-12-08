@@ -7,17 +7,39 @@ import java.util.List;
  * Analyse complète du portefeuille d'articles.
  *
  * @param articles triés par valeur de surstock décroissante, puis par gain annuel
- * @param fournisseurs fiabilité de chaque fournisseur, du moins fiable au plus fiable ; vide sans réceptions chargées
+ * @param articles     ceux du périmètre choisi (tous par défaut) ; synthèse et matrice portent sur eux
+ * @param fournisseurs fiabilité de chaque fournisseur du périmètre, du moins fiable au plus fiable ; vide sans réceptions
+ * @param perimetre    fournisseurs retenus et fournisseurs disponibles, pour choisir le périmètre
  */
 public record ResultatAnalyse(ParametresAnalyse parametres, Synthese synthese, List<CelluleMatrice> matrice,
                               List<PointPareto> pareto, List<AnalyseArticle> articles,
-                              List<AnalyseFournisseur> fournisseurs) {
+                              List<AnalyseFournisseur> fournisseurs, Perimetre perimetre) {
 
     public ResultatAnalyse {
         matrice = List.copyOf(matrice);
         pareto = List.copyOf(pareto);
         articles = List.copyOf(articles);
         fournisseurs = fournisseurs == null ? List.of() : List.copyOf(fournisseurs);
+        perimetre = perimetre == null ? new Perimetre(List.of(), List.of(), 0) : perimetre;
+    }
+
+    /**
+     * Périmètre fournisseurs de l'analyse.
+     *
+     * @param retenus     fournisseurs retenus ; vide = tous les articles
+     * @param disponibles fournisseurs principaux de l'ensemble des articles, du plus gros stock au plus petit ; le
+     *                    fournisseur vide regroupe les articles sans réception
+     * @param nbArticlesTotal articles de l'ensemble du portefeuille, périmètre ignoré
+     */
+    public record Perimetre(List<String> retenus, List<FournisseurPerimetre> disponibles, int nbArticlesTotal) {
+        public Perimetre {
+            retenus = List.copyOf(retenus);
+            disponibles = List.copyOf(disponibles);
+        }
+    }
+
+    /** Un fournisseur principal : ses articles et la valeur de leur stock actuel. */
+    public record FournisseurPerimetre(String fournisseur, int nbArticles, double valeurStockActuel) {
     }
 
     /**

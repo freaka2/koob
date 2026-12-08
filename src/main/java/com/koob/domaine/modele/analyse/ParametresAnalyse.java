@@ -27,12 +27,19 @@ import java.util.Map;
  *                           de son segment ; clé = {@link #cleArticle(String, String)}
  * @param aleaFournisseur   si des réceptions de commandes d'achat sont chargées, utiliser le délai réellement observé
  *                           et sa variabilité dans le stock de sécurité (nul = oui)
+ * @param fournisseurs      périmètre : n'analyser que les articles dont le fournisseur principal (celui qui en a livré le
+ *                           plus de lignes) est dans cette liste ; {@link #SANS_FOURNISSEUR} retient les articles sans
+ *                           réception. Vide ou nul = tous les articles. Les classes ABC et XYZ restent celles de
+ *                           l'ensemble du portefeuille : un périmètre ne reclasse pas ses articles.
  */
 public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List<Seuil> classesXyz, MailleTemps maille,
                                 LocalDate du, LocalDate au, double tauxPossession, double coutCommande,
                                 int delaiDefautJours, Map<String, PolitiqueCible> politiques,
                                 boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
-                                Boolean aleaFournisseur) {
+                                Boolean aleaFournisseur, List<String> fournisseurs) {
+
+    /** Dans {@link #fournisseurs()} : les articles sans réception chargée, donc sans fournisseur connu. */
+    public static final String SANS_FOURNISSEUR = "";
 
     /** Appliquée aux segments sans politique explicite (classes personnalisées). */
     public static final PolitiqueCible POLITIQUE_PAR_DEFAUT =
@@ -58,12 +65,35 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
         politiques = politiques == null ? Map.of() : Map.copyOf(politiques);
         aleaFournisseur = aleaFournisseur == null || aleaFournisseur;
         tauxServiceArticles = tauxServiceArticles == null ? Map.of() : Map.copyOf(tauxServiceArticles);
+        fournisseurs = fournisseurs == null ? List.of() : fournisseurs.stream().filter(java.util.Objects::nonNull)
+                .distinct().toList();
         tauxServiceArticles.forEach((cle, taux) -> {
             if (taux.isNaN() || taux < 0.5 || taux > 0.9999) {
                 throw new IllegalArgumentException("Taux de service de l'article " + cle
                         + " : il doit être compris entre 50 % et 99,99 %");
             }
         });
+    }
+
+    /** Réglages sans périmètre fournisseurs : tous les articles. */
+    public ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List<Seuil> classesXyz, MailleTemps maille,
+                             LocalDate du, LocalDate au, double tauxPossession, double coutCommande,
+                             int delaiDefautJours, Map<String, PolitiqueCible> politiques,
+                             boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
+                             Boolean aleaFournisseur) {
+        this(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande, delaiDefautJours, politiques,
+                plancherEconomique, tauxServiceArticles, aleaFournisseur, List.of());
+    }
+
+    /** Vrai si l'article dont c'est le fournisseur principal (nul = aucune réception) est dans le périmètre. */
+    public boolean dansPerimetre(String fournisseur) {
+        return fournisseurs.isEmpty() || fournisseurs.contains(fournisseur == null ? SANS_FOURNISSEUR : fournisseur);
+    }
+
+    /** Mêmes réglages sur tous les articles, sans périmètre fournisseurs. */
+    public ParametresAnalyse sansPerimetre() {
+        return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
+                delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, List.of());
     }
 
     /** Clé d'un article dans {@link #tauxServiceArticles()} : « code@site ». */
@@ -79,7 +109,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     /** Mêmes réglages avec d'autres taux de service par article. */
     public ParametresAnalyse avecTauxServiceArticles(Map<String, Double> taux) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
-                delaiDefautJours, politiques, plancherEconomique, taux, aleaFournisseur);
+                delaiDefautJours, politiques, plancherEconomique, taux, aleaFournisseur, fournisseurs);
     }
 
     public PolitiqueCible politique(String segment) {
@@ -89,7 +119,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     /** Mêmes réglages sur une autre période (bornes nulles = toute la période disponible). */
     public ParametresAnalyse avecPeriode(LocalDate debut, LocalDate fin) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, debut, fin, tauxPossession, coutCommande,
-                delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur);
+                delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs);
     }
 
     /** Matrice 3 × 3 classique, à adapter par l'utilisateur. */

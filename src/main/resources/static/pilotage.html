@@ -105,6 +105,7 @@ tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--acce
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
+<script src="/perimetre.js"></script>
 </head>
 <body>
 <header>
@@ -169,6 +170,14 @@ async function charger() {
 function role() { const h = location.hash.slice(1); return ROLES.some(r => r.id === h) ? h : "appro"; }
 
 function afficher() {
+  afficherRole();
+  // Le périmètre fournisseurs vaut pour les commandes et la direction ; bord de ligne et tournées servent tout le poste.
+  if (["appro", "manager", "direction"].includes(role())) {
+    window.koobPerimetre?.monter($("contenu"), analyse.perimetre, analyse.parametres);
+  }
+}
+
+function afficherRole() {
   const r = role();
   $("roles").innerHTML = ROLES.map(x => `<a href="#${x.id}" class="${x.id === r ? "actif" : ""}"><b>${x.titre}</b><span>${x.detail}</span></a>`).join("");
   const vues = { appro: vueAppro, manager: vueManager, atelier: vueAtelier, cariste: vueCariste, operateur: vueOperateur, direction: vueDirection };

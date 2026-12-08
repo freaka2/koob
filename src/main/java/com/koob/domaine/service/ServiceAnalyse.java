@@ -243,9 +243,36 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 delaisErp.put(a.cle(), a.delaiJours());
             }
         });
-        ResultatAnalyse resultat = new ResultatAnalyse(p, synthese(liste, du, au, joursOuvres),
-                matrice(liste, p), pareto, liste, DelaisObserves.parFournisseur(achats, delais, delaisErp, liste));
+        // Périmètre fournisseurs : les classes restent celles de l'ensemble, seuls les articles retenus sont décrits.
+        ResultatAnalyse.Perimetre perimetre = perimetre(liste, p);
+        List<AnalyseArticle> retenus = liste.stream().filter(a -> p.dansPerimetre(fournisseurPrincipal(a))).toList();
+        List<ResultatAnalyse.AnalyseFournisseur> fiabilite = DelaisObserves.parFournisseur(achats, delais, delaisErp, liste)
+                .stream().filter(f -> p.fournisseurs().isEmpty() || p.fournisseurs().contains(f.fournisseur())).toList();
+        ResultatAnalyse resultat = new ResultatAnalyse(p, synthese(retenus, du, au, joursOuvres),
+                matrice(retenus, p), pareto, retenus, fiabilite, perimetre);
         return new Calcul(du, au, joursOuvres, historiques, analyses, resultat);
+    }
+
+    /** Fournisseur ayant livré le plus de lignes de l'article ; nul sans réception chargée. */
+    static String fournisseurPrincipal(AnalyseArticle a) {
+        return a.appro() == null ? null : a.appro().fournisseur();
+    }
+
+    private static ResultatAnalyse.Perimetre perimetre(List<AnalyseArticle> tous, ParametresAnalyse p) {
+        Map<String, int[]> nb = new HashMap<>();
+        Map<String, Double> valeur = new HashMap<>();
+        for (AnalyseArticle a : tous) {
+            String f = fournisseurPrincipal(a);
+            String cle = f == null ? ParametresAnalyse.SANS_FOURNISSEUR : f;
+            nb.computeIfAbsent(cle, k -> new int[1])[0]++;
+            valeur.merge(cle, a.stockFinal() * a.prix(), Double::sum);
+        }
+        List<ResultatAnalyse.FournisseurPerimetre> disponibles = nb.keySet().stream()
+                .map(f -> new ResultatAnalyse.FournisseurPerimetre(f, nb.get(f)[0], valeur.get(f)))
+                .sorted(Comparator.comparingDouble(ResultatAnalyse.FournisseurPerimetre::valeurStockActuel).reversed()
+                        .thenComparing(ResultatAnalyse.FournisseurPerimetre::fournisseur))
+                .toList();
+        return new ResultatAnalyse.Perimetre(p.fournisseurs(), disponibles, tous.size());
     }
 
     private static String classeAbc(double partCumulee, List<Seuil> classes) {
