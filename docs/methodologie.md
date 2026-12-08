@@ -1,0 +1,386 @@
+# koob · Note de méthode
+
+Cette note décrit, sans simplification, comment koob passe des extractions ERP aux paramètres cibles et aux gains
+annoncés : données utilisées, formules, valeurs par défaut, hypothèses, et ce que koob ne sait pas faire.
+Elle sert à vérifier les chiffres, et à les contester.
+
+Chaque chiffre peut être vérifié de deux façons :
+
+- **dans l'application** : le tiroir d'un article (clic sur une ligne du tableau de bord) contient un
+  « Détail du calcul » où chaque formule est appliquée avec les valeurs de l'article ;
+- **dans un tableur** : le bouton « Exporter l'analyse (Excel) » produit un fichier CSV, une ligne par article, qui
+  contient toutes les grandeurs intermédiaires (σ, z, délai, quantité économique, résultats de la simulation…) et
+  les paramètres globaux. Chaque ligne se recalcule seule.
+
+Notations utilisées dans toute la note :
+
+| Symbole | Signification | Unité |
+|---|---|---|
+| `J` | jours ouvrés (lundi à vendredi) de la période analysée | jours |
+| `C` | consommation de l'article sur la période | unités |
+| `d` | demande moyenne par jour ouvré = `C / J` | unités / jour ouvré |
+| `D` | demande annuelle = `d × 250` | unités / an |
+| `p` | prix unitaire (valorisation de l'extraction) | € / unité |
+| `t` | taux de possession annuel (défaut 20 %) | % de la valeur / an |
+| `K` | coût de passation d'une commande ou d'un lancement (défaut 60 €) | € / commande |
+| `L` | délai d'approvisionnement en jours ouvrés | jours ouvrés |
+| `α` | taux de service visé du segment | probabilité |
+
+---
+
+## 1. Données d'entrée
+
+koob lit deux extractions de l'ERP, à travers un mapping de colonnes (SAP MB51, tables SAP, ou un mapping
+utilisateur) :
+
+- **articles** : code, site, désignation, famille, unité, prix unitaire ; facultatifs : stock actuel, délai
+  d'approvisionnement, taille de lot et stock de sécurité paramétrés dans l'ERP, conditionnement (quantité par
+  palette ou volume unitaire) ;
+- **mouvements de stock** : date, article, site, magasin, type (consommation, réception, transfert, ajustement…),
+  quantité signée.
+
+Les codes mouvement ERP sont ramenés à des types internes par le mapping. Seuls les mouvements de type
+*consommation* comptent comme demande ; seuls les mouvements de type *réception* comptent comme
+approvisionnement.
+
+### Reconstitution du stock jour par jour
+
+```
+stock(jour) = stock final − Σ mouvements nets postérieurs au jour
+```
+
+Le stock final est celui de l'extraction. S'il est absent, koob choisit le stock final pour que le point le plus bas
+de l'historique soit exactement zéro (on suppose qu'on n'est jamais descendu sous zéro). Ce cas est signalé
+(« stocks estimés ») : il sous-estime le stock réel si l'article n'a jamais été à zéro.
+
+### Période analysée
+
+Par défaut, du premier au dernier mouvement de l'extraction. Elle peut être restreinte dans les paramètres.
+`J` compte les jours du lundi au vendredi, **sans calendrier des jours fériés ni des fermetures**.
+Les grandeurs annuelles sont ramenées à **250 jours ouvrés**.
+
+---
+
+## 2. Segmentation ABC / XYZ
+
+### ABC
+
+Les articles (couple code × site) sont triés par critère décroissant : par défaut la **valeur consommée**
+`C × p`, sinon la quantité consommée ou le nombre de sorties. La classe dépend de la part cumulée du critère,
+**article compris** :
+
+| Classe | Part cumulée (défaut) |
+|---|---|
+| A | ≤ 80 % |
+| B | ≤ 95 % |
+| C | reste |
+
+Le premier article est toujours en A ; un article sans consommation est toujours dans la dernière classe.
+
+### XYZ
+
+La consommation est agrégée par **maille** (mois par défaut, ou semaine), **mailles sans consommation comprises**.
+Sur ces `n` valeurs :
+
+```
+CV = σ maille / moyenne maille        (σ : écart-type d'échantillon, diviseur n − 1)
+```
+
+| Classe | CV (défaut) |
+|---|---|
+| X | ≤ 0,5 |
+| Y | ≤ 1 |
+| Z | reste, et articles sans consommation |
+
+koob calcule aussi l'**intervalle moyen entre demandes** (ADI, Syntetos et Boylan) :
+
+```
+ADI = n / nombre de mailles avec consommation
+```
+
+Un article est signalé **« demande irrégulière »** si `ADI > 1,32` (demande intermittente) ou `CV > 1`
+(demande erratique). Pour ces articles, l'hypothèse de loi normale du §3 est fragile : voir §4 et §8.
+
+### Politique cible par segment
+
+Chaque segment reçoit une politique, entièrement modifiable dans les paramètres de l'analyse. Valeurs par défaut :
+
+| Segment | Politique | Méthode de lot | Taux de service α | Emplacement |
+|---|---|---|---|---|
+| AX | Kanban, flux tiré hebdomadaire | couverture 5 j | 97 % | bord de ligne |
+| AY | Réappro bimensuelle sur prévision | couverture 10 j | 95 % | bord de ligne |
+| AZ | Commande à la demande (MRP) | lot pour lot | 90 % | magasin |
+| BX | Quantité économique, point de commande | Wilson | 97 % | bord de ligne |
+| BY | Quantité économique + stock de sécurité | Wilson | 95 % | magasin |
+| BZ | MRP, stock de sécurité réduit | lot pour lot | 90 % | magasin |
+| CX | Gros lots économiques | Wilson | 99 % | magasin |
+| CY | Double bac | couverture 40 j | 98 % | magasin |
+| CZ | Lot économique, revue d'obsolescence | Wilson | 90 % | magasin |
+
+Ces valeurs sont un point de départ usuel, pas une recommandation universelle : elles doivent être revues
+avec l'entreprise.
+
+---
+
+## 3. Paramètres cibles
+
+### Écart-type journalier de la demande
+
+L'écart-type par maille est ramené au jour ouvré **en supposant les jours indépendants et de même loi** :
+
+```
+σ jour = σ maille / √(J / n)
+```
+
+(`J / n` = nombre moyen de jours ouvrés par maille.) Avec moins de deux mailles, `σ jour = 0`.
+
+### Délai
+
+```
+L = délai calendaire × 5 / 7
+```
+
+Le délai calendaire est celui de l'article dans l'extraction, sinon le **délai par défaut** (14 jours). Le délai est
+supposé **fixe** (voir §8).
+
+### Stock de sécurité
+
+```
+z  = quantile de la loi normale centrée réduite pour α      (α = 95 % → z = 1,645)
+SS = z × σ jour × √L
+```
+
+C'est la formule classique pour une demande normale et un délai fixe. **α est un taux de service par cycle** :
+la probabilité de ne pas rompre pendant un cycle de réapprovisionnement. Ce n'est **pas** un taux de remplissage
+(part de la demande servie sur stock, souvent noté β). Pour les gros lots, un α donné produit un β bien plus élevé,
+puisqu'on n'est exposé à la rupture qu'en fin de cycle. La simulation (§4) mesure le β obtenu.
+
+Le quantile est calculé par l'algorithme d'Acklam (erreur relative < 1,2 × 10⁻⁹).
+
+### Taille de lot
+
+Selon la méthode du segment :
+
+| Méthode | Lot avant ajustements |
+|---|---|
+| Wilson (quantité économique) | `Q* = √(2 × D × K / (t × p))` ; à défaut de prix ou de coût de commande : 20 jours de demande |
+| Couverture | `d × nombre de jours ouvrés de couverture` |
+| Lot pour lot | consommation moyenne d'un jour de consommation : `C / nombre de jours avec consommation` |
+
+Puis, dans l'ordre :
+
+1. **Plancher économique** (option activée par défaut) : `lot = max(lot, Q*)`. Commander plus souvent que la
+   quantité économique coûterait plus en commandes qu'on ne gagne en possession. Désactiver l'option pour
+   appliquer strictement la méthode (kanban à 5 jours, par exemple).
+2. `lot = max(lot, d)` : au moins un jour de demande.
+3. **Arrondi** : à l'entier supérieur, sauf pour les unités continues (kg, g, t, l, ml, m, m², m³, cm, mm, km, h).
+   Le stock de sécurité est arrondi de la même façon.
+
+Les **minimums de commande, multiples de conditionnement et capacités** ne sont **pas** pris en compte (§8).
+
+### Paramètres dérivés
+
+```
+Point de commande     ROP   = d × L + SS
+Stock maximum         Smax  = SS + lot
+Stock moyen théorique       = SS + lot / 2
+Commandes par an            = D / lot
+```
+
+---
+
+## 4. Simulation de la politique cible
+
+Le stock moyen théorique `SS + lot / 2` est le stock d'un modèle idéal (demande régulière, livraisons à l'heure,
+aucune rupture). Comparé au stock **réel**, il gonfle les gains : le réel n'est jamais idéal. koob ne compare donc
+pas le réel à la formule, mais à une **simulation** de la politique cible **sur la consommation réelle de la
+période**.
+
+Règles de la simulation, jour calendaire par jour calendaire :
+
+1. les commandes dont la date de livraison est atteinte entrent en stock ;
+2. la consommation réelle du jour est servie sur le stock disponible ; ce qui ne peut pas l'être est **perdu** et le
+   jour compte comme **jour de rupture** ;
+3. tant que la position (stock physique + commandes en cours) est inférieure ou égale au point de commande, un lot
+   est commandé, livré `délai calendaire` jours plus tard ;
+4. le stock de fin de journée est relevé.
+
+**Démarrage en régime établi** : stock physique initial = `SS + lot / 2` et, pendant le premier délai, des
+réceptions régulières égales à la consommation moyenne attendue sur ce délai (ce qui serait déjà en commande).
+Sans cela, la simulation fabriquerait des ruptures ou du surstock de démarrage.
+
+La simulation produit :
+
+| Grandeur | Définition |
+|---|---|
+| Stock moyen simulé | moyenne des stocks de fin de journée, jours calendaires |
+| Taux de remplissage simulé (β) | consommation servie / consommation totale |
+| Jours de rupture simulés | jours où la consommation n'a pas été entièrement servie |
+| Commandes simulées | nombre de lots commandés |
+
+**C'est le stock moyen simulé qui sert de stock moyen cible** dans tous les gains, décisions, scénarios et
+surfaces. Le stock théorique reste affiché pour comparaison.
+
+Ce que la simulation corrige : les écarts dus à la forme réelle de la demande (pics, mailles vides, saisonnalité) et
+aux arrondis. Ce qu'elle ne corrige pas : elle est **calée et testée sur la même période** (voir §8), et elle
+suppose que le fournisseur livre toujours à l'heure, la quantité commandée.
+
+Une rupture simulée sur un article signalé « demande irrégulière » indique en général que la loi normale
+sous-estime le besoin : relever le taux de service du segment ou traiter l'article à part.
+
+---
+
+## 5. Situation actuelle
+
+| Paramètre | Source |
+|---|---|
+| Stock moyen actuel | moyenne du stock reconstitué, jours calendaires de la période |
+| Stock final | stock de l'extraction (ou estimé, §1) |
+| Taille de lot actuelle | ERP si renseignée, sinon **observée** : quantité reçue / nombre de réceptions |
+| Stock de sécurité actuel | ERP si renseigné, sinon **observé** : stock moyen la veille des jours de réception |
+| Commandes par an actuelles | réceptions de la période × 250 / `J` |
+
+La source (« ERP » ou « observé ») est affichée à côté de chaque valeur.
+
+---
+
+## 6. Coûts et gains
+
+```
+Coût de possession  = stock moyen × p × t
+Coût de passation   = commandes par an × K
+```
+
+Côté **actuel** : stock moyen réel et commandes réellement reçues. Côté **cible** : stock moyen **simulé** et
+`D / lot` commandes par an.
+
+| Indicateur | Formule | Nature |
+|---|---|---|
+| Économie de possession | coût de possession actuel − cible | €/an, peut être négative |
+| Économie de passation | coût de passation actuel − cible | €/an, peut être négative |
+| **Gain annuel** | économie de possession + économie de passation | €/an |
+| **Trésorerie libérée** | `max(0, stock moyen actuel − stock moyen simulé) × p` | €, une fois |
+| **Surstock** | `max(0, stock final − Smax) × p` | €, à date |
+| Coût du surstock | surstock × `t` | €/an |
+| **Stock dormant** | stock final d'un article sans aucune consommation sur la période (tout le stock est du surstock) | € |
+
+Règles de lecture :
+
+- le **gain annuel** et la **trésorerie libérée** ne s'additionnent pas : la trésorerie est la baisse de valeur du
+  stock (une fois), le gain annuel est le coût de possession et de passation économisé chaque année ;
+- le **surstock** est mesuré **à la date du stock final** : il dépend du jour de l'extraction (par exemple juste
+  après une grosse réception) ;
+- une référence est **« à reparamétrer »** si son surstock dépasse 500 € ou son gain annuel 100 €/an (seuils de
+  matérialité) ;
+- les valeurs utilisent le **prix de l'extraction**, supposé constant sur la période ;
+- `t` (défaut 20 %) et `K` (défaut 60 €) sont **uniques pour tous les articles**. Ils pèsent directement sur `Q*`
+  et sur tous les gains : à fixer avec le contrôle de gestion.
+
+---
+
+## 7. Modules complémentaires
+
+### Mutualisation multi-sites
+
+Pour chaque code consommé sur au moins deux sites :
+
+- **décentralisé** : somme, site par site, de `SS = z × σ jour × √L` et du stock de cycle `Q* / 2` ;
+- **centralisé** : un seul stock, avec la série de consommation **cumulée** des sites (les corrélations réelles entre
+  sites sont donc prises telles qu'elles sont, sans hypothèse d'indépendance), le `z` le plus exigeant des sites,
+  le délai moyen pondéré par la demande, et `Q*` calculé sur la demande totale au prix moyen pondéré.
+
+Gain = (sécurité + cycle décentralisés) − (sécurité + cycle centralisés), en valeur, et × `t` par an.
+Ce calcul est **théorique** (formules, sans simulation) et **utilise Wilson pour tous les articles**, quelle que
+soit la politique de leur segment. Il ne compte pas le coût de transport supplémentaire vers les sites servis :
+celui-ci se saisit dans les scénarios de réseau.
+
+### Surfaces
+
+Stock converti en positions palettes avec le conditionnement (quantité par palette, ou volume unitaire / volume
+utile d'une palette × taux de remplissage), puis en m² au sol selon le nombre de niveaux de stockage. Deux bases :
+stock moyen (emplacements banalisés) ou stock maximum (emplacements dédiés : stock le plus haut de la période côté
+actuel, `Smax` côté cible). Les articles sans conditionnement ne sont pas dimensionnés ; leur valeur est affichée à
+part.
+
+### Scénarios de réseau
+
+Les volumes sont projetés (croissance par site et / ou famille appliquée à la consommation jour par jour), les sites
+regroupés (stocks et flux fusionnés jour par jour), puis **toute l'analyse ci-dessus** est refaite sur ces données
+transformées. Coût annuel total = coût de gestion cible + surface × coût au m² + transport + autres coûts saisis ;
+le retour sur investissement (en années) = surcroît d'investissement / économie annuelle, par rapport au premier
+scénario coché, qui sert de référence.
+
+### Mesure des gains réalisés
+
+Une décision fige les paramètres cibles, le stock moyen avant et le stock moyen cible (simulé) de chaque article,
+au prix du moment. Sur une extraction importée ensuite, koob mesure le stock moyen réel depuis la date
+d'application, au **prix figé**, et le compare à l'attendu. Il vérifie aussi que le paramétrage ERP correspond à la
+cible (à 10 % près). Un avertissement apparaît avec moins d'un mois de recul, ou si la période mesurée recouvre
+celle de l'analyse.
+
+---
+
+## 8. Hypothèses et limites connues
+
+Ces limites sont celles de la plupart des outils de paramétrage. Elles sont listées pour savoir où les chiffres sont
+solides et où ils demandent un regard d'expert.
+
+**Sur la demande**
+
+1. **La consommation passée tient lieu de demande.** Les ruptures passées ont censuré la demande réelle, et les
+   consommations exceptionnelles (prototypes, rebuts, inventaires mal classés en consommation) sont prises telles
+   quelles. Pas de prévision : la cible suppose que l'avenir ressemble à la période analysée. Pour un volume en
+   croissance, utiliser un scénario de projection.
+2. **Loi normale et jours indépendants.** Le stock de sécurité suppose une demande normale et des jours
+   indépendants (`σ jour = σ maille / √(jours par maille)`). C'est raisonnable pour les articles X et la plupart
+   des Y. Pour les demandes intermittentes ou erratiques (signalées « demande irrégulière »), la loi normale
+   sous-estime en général le risque. Des méthodes dédiées (Croston, SBA, lois de Poisson composées, bootstrap)
+   **ne sont pas implémentées** ; la simulation (§4) permet de repérer les articles concernés.
+3. **Pas de saisonnalité ni de tendance** dans le calcul de la cible : une saisonnalité marquée gonfle `σ` (et donc
+   le stock de sécurité) au lieu d'être anticipée.
+
+**Sur l'approvisionnement**
+
+4. **Délai fixe.** La variabilité des délais fournisseurs (`SS = z × √(L σd² + d² σL²)`) n'est pas modélisée,
+   faute de dates de commande dans les extractions de mouvements : le stock de sécurité est sous-estimé pour
+   les fournisseurs peu fiables. Les délais absents de l'extraction prennent la valeur par défaut, signalée article
+   par article.
+5. **Pas de contraintes de lot** : minimum de commande, multiple de conditionnement, capacité de production,
+   remises sur quantité, mutualisation des commandes par fournisseur. La taille de lot cible peut donc être
+   inapplicable telle quelle.
+6. **Coûts uniques** : un taux de possession et un coût de passation pour tous les articles, sans coût
+   d'obsolescence propre ni coût de rupture.
+
+**Sur la mesure des gains**
+
+7. **Calage et test sur la même période.** Les paramètres sont calculés sur l'historique et la simulation rejoue ce
+   même historique : c'est une vérification de cohérence, pas une validation prédictive. Le gain réellement obtenu
+   se mesure après application (module de mesure des gains réalisés).
+8. **Simulation idéale côté fournisseur et côté exécution** : livraisons à l'heure, quantité exacte, paramètres
+   appliqués à la lettre. Les gains sont un **potentiel**, pas un engagement.
+9. **Le surstock est une photo** à la date du stock final.
+10. **Pas de jours fériés** dans le décompte des jours ouvrés.
+
+**Sur le réseau**
+
+11. La mutualisation est un calcul de formule (sans simulation), avec Wilson pour tous les articles ; koob chiffre
+    la part stock, surface et coûts de gestion des choix de réseau, mais **ne remplace pas un outil d'optimisation
+    de transport**.
+
+---
+
+## 9. Où regarder dans le code
+
+| Calcul | Classe |
+|---|---|
+| Reconstitution du stock, mailles, CV, ADI | `domaine/service/HistoriqueArticle.java` |
+| ABC, XYZ, cible, simulation, gains | `domaine/service/ServiceAnalyse.java` |
+| Quantile de la loi normale | `domaine/service/LoiNormale.java` |
+| Mutualisation, diagnostic multi-sites | `domaine/service/ServiceReseau.java` |
+| Surfaces | `domaine/service/Dimensionneur.java` |
+| Décisions, mesure des gains réalisés | `domaine/service/ServiceDecisions.java` |
+| Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
+
+Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la
+main, notamment `ServiceAnalyseTest` : quantité économique, stock de sécurité, cohérence des grandeurs
+intermédiaires, simulation sans rupture sur une demande régulière, ruptures détectées sur un pic de demande.

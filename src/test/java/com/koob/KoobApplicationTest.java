@@ -89,7 +89,25 @@ class KoobApplicationTest {
         assertThat(analyse.articles()).allSatisfy(a -> {
             assertThat(a.cible().stockMoyen()).isFinite();
             assertThat(a.gains().gainAnnuel()).isFinite();
+            assertThat(a.cible().stockMoyen()).isEqualTo(a.simulation().stockMoyen());
         });
+        assertThat(s.tauxRemplissageSimule()).isBetween(0.5, 1.0);
+    }
+
+    @Test
+    void exporte_l_analyse_en_csv_avec_les_grandeurs_intermediaires() throws Exception {
+        imports.importerExemple();
+
+        var reponse = analyseControleur.exporter(analyseControleur.parametresParDefaut());
+        String csv = new String(reponse.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        List<String> lignes = csv.lines().toList();
+
+        assertThat(lignes).hasSize(181);
+        assertThat(lignes.getFirst()).startsWith("\uFEFFCode;Site;Désignation")
+                .contains(";z;", ";Écart-type / jour ouvré;", ";Stock moyen simulé;", ";Taux de remplissage simulé (β);");
+        int colonnes = lignes.getFirst().split(";", -1).length;
+        assertThat(lignes).allSatisfy(l -> assertThat(l.split(";", -1)).hasSize(colonnes));
+        assertThat(lignes.get(1)).doesNotContain("E-", "E+").contains(",");
     }
 
     @Test
