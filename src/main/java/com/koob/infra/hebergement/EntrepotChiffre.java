@@ -83,7 +83,7 @@ final class EntrepotChiffre implements StockageCube {
     }
 
     @Override
-    public void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
+    public void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) {
         base.remplacer(articles, mouvements);
     }
 
@@ -156,7 +156,7 @@ final class EntrepotChiffre implements StockageCube {
                             .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(analyseur);
                 } else if ("mouvements".equals(nom) && articles != null) {
                     attendre(analyseur.currentToken(), JsonToken.START_ARRAY);
-                    base.charger(articles, () -> new Iterator<>() {
+                    base.remplacer(articles, () -> new Iterator<>() {
                         private JsonToken jeton = analyseur.nextToken();
 
                         @Override

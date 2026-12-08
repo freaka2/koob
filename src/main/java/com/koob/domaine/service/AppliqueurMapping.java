@@ -17,8 +17,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.function.Function;
 
 /** Traduit des tableaux bruts en articles et mouvements du modèle interne, selon un mapping. */
@@ -38,14 +40,17 @@ final class AppliqueurMapping {
         this.mapping = mapping;
     }
 
+    /** Traduction complète, en mémoire : pour les petits volumes et les tests. */
     Extraction appliquer(Tableau articles, Tableau mouvements) {
         List<Rejet> rejets = new ArrayList<>();
-        List<Article> listeArticles = lireArticles(articles, rejets);
-        List<MouvementStock> listeMouvements = lireMouvements(mouvements, rejets);
+        List<Article> listeArticles = articles(articles, rejets);
+        List<MouvementStock> listeMouvements = new ArrayList<>();
+        mouvements(mouvements, rejets).forEach(listeMouvements::add);
         return new Extraction(listeArticles, listeMouvements, rejets);
     }
 
-    private List<Article> lireArticles(Tableau tableau, List<Rejet> rejets) {
+    /** Articles traduits ; les lignes illisibles sont ajoutées aux rejets. */
+    List<Article> articles(Tableau tableau, List<Rejet> rejets) {
         var code = lecteur(tableau, ChampCible.ARTICLE_CODE);
         var site = lecteur(tableau, ChampCible.ARTICLE_SITE);
         var designation = lecteur(tableau, ChampCible.ARTICLE_DESIGNATION);
@@ -86,7 +91,12 @@ final class AppliqueurMapping {
         return articles;
     }
 
-    private List<MouvementStock> lireMouvements(Tableau tableau, List<Rejet> rejets) {
+    /**
+     * Mouvements traduits au fil de leur parcours (un seul parcours possible, comme les lignes du tableau) : rien
+     * n'est gardé en mémoire. Les lignes illisibles sont ajoutées aux rejets à mesure qu'elles sont rencontrées ;
+     * les colonnes du mapping sont vérifiées dès l'appel.
+     */
+    Iterable<MouvementStock> mouvements(Tableau tableau, List<Rejet> rejets) {
         var code = lecteur(tableau, ChampCible.MOUVEMENT_ARTICLE);
         var site = lecteur(tableau, ChampCible.MOUVEMENT_SITE);
         var magasin = lecteur(tableau, ChampCible.MOUVEMENT_MAGASIN);
@@ -96,25 +106,47 @@ final class AppliqueurMapping {
         var sens = lecteur(tableau, ChampCible.MOUVEMENT_SENS);
         boolean deuxColonnes = mapping.source(ChampCible.MOUVEMENT_QUANTITE_SORTIE).isPresent();
         var sortie = lecteur(tableau, ChampCible.MOUVEMENT_QUANTITE_SORTIE);
-        List<MouvementStock> mouvements = new ArrayList<>();
-        for (Tableau.Ligne ligne : tableau.lignes()) {
-            try {
-                String codeOrigine = type.apply(ligne);
-                TypeMouvement typeMouvement = mapping.typeDe(codeOrigine);
-                BigDecimal q = deuxColonnes
-                        ? nombreOuZero(quantite.apply(ligne)).subtract(nombreOuZero(sortie.apply(ligne)))
-                        : signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
-                // Codes, sites, magasins et dates se répètent sur des millions de lignes : une seule instance de
-                // chaque valeur, sinon la mémoire suit la taille du fichier.
-                mouvements.add(new MouvementStock(unique(codeArticle(code.apply(ligne))), unique(site.apply(ligne)),
-                        unique(videEnNull(magasin.apply(ligne))), dates.computeIfAbsent(date.apply(ligne),
-                        d -> Conversions.date(d, mapping.formatDate())), typeMouvement, unique(videEnNull(codeOrigine)),
-                        quantites.computeIfAbsent(q, v -> v)));
-            } catch (IllegalArgumentException | DateTimeParseException e) {
-                rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
+        Function<Tableau.Ligne, MouvementStock> traduire = ligne -> {
+            String codeOrigine = type.apply(ligne);
+            TypeMouvement typeMouvement = mapping.typeDe(codeOrigine);
+            BigDecimal q = deuxColonnes
+                    ? nombreOuZero(quantite.apply(ligne)).subtract(nombreOuZero(sortie.apply(ligne)))
+                    : signer(Conversions.nombre(quantite.apply(ligne), mapping.formatNombre()), typeMouvement, sens.apply(ligne));
+            // Codes, sites, magasins et dates se répètent sur des millions de lignes : une seule instance de
+            // chaque valeur.
+            return new MouvementStock(unique(codeArticle(code.apply(ligne))), unique(site.apply(ligne)),
+                    unique(videEnNull(magasin.apply(ligne))), dates.computeIfAbsent(date.apply(ligne),
+                    d -> Conversions.date(d, mapping.formatDate())), typeMouvement, unique(videEnNull(codeOrigine)),
+                    quantites.computeIfAbsent(q, v -> v));
+        };
+        return () -> new Iterator<>() {
+            private final Iterator<Tableau.Ligne> lignes = tableau.lignes().iterator();
+            private MouvementStock suivant;
+
+            @Override
+            public boolean hasNext() {
+                while (suivant == null && lignes.hasNext()) {
+                    // Hors du try : une erreur de lecture du fichier interrompt l'import, ce n'est pas un rejet.
+                    Tableau.Ligne ligne = lignes.next();
+                    try {
+                        suivant = traduire.apply(ligne);
+                    } catch (IllegalArgumentException | DateTimeParseException e) {
+                        rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
+                    }
+                }
+                return suivant != null;
             }
-        }
-        return mouvements;
+
+            @Override
+            public MouvementStock next() {
+                if (!hasNext()) {
+                    throw new NoSuchElementException();
+                }
+                MouvementStock m = suivant;
+                suivant = null;
+                return m;
+            }
+        };
     }
 
     private BigDecimal nombreOuZero(String brut) {

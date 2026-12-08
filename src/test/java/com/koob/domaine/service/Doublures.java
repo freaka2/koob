@@ -148,9 +148,10 @@ final class Doublures {
         int remplacements;
 
         @Override
-        public void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
+        public void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) {
             this.articles = articles;
-            this.mouvements = mouvements;
+            this.mouvements = new ArrayList<>();
+            mouvements.forEach(this.mouvements::add);
             remplacements++;
         }
 

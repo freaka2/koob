@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -72,7 +74,8 @@ class MappingsErpTest {
     })
     void importe_un_extrait_de_l_erp(String id, int receptions, int consommations, int ventes, int ajustements,
                                      int transferts) throws Exception {
-        EntrepotCube entrepot = mock(EntrepotCube.class);
+        List<MouvementStock> lus = new ArrayList<>();
+        EntrepotCube entrepot = entrepot(lus);
         var depot = new DepotMappingsJson(JSON, repertoire, List.of(charger(id)));
         var service = new ServiceImport(depot, new LecteurTableauTexte(), entrepot);
 
@@ -85,13 +88,11 @@ class MappingsErpTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Article>> articles = ArgumentCaptor.forClass(List.class);
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<MouvementStock>> mouvements = ArgumentCaptor.forClass(List.class);
-        verify(entrepot).remplacer(articles.capture(), mouvements.capture());
+        verify(entrepot).remplacer(articles.capture(), any());
 
         assertThat(articles.getValue()).allSatisfy(a -> assertThat(a.prixUnitaire()).isPositive());
         Map<TypeMouvement, BigDecimal> parType = new EnumMap<>(TypeMouvement.class);
-        mouvements.getValue().forEach(m -> parType.merge(m.type(), m.quantite(), BigDecimal::add));
+        lus.forEach(m -> parType.merge(m.type(), m.quantite(), BigDecimal::add));
         assertThat(parType.getOrDefault(TypeMouvement.AUTRE, BigDecimal.ZERO)).as("non traduits").isZero();
         assertThat(somme(parType, TypeMouvement.RECEPTION)).isEqualTo(receptions);
         assertThat(somme(parType, TypeMouvement.CONSOMMATION)).isEqualTo(consommations);
@@ -102,7 +103,7 @@ class MappingsErpTest {
 
     @Test
     void le_prix_tient_compte_de_l_unite_de_prix() throws Exception {
-        EntrepotCube entrepot = mock(EntrepotCube.class);
+        EntrepotCube entrepot = entrepot(new ArrayList<>());
         var service = new ServiceImport(new DepotMappingsJson(JSON, repertoire, List.of(charger("dynamics-fo"))),
                 new LecteurTableauTexte(), entrepot);
         service.importer("dynamics-fo", List.of(fichier("dynamics-fo", NatureFichier.ARTICLES, "articles.csv"),
@@ -110,10 +111,21 @@ class MappingsErpTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Article>> articles = ArgumentCaptor.forClass(List.class);
-        verify(entrepot).remplacer(articles.capture(), org.mockito.ArgumentMatchers.anyList());
+        verify(entrepot).remplacer(articles.capture(), any());
         List<Article> liste = new ArrayList<>(articles.getValue());
         assertThat(liste).filteredOn(a -> a.code().equals("M0002")).singleElement()
                 .satisfies(a -> assertThat(a.prixUnitaire()).isEqualByComparingTo("12"));
+    }
+
+    /** Entrepôt simulé qui, comme un vrai, parcourt les mouvements pendant l'appel. */
+    @SuppressWarnings("unchecked")
+    private static EntrepotCube entrepot(List<MouvementStock> lus) {
+        EntrepotCube entrepot = mock(EntrepotCube.class);
+        doAnswer(appel -> {
+            ((Iterable<MouvementStock>) appel.getArgument(1)).forEach(lus::add);
+            return null;
+        }).when(entrepot).remplacer(any(), any());
+        return entrepot;
     }
 
     private static int somme(Map<TypeMouvement, BigDecimal> parType, TypeMouvement type) {

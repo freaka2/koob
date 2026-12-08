@@ -37,7 +37,7 @@ public final class DepotsRoutes {
             return EspaceCourant.exiger().cube();
         }
 
-        @Override public void remplacer(List<Article> articles, List<MouvementStock> mouvements) { c().remplacer(articles, mouvements); }
+        @Override public void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) { c().remplacer(articles, mouvements); }
         @Override public ResultatCube interroger(RequeteCube requete) { return c().interroger(requete); }
         @Override public EtatEntrepot etat() { return c().etat(); }
         @Override public List<Article> articles() { return c().articles(); }

@@ -111,21 +111,21 @@ Un code peut être révoqué à tout moment : ses espaces sont supprimés au pas
   extraction CSV pèse 5 à 10 fois moins à l'envoi. Les limites d'envoi (200 Mo au total, et celle de chaque code)
   portent sur la taille **compressée**. Une fois décompressé, un fichier ne peut dépasser
   `koob.import.decompresse-max-mo` (2 Go par défaut en version hébergée).
-- **Le serveur lit les fichiers au fil de l'eau**, sans les charger en entier, et partage les valeurs répétées
-  (codes, sites, dates, quantités). Repères mesurés (extraction MB51, 180 articles) :
+- **Les mouvements vont du fichier à la base au fil de la lecture** : ni le fichier ni les mouvements ne sont
+  gardés en entier en mémoire, et la base de chaque espace est sur disque. Le volume d'une extraction n'est donc
+  plus borné par la mémoire. Seul le fichier envoyé (compressé) reste en mémoire le temps de l'import, pour ne
+  jamais être écrit en clair sur le disque : prévoir au moins 2 à 3 fois la taille d'envoi maximale en mémoire Java
+  (le conteneur en réserve 60 % de la sienne). Un import qui échoue, même en cours de lecture, laisse les données
+  précédentes en place. Repères mesurés en version hébergée (extraction MB51, 180 articles) :
 
-  | Mouvements | CSV | Envoyé | Mémoire Java pendant l'import | Durée (import seul) |
-  |---|---|---|---|---|
-  | 1,3 million | 72 Mo | 6 Mo | ~130 Mo | ~5 s |
-  | 6,5 millions | 342 Mo | 30 Mo | ~520 Mo | ~15 s |
+  | Mouvements | CSV | Envoyé | Mémoire Java du serveur | Import | Analyse famille × mois |
+  |---|---|---|---|---|---|
+  | 6,5 millions | 342 Mo | 30 Mo | 256 Mo suffisent | ~16 s | 0,2 s |
+  | 19,4 millions | 1,1 Go | 127 Mo | 512 Mo suffisent | ~43 s | 0,3 s |
 
   Dans le navigateur, la pseudonymisation de 342 Mo prend une dizaine de secondes avec ~110 Mo de mémoire.
-- **La base de chaque espace est sur disque** : son volume n'est pas limité par la mémoire. Pour 6,5 millions de
-  mouvements, le fichier chiffré pèse 40 Mo, jusqu'à 2 fois plus après des imports successifs (DuckDB réutilise
-  la place libérée sans rendre le fichier plus petit) ; une analyse par famille et par mois répond en 0,2 s.
-- **Ce qui borne encore un import : la mémoire Java**, qui garde les mouvements le temps de l'import (environ
-  80 octets chacun, soit une dizaine de millions de mouvements par Go). Le conteneur réserve 60 % de sa mémoire
-  à Java. Un import qui échoue laisse les données précédentes en place.
+- **Place sur disque** : 40 Mo de base chiffrée pour 6,5 millions de mouvements, jusqu'à 2 fois plus après des
+  imports successifs (DuckDB réutilise la place libérée sans rendre le fichier plus petit).
 
 ## Durcissement déjà en place
 

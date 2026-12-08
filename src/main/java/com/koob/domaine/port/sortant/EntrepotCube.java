@@ -15,8 +15,12 @@ import java.util.function.Consumer;
 /** Stockage analytique des articles et mouvements, interrogeable comme un cube. */
 public interface EntrepotCube {
 
-    /** Remplace tout le contenu, de façon atomique. */
-    void remplacer(List<Article> articles, List<MouvementStock> mouvements);
+    /**
+     * Remplace tout le contenu, de façon atomique. Les mouvements sont parcourus une seule fois, pendant l'appel :
+     * ils peuvent être lus au fil d'un fichier, sans être tous gardés en mémoire. Si leur parcours échoue, le contenu
+     * précédent reste en place.
+     */
+    void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements);
 
     ResultatCube interroger(RequeteCube requete);
 

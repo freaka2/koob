@@ -1,6 +1,7 @@
 package com.koob.infra.duckdb;
 
 import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.ExtractionInvalideException;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.cube.CelluleCube;
@@ -14,8 +15,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class EntrepotCubeDuckDbTest {
 
@@ -91,6 +94,25 @@ class EntrepotCubeDuckDbTest {
         assertThat(entrepot.etat().nbArticles()).isEqualTo(1);
         assertThat(entrepot.etat().nbMouvements()).isZero();
         assertThat(entrepot.etat().derniereDate()).isNull();
+    }
+
+    @Test
+    void un_fichier_illisible_en_cours_de_lecture_laisse_le_contenu_precedent() {
+        Iterable<MouvementStock> interrompu = () -> Stream.iterate(0, i -> i + 1)
+                .map(i -> {
+                    if (i == 3) {
+                        throw new ExtractionInvalideException("Fichier tronqué");
+                    }
+                    return mvt("Z", "2025-03-01", TypeMouvement.CONSOMMATION, "-1");
+                }).iterator();
+
+        assertThatThrownBy(() -> entrepot.remplacer(List.of(article("Z", "X", "1")), interrompu))
+                .hasMessage("Fichier tronqué");
+
+        assertThat(entrepot.etat().nbArticles()).isEqualTo(3);
+        assertThat(entrepot.etat().nbMouvements()).isEqualTo(5);
+        entrepot.remplacer(List.of(article("Z", "X", "1")), List.of());
+        assertThat(entrepot.etat().nbArticles()).as("l'entrepôt reste utilisable").isEqualTo(1);
     }
 
     private static Article article(String code, String famille, String prix) {

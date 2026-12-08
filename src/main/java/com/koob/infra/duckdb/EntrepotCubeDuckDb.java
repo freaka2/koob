@@ -130,16 +130,13 @@ public final class EntrepotCubeDuckDb implements StockageCube {
         }
     }
 
-    @Override
-    public synchronized void remplacer(List<Article> articles, List<MouvementStock> mouvements) {
-        charger(articles, mouvements);
-    }
-
     /**
-     * Remplace tout le contenu ; les mouvements sont écrits au fil de leur parcours, sans être gardés en mémoire
-     * (rechargement d'un instantané volumineux).
+     * Les mouvements sont écrits au fil de leur parcours, sans être gardés en mémoire. Si le parcours échoue
+     * (fichier illisible en cours de route), la transaction est annulée : le contenu précédent reste en place.
      */
-    public synchronized void charger(List<Article> articles, Iterable<MouvementStock> mouvements) {
+    @Override
+    public synchronized void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) {
+        long ecrits = 0;
         try {
             connexion.setAutoCommit(false);
             try (Statement st = connexion.createStatement()) {
@@ -188,6 +185,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                     texteOuNull(appender, m.codeOrigine());
                     appender.append(m.quantite().setScale(3, RoundingMode.HALF_UP));
                     appender.endRow();
+                    ecrits++;
                 }
             }
             connexion.commit();
@@ -195,14 +193,15 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             annuler();
             String message = String.valueOf(e.getMessage());
             if (message.contains("Out of Memory") || message.contains("could not allocate")) {
-                // Version hébergée : la base de chaque espace est en mémoire, plafonnée. Le cube précédent reste en place.
-                String nb = mouvements instanceof java.util.Collection<?> c
-                        ? String.format(java.util.Locale.FRANCE, " (%,d mouvements)", c.size()) : "";
-                throw new ExtractionInvalideException("Extraction trop volumineuse pour la mémoire de cet espace" + nb
-                        + ". Réduisez la période ou le nombre de sites de l'extraction, ou utilisez koob installé sur "
-                        + "votre poste, qui n'a pas cette limite.");
+                // Mémoire de la base plafonnée et débordement sur disque impossible. Le cube précédent reste en place.
+                throw new ExtractionInvalideException(String.format(java.util.Locale.FRANCE,
+                        "Mémoire insuffisante pour charger l'extraction (arrêt après %,d mouvements). Réduisez la "
+                                + "période ou le nombre de sites de l'extraction.", ecrits));
             }
             throw new IllegalStateException("Chargement de l'entrepôt DuckDB impossible", e);
+        } catch (RuntimeException e) {
+            annuler();
+            throw e;
         } finally {
             retablirAutoCommit();
         }
