@@ -269,6 +269,9 @@ test("la version anglaise traduit les écrans et garde les visites guidées", as
     await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
     await onglet.locator("text=Overstock identified").first().waitFor();
     assert.match(await onglet.locator("header nav").innerText(), /Dashboard[\s\S]*Operations[\s\S]*Decisions/);
+    // La note de méthode a sa version anglaise, avec les mêmes ancres que la française.
+    await onglet.goto(BASE + "/methode.html#stock-de-securite", { waitUntil: "networkidle" });
+    assert.equal(await onglet.locator("#stock-de-securite").innerText(), "Safety stock");
     // Les visites repèrent les blocs par leur titre français : elles marchent aussi en anglais.
     await onglet.goto(BASE + "/?visite", { waitUntil: "networkidle" });
     await onglet.locator(".visite-bulle h3").waitFor();

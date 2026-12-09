@@ -1,0 +1,409 @@
+# koob · Methods note
+
+This note describes, without simplification, how koob goes from ERP extracts to target parameters and the gains it
+reports: data used, formulas, default values, assumptions, and what koob cannot do.
+It is there to check the figures, and to challenge them.
+
+Every figure can be checked in two ways:
+
+- **in the application**: an item's drawer (click a row of the dashboard) contains a
+  “Calculation details” section where each formula is applied to the item's values;
+- **in a spreadsheet**: the “Export the analysis (Excel)” button produces a CSV file, one row per item, which
+  contains every intermediate value (σ, z, lead time, economic order quantity, simulation results…) and the
+  global parameters. Each row can be recalculated on its own.
+
+Notation used throughout this note:
+
+| Symbol | Meaning | Unit |
+|---|---|---|
+| `J` | working days (Monday to Friday) in the analysed period | days |
+| `C` | consumption of the item over the period | units |
+| `d` | average demand per working day = `C / J` | units / working day |
+| `D` | annual demand = `d × 250` | units / year |
+| `p` | unit price (valuation from the extract) | € / unit |
+| `t` | annual holding rate (default 20%) | % of value / year |
+| `K` | cost of placing an order or a production run (default €60) | € / order |
+| `L` | lead time in working days | working days |
+| `α` | target service level of the segment | probability |
+
+---
+
+## 1. Input data {#1-donnees-d-entree}
+
+koob reads two ERP extracts, through a column mapping (SAP MB51, SAP tables, or a user-defined mapping):
+
+- **items**: code, site, description, family, unit, unit price; optional: current stock, lead time, lot size and
+  safety stock set in the ERP, packaging (quantity per pallet or unit volume);
+- **stock movements**: date, item, site, storage location, type (consumption, receipt, transfer, adjustment…),
+  signed quantity.
+
+ERP movement codes are mapped to internal types by the mapping. Only *consumption* movements count as demand; only
+*receipt* movements count as supply.
+
+### Rebuilding the stock day by day {#reconstitution-du-stock-jour-par-jour}
+
+```
+stock(day) = final stock − Σ net movements after that day
+```
+
+The final stock is the one in the extract. If it is missing, koob picks the final stock so that the lowest point of
+the history is exactly zero (it assumes stock never went below zero). This case is flagged (“estimated stock”): it
+underestimates the real stock if the item never reached zero.
+
+### Analysed period {#periode-analysee}
+
+By default, from the first to the last movement in the extract. It can be narrowed in the settings.
+`J` counts days from Monday to Friday, **without a calendar of public holidays or shutdowns**.
+Annual values are based on **250 working days**.
+
+---
+
+## 2. ABC / XYZ segmentation {#2-segmentation-abc-xyz}
+
+### ABC {#abc}
+
+Items (code × site pairs) are sorted by decreasing criterion: by default the **consumed value** `C × p`, otherwise
+the consumed quantity or the number of issues. The class depends on the cumulative share of the criterion,
+**including the item itself**:
+
+| Class | Cumulative share (default) |
+|---|---|
+| A | ≤ 80% |
+| B | ≤ 95% |
+| C | rest |
+
+The first item is always in A; an item with no consumption is always in the last class.
+
+### XYZ {#xyz}
+
+Consumption is aggregated by **bucket** (month by default, or week), **including buckets with no consumption**.
+Over these `n` values:
+
+```
+CV = σ bucket / mean bucket        (σ: sample standard deviation, divisor n − 1)
+```
+
+| Class | CV (default) |
+|---|---|
+| X | ≤ 0.5 |
+| Y | ≤ 1 |
+| Z | rest, and items with no consumption |
+
+koob also computes the **average demand interval** (ADI, Syntetos and Boylan):
+
+```
+ADI = n / number of buckets with consumption
+```
+
+An item is flagged **“irregular demand”** if `ADI > 1.32` (intermittent demand) or `CV > 1` (erratic demand).
+For these items, the normal distribution assumption of §3 is fragile: see §4 and §8.
+
+### Target policy by segment {#politique-cible-par-segment}
+
+Each segment gets a policy, fully editable in the analysis settings. Default values:
+
+| Segment | Policy | Lot sizing method | Service level α | Location |
+|---|---|---|---|---|
+| AX | Kanban, weekly pull flow | 5 d coverage | 97% | line side |
+| AY | Twice-monthly replenishment on forecast | 10 d coverage | 95% | line side |
+| AZ | Order on demand (MRP) | lot for lot | 90% | warehouse |
+| BX | Economic quantity, reorder point | Wilson | 97% | line side |
+| BY | Economic quantity + safety stock | Wilson | 95% | warehouse |
+| BZ | MRP, reduced safety stock | lot for lot | 90% | warehouse |
+| CX | Large economic lots | Wilson | 99% | warehouse |
+| CY | Two-bin | 40 d coverage | 98% | warehouse |
+| CZ | Economic lot, obsolescence review | Wilson | 90% | warehouse |
+
+These values are a common starting point, not a universal recommendation: they should be reviewed with the company.
+
+---
+
+## 3. Target parameters {#3-parametres-cibles}
+
+### Daily standard deviation of demand {#ecart-type-journalier-de-la-demande}
+
+The standard deviation per bucket is converted to a working day **assuming days are independent and identically
+distributed**:
+
+```
+σ day = σ bucket / √(J / n)
+```
+
+(`J / n` = average number of working days per bucket.) With fewer than two buckets, `σ day = 0`.
+
+### Lead time {#delai}
+
+```
+L = calendar lead time × 5 / 7
+```
+
+The calendar lead time is the item's in the extract, otherwise the **default lead time** (14 days). The lead time is
+assumed **fixed**, unless purchase order receipts are loaded (see below and §8).
+
+### Safety stock {#stock-de-securite}
+
+```
+z  = quantile of the standard normal distribution for α      (α = 95% → z = 1.645)
+SS = z × σ day × √L                        (fixed lead time)
+SS = z × √(L × σ day² + d² × σL²)           (random lead time, with receipts loaded)
+```
+
+α is the one chosen for the item if there is one, otherwise the one of its segment's policy.
+
+If purchase order receipts are loaded and the “supplier variability” option is on, the lead time L is the item's
+**average observed lead time** (at least 3 deliveries) and σL the standard deviation of those lead times, in working
+days. The part `z × (σ total − σ demand only)` is shown as the safety stock required by the supplier's
+irregularity. The theoretical fill rate `β = 1 − σ × G(SS / σ) / Q` is given next to the simulated β.
+
+The first one is the classic formula for normal demand and a fixed lead time. **α is a cycle service level**: the
+probability of not running out during a replenishment cycle. It is **not** a fill rate (share of demand served from
+stock, often written β). For large lots, a given α produces a much higher β, since the risk of stock-out only exists
+at the end of the cycle. The simulation (§4) measures the β obtained.
+
+The quantile is computed with Acklam's algorithm (relative error < 1.2 × 10⁻⁹).
+
+### Lot size {#taille-de-lot}
+
+Depending on the segment's method:
+
+| Method | Lot before adjustments |
+|---|---|
+| Wilson (economic order quantity) | `Q* = √(2 × D × K / (t × p))`; without a price or ordering cost: 20 days of demand |
+| Coverage | `d × number of working days of coverage` |
+| Lot for lot | average consumption on a day with consumption: `C / number of days with consumption` |
+
+Then, in this order:
+
+1. **Economic floor** (option on by default): `lot = max(lot, Q*)`. Ordering more often than the economic
+   quantity would cost more in orders than it saves in holding. Turn the option off to apply the method strictly
+   (a 5-day kanban, for example).
+2. `lot = max(lot, d)`: at least one day of demand.
+3. **Rounding**: up to the next whole number, except for continuous units (kg, g, t, l, ml, m, m², m³, cm, mm, km,
+   h). The safety stock is rounded the same way.
+
+**Minimum order quantities, packaging multiples and capacities** are **not** taken into account (§8).
+
+### Derived parameters {#parametres-derives}
+
+```
+Reorder point         ROP   = d × L + SS
+Maximum stock         Smax  = SS + lot
+Theoretical average stock   = SS + lot / 2
+Orders per year             = D / lot
+```
+
+---
+
+## 4. Simulating the target policy {#4-simulation-de-la-politique-cible}
+
+The theoretical average stock `SS + lot / 2` is the stock of an ideal model (steady demand, on-time deliveries, no
+stock-out). Compared with the **real** stock, it inflates the gains: reality is never ideal. So koob does not compare
+reality with the formula, but with a **simulation** of the target policy **on the real consumption of the period**.
+
+Simulation rules, calendar day by calendar day:
+
+1. orders whose delivery date has been reached go into stock;
+2. the day's real consumption is served from available stock; whatever cannot be served is **lost** and the day
+   counts as a **stock-out day**;
+3. while the position (physical stock + open orders) is less than or equal to the reorder point, a lot is ordered,
+   delivered `calendar lead time` days later;
+4. the end-of-day stock is recorded.
+
+**Steady-state start**: initial physical stock = `SS + lot / 2` and, during the first lead time, regular receipts
+equal to the average consumption expected over that lead time (what would already be on order). Without this, the
+simulation would create start-up stock-outs or overstock.
+
+The simulation produces:
+
+| Value | Definition |
+|---|---|
+| Simulated average stock | average of end-of-day stocks, calendar days |
+| Simulated fill rate (β) | consumption served / total consumption |
+| Simulated stock-out days | days when consumption was not fully served |
+| Simulated orders | number of lots ordered |
+
+**The simulated average stock is used as the target average stock** in every gain, decision, scenario and area
+calculation. The theoretical stock is still shown for comparison.
+
+What the simulation corrects: differences due to the real shape of demand (peaks, empty buckets, seasonality) and to
+rounding. What it does not correct: it is **calibrated and tested on the same period** (see §8), and it assumes the
+supplier always delivers on time, the quantity ordered.
+
+A simulated stock-out on an item flagged “irregular demand” usually means the normal distribution underestimates the
+need: raise the segment's service level or handle the item separately.
+
+---
+
+## 5. Current situation {#5-situation-actuelle}
+
+| Parameter | Source |
+|---|---|
+| Current average stock | average of the rebuilt stock, calendar days of the period |
+| Final stock | stock in the extract (or estimated, §1) |
+| Current lot size | ERP if filled in, otherwise **observed**: quantity received / number of receipts |
+| Current safety stock | ERP if filled in, otherwise **observed**: average stock on the day before receipts |
+| Current orders per year | receipts in the period × 250 / `J` |
+
+The source (“ERP” or “observed”) is shown next to each value.
+
+---
+
+## 6. Costs and gains {#6-couts-et-gains}
+
+```
+Holding cost    = average stock × p × t
+Ordering cost   = orders per year × K
+```
+
+**Current** side: real average stock and orders actually received. **Target** side: **simulated** average stock and
+`D / lot` orders per year.
+
+| Indicator | Formula | Nature |
+|---|---|---|
+| Holding saving | current holding cost − target | €/year, can be negative |
+| Ordering saving | current ordering cost − target | €/year, can be negative |
+| **Annual gain** | holding saving + ordering saving | €/year |
+| **Cash released** | `max(0, current average stock − simulated average stock) × p` | €, one-off |
+| **Overstock** | `max(0, final stock − Smax) × p` | €, at a date |
+| Cost of overstock | overstock × `t` | €/year |
+| **Dead stock** | final stock of an item with no consumption at all over the period (all of it is overstock) | € |
+
+How to read them:
+
+- the **annual gain** and the **cash released** do not add up: cash is the drop in stock value (one-off), the annual
+  gain is the holding and ordering cost saved every year;
+- **overstock** is measured **at the date of the final stock**: it depends on the day of the extract (for example
+  just after a large receipt);
+- an item is **“to reset”** if its overstock exceeds €500 or its annual gain €100/year (materiality thresholds);
+- values use the **price from the extract**, assumed constant over the period;
+- `t` (default 20%) and `K` (default €60) are **the same for every item**. They weigh directly on `Q*` and on all
+  gains: set them with management control.
+
+---
+
+## 7. Additional modules {#7-modules-complementaires}
+
+### Multi-site pooling {#mutualisation-multi-sites}
+
+For each code consumed on at least two sites:
+
+- **decentralised**: sum, site by site, of `SS = z × σ day × √L` and of the cycle stock `Q* / 2`;
+- **centralised**: a single stock, with the **combined** consumption series of the sites (real correlations between
+  sites are therefore taken as they are, with no independence assumption), the most demanding `z` among the sites,
+  the demand-weighted average lead time, and `Q*` computed on total demand at the weighted average price.
+
+Gain = (decentralised safety + cycle) − (centralised safety + cycle), in value, and × `t` per year.
+This calculation is **theoretical** (formulas, no simulation) and **uses Wilson for every item**, whatever its
+segment's policy. It does not count the extra transport cost to the sites served: that is entered in network
+scenarios.
+
+### Areas {#surfaces}
+
+Stock is converted into pallet positions using the packaging (quantity per pallet, or unit volume / usable volume of
+a pallet × fill rate), then into floor m² according to the number of storage levels. Two bases: average stock
+(shared locations) or maximum stock (dedicated locations: highest stock of the period on the current side, `Smax`
+on the target side). Items without packaging are not sized; their value is shown separately.
+
+### Network scenarios {#scenarios-de-reseau}
+
+Volumes are projected (growth by site and/or family applied to consumption day by day), sites are grouped (stocks and
+flows merged day by day), then **the whole analysis above** is run again on this transformed data. Total annual cost
+= target management cost + area × cost per m² + transport + other costs entered; the payback (in years) = extra
+investment / annual saving, compared with the first ticked scenario, which is the reference.
+
+### Measuring realised gains {#mesure-des-gains-realises}
+
+A decision freezes the target parameters, the average stock before and the target (simulated) average stock of each
+item, at the price of the day. On an extract imported later, koob measures the real average stock since the date of
+application, at the **frozen price**, and compares it with what was expected. It also checks that the ERP settings
+match the target (within 10%). A warning appears with less than a month of hindsight, or if the measured period
+overlaps the analysis period.
+
+### Rescheduling open orders {#reechelonnement-des-commandes-ouvertes}
+
+With the extract of open purchase orders (schedule line, planned delivery date, quantity left to deliver), koob
+projects each item's stock **working day by working day** from the end of the analysed period:
+`stock(j) = stock(j − 1) + deliveries(j) − d`, where `d` is the analysis's average consumption per working day and
+the starting point is the final stock.
+
+1. Late schedule lines and those in the **frozen zone** (5 working days by default) do not move.
+2. The others are moved one by one, in their current order: each arrives on the first day when, without it, the
+   projected stock would end below the **target safety stock**. A gap smaller than the **tolerance** (2 working
+   days) does not bother the supplier.
+3. Its quantity is reduced to what the stock can absorb that day without exceeding the **target maximum stock**
+   (safety + lot), rounded to the unit for items counted in whole units.
+4. A schedule line whose need does not appear within the **horizon** (260 working days) is cancelled, or pushed to
+   the end of the horizon if cancelling is not allowed.
+
+Before and after are compared over the period the new schedule covers: average stock (and its value, hence the cash
+released), peak, days below safety stock, stock-out days. Beyond that, stock falls below safety stock again and koob
+gives the date by which a new order must have arrived. Proposals can be corrected by hand (date, quantity); the curve
+and indicators are then recalculated.
+
+Limits: future consumption is assumed equal to the past average (no seasonality or forecast); the reduction ignores
+the supplier's minimum order and packaging; bringing a delivery forward still has to be negotiated.
+
+---
+
+## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
+
+These limits are shared by most parameter-setting tools. They are listed so you know where the figures are solid and
+where they need an expert's eye.
+
+**On demand**
+
+1. **Past consumption stands in for demand.** Past stock-outs censored real demand, and exceptional consumption
+   (prototypes, scrap, stock counts wrongly booked as consumption) is taken as is. No forecast: the target assumes
+   the future looks like the analysed period. For growing volumes, use a projection scenario.
+2. **Normal distribution and independent days.** The safety stock assumes normal demand and independent days
+   (`σ day = σ bucket / √(days per bucket)`). This is reasonable for X items and most Y items. For intermittent or
+   erratic demand (flagged “irregular demand”), the normal distribution usually underestimates the risk. Dedicated
+   methods (Croston, SBA, compound Poisson distributions, bootstrap) **are not implemented**; the simulation (§4)
+   helps spot the items concerned.
+3. **No seasonality or trend** in the target calculation: strong seasonality inflates `σ` (and hence the safety
+   stock) instead of being anticipated.
+
+**On supply**
+
+4. **Random lead time only with receipts.** Without a purchase order receipts file, the lead time is assumed fixed
+   and the safety stock is underestimated for unreliable suppliers. With receipts, lead time variability goes into
+   the safety stock, but the simulation replays the average lead time. Lead times missing from the extract take the
+   default value, flagged item by item.
+5. **No lot constraints**: minimum order quantity, packaging multiple, production capacity, quantity discounts,
+   grouping orders by supplier. The target lot size may therefore not be usable as is.
+6. **Single costs**: one holding rate and one ordering cost for every item, with no specific obsolescence cost or
+   stock-out cost.
+
+**On measuring gains**
+
+7. **Calibrated and tested on the same period.** Parameters are computed on the history and the simulation replays
+   that same history: it is a consistency check, not a predictive validation. The gain actually achieved is
+   measured after application (realised gains module).
+8. **Ideal simulation on the supplier and execution side**: on-time deliveries, exact quantities, parameters applied
+   to the letter. Gains are a **potential**, not a commitment.
+9. **Overstock is a snapshot** at the date of the final stock.
+10. **No public holidays** when counting working days.
+
+**On the network**
+
+11. Pooling is a formula calculation (no simulation), with Wilson for every item; koob prices the stock, area and
+    management cost side of network choices, but **does not replace a transport optimisation tool**.
+
+---
+
+## 9. Where to look in the code {#9-ou-regarder-dans-le-code}
+
+| Calculation | Class |
+|---|---|
+| Stock rebuild, buckets, CV, ADI | `domaine/service/HistoriqueArticle.java` |
+| ABC, XYZ, target, simulation, gains | `domaine/service/ServiceAnalyse.java` |
+| Normal distribution quantile | `domaine/service/LoiNormale.java` |
+| Pooling, multi-site diagnosis | `domaine/service/ServiceReseau.java` |
+| Areas | `domaine/service/Dimensionneur.java` |
+| Decisions, measuring realised gains | `domaine/service/ServiceDecisions.java` |
+| Rescheduling open orders | `domaine/service/ServiceEchelonnement.java` |
+| Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
+
+The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by
+hand, in particular `ServiceAnalyseTest`: economic order quantity, safety stock, consistency of intermediate values,
+simulation without stock-out on steady demand, stock-outs detected on a demand peak.
