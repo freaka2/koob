@@ -160,6 +160,24 @@
   let etat = null;
   const etatHebergement = async () => etat ??= await fetchOrigine("/api/hebergement").then(r => r.json()).catch(() => ({ actif: false }));
 
+  const SUJET_CONTACT = "Demande de code d'essai koob";
+  const CORPS_CONTACT = "Bonjour,\n\nJe souhaite essayer koob avec mes propres extractions.\n\n"
+    + "Société :\nERP utilisé :\nNombre approximatif d'articles :\n\nMerci.\n";
+
+  /** Lien « Demander un code d'essai » : mail pré-rempli, ou formulaire en ligne ; nul si aucun contact n'est configuré. */
+  function lienContact(contact) {
+    if (!contact) return null;
+    const a = document.createElement("a");
+    a.className = "bouton primaire";
+    a.textContent = "Demander un code d'essai";
+    if (/^https:\/\//.test(contact)) {
+      a.href = contact; a.target = "_blank"; a.rel = "noopener";
+    } else {
+      a.href = `mailto:${contact}?subject=${encodeURIComponent(SUJET_CONTACT)}&body=${encodeURIComponent(CORPS_CONTACT)}`;
+    }
+    return a;
+  }
+
   /** Une cellule qui commence par =, +, -, @ serait exécutée comme une formule par Excel. */
   window.neutraliserCsv = t => /^[=+\-@\t\r]/.test(t) && !/^-\d[\d\s.,]*$/.test(t) ? "'" + t : t;
 
@@ -176,6 +194,7 @@
     /** Vrai si les fichiers de cet espace sont pseudonymisés dans le navigateur. */
     pseudonymise: () => !!(A && clePseudo()),
     etat: etatHebergement,
+    lienContact,
     /** Télécharge une réponse de l'API (les liens simples ne porteraient pas la clé). */
     async telecharger(url, nomParDefaut) {
       const r = await fetch(url);
@@ -202,6 +221,7 @@
     lien.title = "Clé d'accès, durée de conservation, suppression des données";
     lien.style.cssText = "margin-left:8px;padding:6px 12px;border-radius:8px;border:1px solid var(--trait);text-decoration:none;color:inherit;white-space:nowrap";
     header.appendChild(lien);
+    if (e.contact) bandeauDemo(header, e.contact);
     if (clePseudo()) {
       lien.textContent = "Mon espace 🔒";
       lien.title += " · Références pseudonymisées dans ce navigateur avant l'envoi";
@@ -212,6 +232,22 @@
         + "reçu à la création (il contient « &p= ») pour retrouver les vrais libellés.");
     }
   });
+
+  /** Dans un espace de démonstration : rappel discret de la façon d'obtenir un code d'essai. */
+  async function bandeauDemo(header, contact) {
+    const r = await fetchOrigine("/api/espace", avecCle({})).catch(() => null);
+    if (!r || !r.ok) return;
+    const espace = await r.json().catch(() => null);
+    if (!espace || !espace.demonstration) return;
+    const div = document.createElement("div");
+    div.className = "bandeau-demo";
+    div.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;"
+      + "padding:8px 16px;background:var(--alerte-doux);border-bottom:1px solid var(--trait)";
+    const texte = document.createElement("span");
+    texte.textContent = "Démonstration sur l'exemple fourni. Pour analyser vos propres extractions :";
+    div.append(texte, lienContact(contact));
+    header.after(div);
+  }
 
   function alerter(header, texte) {
     const p = document.createElement("p");

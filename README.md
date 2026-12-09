@@ -174,7 +174,7 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |
 | POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |
-| GET | `/api/hebergement` | version hébergée active ?, démonstration libre ?, administration active ? |
+| GET | `/api/hebergement` | version hébergée active ?, démonstration libre ?, administration active ?, contact pour un code d'essai |
 | POST | `/api/espaces` | corps `{code}` (vide = démonstration) : crée un espace, renvoie le jeton `id.clé` une seule fois |
 | GET / DELETE | `/api/espace` | en-tête `X-Koob-Acces` : détails de l'espace / suppression définitive |
 | GET / POST / DELETE | `/api/admin/codes[/{id}]` | en-tête `X-Koob-Admin` : lister, créer, révoquer les codes d'accès |

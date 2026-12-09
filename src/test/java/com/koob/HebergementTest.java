@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "koob.hebergement.actif=true",
         "koob.hebergement.repertoire=target/test-hebergement",
         "koob.hebergement.jeton-admin=jeton-admin-de-test-assez-long",
+        "koob.hebergement.contact=essai@koob.example",
         "koob.hebergement.creations-par-heure=1000",
         "koob.hebergement.echecs-par-quart-heure=1000",
         "koob.mappings.repertoire=target/test-mappings-h", "koob.organisation.fichier=target/test-organisation-h.json",
@@ -50,7 +51,9 @@ class HebergementTest {
 
     @Test
     void parcours_complet_avec_isolement_des_espaces() throws Exception {
-        assertThat(json(appel("GET", "/api/hebergement", null)).get("actif").asBoolean()).isTrue();
+        var etat = json(appel("GET", "/api/hebergement", null));
+        assertThat(etat.get("actif").asBoolean()).isTrue();
+        assertThat(etat.get("contact").asString()).isEqualTo("essai@koob.example");
 
         // Sans clé : refusé, avec les en-têtes de sécurité
         var sansCle = appel("GET", "/api/etat", null);
@@ -111,6 +114,7 @@ class HebergementTest {
         // Démonstration : pas d'envoi de fichiers
         var envoi = appel("POST", "/api/imports", "x", "X-Koob-Acces", cleB, "Content-Type", "multipart/form-data; boundary=x");
         assertThat(envoi.statusCode()).isEqualTo(403);
+        assertThat(json(envoi).get("detail").asString()).as("le refus dit où demander un code").contains("essai@koob.example");
 
         // L'utilisateur supprime son espace : la clé ne sert plus
         assertThat(appel("DELETE", "/api/espace", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(204);

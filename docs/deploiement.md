@@ -19,6 +19,10 @@ Le mode poste local, lui, ne change pas.
   le navigateur la mémorise ensuite et la transmet dans l'en-tête `X-Koob-Acces`.
 - **Démonstration libre** (désactivable) : sans code, un visiteur obtient un espace de 24 h limité à l'exemple
   fourni ; il ne peut pas envoyer de fichiers.
+- **Demande de code d'essai** : si `KOOB_CONTACT` est renseigné (adresse e-mail ou formulaire `https://`), un
+  bouton « Demander un code d'essai » apparaît sur la page d'accueil de l'espace, dans un bandeau en haut des pages
+  d'un espace de démonstration, et dans le message qui refuse l'envoi de fichiers en démonstration. Avec une
+  adresse e-mail, le bouton ouvre un message pré-rempli (société, ERP, nombre d'articles).
 - **Purge automatique** : espaces expirés, inactifs depuis 30 jours ou dont le code a été révoqué.
 
 ## Ce que le chiffrement protège, et ce qu'il ne protège pas
@@ -45,7 +49,7 @@ reconnues par leurs en-têtes (mêmes synonymes que le serveur) et par les mappi
   confiée au serveur (`/api/espace/correspondances`), qui la chiffre une seconde fois avec la clé de l'espace.
 - Le navigateur remet les vraies valeurs dans les réponses JSON et les exports CSV, et retraduit en
   pseudonymes les valeurs que la page renvoie (taux par article, affectations…). Tout se fait dans
-  [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test src/test/js/`).
+  [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test 'src/test/js/*.test.mjs'`).
 - Restent en clair pour le serveur : quantités, dates, prix, sites, magasins, types de mouvement, postes.
   Le tri alphabétique fait par le serveur suit les pseudonymes.
 - Un lien sans `&p=` ouvre l'espace mais affiche les pseudonymes, avec un message qui demande le lien complet.
@@ -91,6 +95,7 @@ Mise à jour : `git pull && docker compose up -d --build`. Les espaces sont cons
 | `KOOB_DOMAINE` | Nom de domaine servi en HTTPS | obligatoire |
 | `KOOB_ADMIN_JETON` | Secret de `/admin.html`, 24 caractères minimum ; vide = administration désactivée | obligatoire en compose |
 | `KOOB_DEMO_LIBRE` | Espaces de démonstration sans code | `true` |
+| `KOOB_CONTACT` | Où demander un code d'essai : adresse e-mail ou adresse `https://` d'un formulaire ; vide = pas de bouton | vide |
 | `KOOB_ESPACES_MAX` | Nombre maximal d'espaces sur le serveur | `200` |
 | `KOOB_MEMOIRE` | Mémoire du conteneur koob | `4g` |
 | `KOOB_DONNEES` | Répertoire des données dans le conteneur | `/data` |

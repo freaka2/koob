@@ -31,6 +31,6 @@ jobs:
         with:
           node-version: '22'
       - name: Tests de la pseudonymisation dans le navigateur
-        run: node --test src/test/js/
+        run: node --test 'src/test/js/*.test.mjs'
       - name: Image Docker
         run: docker build -t koob:ci .
