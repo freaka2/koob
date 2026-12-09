@@ -46,6 +46,10 @@ node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwr
 - **Image Docker** : construite, démarrée en version hébergée, parcourue (espace de démonstration, exemple), puis
   analysée par Trivy (vulnérabilités critiques ou élevées ayant un correctif).
 - **CodeQL** : analyse de sécurité du code Java et JavaScript (onglet « Security » du dépôt).
+- **Tests de mutation** (PIT, chaque lundi, ou à la main depuis l'onglet Actions) : PIT introduit des erreurs dans
+  le code du domaine et vérifie que les tests les détectent ; au moins 60 % des mutants doivent l'être (65 % en
+  décembre 2026). En local : `mvn -B test-compile org.pitest:pitest-maven:mutationCoverage`, rapport dans
+  `target/pit-reports/index.html`.
 - **Dependabot** : mises à jour hebdomadaires des dépendances Maven, de l'image et des actions.
 
 ## Version hébergée
