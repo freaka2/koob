@@ -1,0 +1,40 @@
+name: CodeQL
+
+# Analyse de sécurité du code Java et JavaScript (injections, XSS, chemins de fichiers…), gratuite pour un dépôt
+# public. Les alertes apparaissent dans l'onglet « Security » du dépôt.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        langage: [java-kotlin, javascript-typescript]
+    steps:
+      # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.langage }}
+          build-mode: none
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /langage:${{ matrix.langage }}

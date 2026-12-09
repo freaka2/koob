@@ -499,7 +499,7 @@ $("importerCommandes").onclick = async () => {
     $("bilanCommandes").className = "";
     $("bilanCommandes").innerHTML = `Import terminé : ${nf.format(b.nbLignes)} échéances, ${b.nbArticles} article(s), ${b.nbFournisseurs} fournisseur(s), ${nf.format(Math.round(b.valeur))} € à recevoir, ${b.nbRejets} rejet(s).`
       + (b.rejets.length ? " Premier rejet : " + esc(b.rejets[0].motif) + "." : "")
-      + ' <a href="/echelonnement.html">Ouvrir l'assistant d'échelonnement →</a>';
+      + ` <a href="/echelonnement.html">Ouvrir l'assistant d'échelonnement →</a>`;
   } catch (e) { $("bilanCommandes").className = "erreur"; $("bilanCommandes").textContent = e.message; }
   $("importerCommandes").disabled = false;
 };

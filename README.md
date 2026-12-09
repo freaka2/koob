@@ -28,6 +28,26 @@ rien ne quitte le poste.
 - `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
   [`docs/methodologie.md`](docs/methodologie.md).
 
+## Vérifier avant de livrer
+
+La CI (GitHub Actions, gratuite pour ce dépôt public) joue les mêmes vérifications à chaque PR :
+
+```
+mvn -B verify                                # compilation sans avertissement, tests Java, seuils de couverture
+node --test 'src/test/js/*.test.mjs'         # pseudonymisation dans le navigateur
+node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwright), sur l'exemple fourni
+```
+
+- **Compilation stricte** : tout avertissement du compilateur Java fait échouer la construction.
+- **Couverture** (JaCoCo, rapport dans `target/site/jacoco/index.html`) : au moins 80 % des lignes et 70 % des
+  branches, 90 % des lignes du domaine (`com.koob.domaine.service`). Relever les seuils quand la couverture monte.
+- **Pages** : une page échoue si elle lève une erreur JavaScript, écrit une erreur en console ou reçoit une
+  erreur serveur.
+- **Image Docker** : construite, démarrée en version hébergée, parcourue (espace de démonstration, exemple), puis
+  analysée par Trivy (vulnérabilités critiques ou élevées ayant un correctif).
+- **CodeQL** : analyse de sécurité du code Java et JavaScript (onglet « Security » du dépôt).
+- **Dependabot** : mises à jour hebdomadaires des dépendances Maven, de l'image et des actions.
+
 ## Version hébergée
 
 Pour donner une adresse à quelqu'un qui veut essayer koob avec ses propres extractions : profil `heberge`

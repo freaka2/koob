@@ -1,5 +1,12 @@
 name: CI
 
+# Garde-fous à chaque modification (tout est gratuit pour un dépôt public) :
+#   - verifier   : compilation sans avertissement, tests Java, seuils de couverture, tests JavaScript,
+#                  et chaque page ouverte dans un vrai navigateur (Chromium) sur l'exemple fourni ;
+#   - image      : image Docker construite, démarrée en version hébergée et parcourue (démonstration),
+#                  puis analysée par Trivy (vulnérabilités connues de l'image et des dépendances).
+# L'analyse de sécurité du code (CodeQL) est dans codeql.yml.
+
 on:
   push:
     branches: [main]
@@ -8,10 +15,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
       - name: Récupération du code
@@ -25,12 +36,56 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Tests (domaine, architecture, version hébergée, anonymisation)
+      - name: Compilation stricte, tests et seuils de couverture
         run: mvn -B verify
+      - name: Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: couverture
+          path: target/site/jacoco/
+          if-no-files-found: ignore
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Tests de la pseudonymisation dans le navigateur
         run: node --test 'src/test/js/*.test.mjs'
+      - name: Installation de Playwright et Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Chaque page dans un vrai navigateur
+        run: node --test 'src/test/e2e/*.test.mjs'
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
       - name: Image Docker
         run: docker build -t koob:ci .
+      - name: Démarrage de l'image et parcours de démonstration
+        run: |
+          docker run -d --name koob -p 8080:8080 --read-only --tmpfs /tmp \
+            -e KOOB_ADMIN_JETON="$(openssl rand -hex 24)" -e KOOB_CONTACT=essai@exemple.fr koob:ci
+          for i in $(seq 60); do curl -sf localhost:8080/api/hebergement > /dev/null && break; sleep 2; done
+          curl -sf localhost:8080/api/hebergement | jq -e '.actif and .demoLibre and .contact == "essai@exemple.fr"'
+          cle=$(curl -sf -X POST localhost:8080/api/espaces -H 'Content-Type: application/json' -d '{}' | jq -r .jeton)
+          curl -sf -o /dev/null -X POST localhost:8080/api/imports/exemple -H "X-Koob-Acces: $cle"
+          curl -sf localhost:8080/api/espace -H "X-Koob-Acces: $cle" | jq -e .demonstration
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/etat)" = 401
+      - name: Journal du conteneur
+        if: failure()
+        run: docker logs koob
+      - name: Vulnérabilités connues (image et dépendances)
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: koob:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
