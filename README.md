@@ -191,6 +191,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
 - Formules et hypothèses détaillées dans l'application (« Comment koob calcule-t-il ces chiffres ? »).
 - **Vérifiabilité** : détail du calcul de chaque article (formule et application numérique) et export CSV pour
   Excel avec toutes les grandeurs intermédiaires. Formules et limites : [`docs/methodologie.md`](docs/methodologie.md).
+- **Pastilles « ? »** à côté des indicateurs (surstock, gain annuel, trésorerie, dormant, α, β, matrice, stock de
+  sécurité, couverture…) : la définition en une phrase et un lien vers la section de la note de méthode
+  (`aide.js`, glossaire unique pour toutes les pages).
 
 ## Pilotage par métier
 

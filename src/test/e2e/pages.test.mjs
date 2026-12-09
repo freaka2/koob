@@ -142,6 +142,30 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
   }
 });
 
+test("les pastilles « ? » expliquent les indicateurs et renvoient à la méthode", async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    await onglet.locator(".aide-pastille").first().waitFor();
+    assert.ok(await onglet.locator(".aide-pastille").count() >= 10, "pastilles manquantes");
+    await onglet.locator("[data-aide=surstock] .aide-pastille").first().click();
+    const bulle = onglet.locator(".aide-bulle");
+    assert.match(await bulle.innerText(), /^Surstock\n/);
+    const lien = await bulle.locator("a").getAttribute("href");
+    await onglet.keyboard.press("Escape");
+    assert.equal(await bulle.count(), 0, "la bulle devait se fermer");
+    // Chaque ancre citée existe dans la note de méthode.
+    const ancres = await onglet.evaluate(() => [...new Set(Object.values(window.koobAide.AIDE).map(t => t[2]).filter(Boolean))]);
+    await onglet.goto(BASE + lien, { waitUntil: "networkidle" });
+    await onglet.locator("#doc h2").first().waitFor();
+    const absentes = await onglet.evaluate(ids => ids.filter(id => !document.getElementById(id)), ancres);
+    assert.deepEqual(absentes, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

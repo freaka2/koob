@@ -108,6 +108,7 @@ tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--acce
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
+<script src="/aide.js"></script>
 <script src="/perimetre.js"></script>
 </head>
 <body>
@@ -312,9 +313,9 @@ function vueManager() {
   return `${noteOrganisation()}
   <div class="kpis">
     <div class="kpi"><div class="l">Valeur du stock</div><div class="v num">${keur(t.v)}</div><div class="d">${t.n} articles · ${P.length} portefeuilles</div></div>
-    <div class="kpi rouge"><div class="l">Surstock</div><div class="v num">${keur(t.s)}</div><div class="d">au-delà du maximum cible</div></div>
+    <div class="kpi rouge"><div class="l" data-aide="surstock">Surstock</div><div class="v num">${keur(t.s)}</div><div class="d">au-delà du maximum cible</div></div>
     <div class="kpi orange"><div class="l">Actions ouvertes</div><div class="v num">${t.ch}</div><div class="d">${t.u} urgentes · ${t.c} commandes · ${t.r} reports</div></div>
-    <div class="kpi vert"><div class="l">Gain annuel atteignable</div><div class="v num">${keur(t.g)}</div><div class="d">possession + passation</div></div>
+    <div class="kpi vert"><div class="l" data-aide="gainAnnuel">Gain annuel atteignable</div><div class="v num">${keur(t.g)}</div><div class="d">possession + passation</div></div>
     <div class="kpi ${t.ru ? "rouge" : "vert"}"><div class="l">Références en rupture</div><div class="v num">${t.ru}</div><div class="d">sur la période analysée</div></div>
   </div>
   ${desequilibre.length || pire ? `<div class="note">${desequilibre.length ? `<b>Charge déséquilibrée :</b> ${desequilibre.map(p => esc(p.approvisionneur) + " (" + p.charge + " actions pour " + f0.format(chargeMoy) + " en moyenne)").join(", ")}. Réaffectez des familles ou des fournisseurs. ` : ""}
@@ -467,14 +468,14 @@ function vueDirection() {
   const tauxPossession = parametres.tauxPossession ?? 0.2;
   return `<div class="kpis">
     <div class="kpi"><div class="l">Valeur du stock</div><div class="v num">${keur(s.valeurStockActuel)}</div><div class="d">${rotation ? "rotation " + f1.format(rotation) + " fois/an · " + f0.format(365 / rotation) + " j de couverture" : ""}</div></div>
-    <div class="kpi vert"><div class="l">Trésorerie libérable</div><div class="v num">${keur(s.surstockValeur)}</div><div class="d">surstock à résorber, sans dégrader le service</div></div>
-    <div class="kpi vert"><div class="l">Gain annuel</div><div class="v num">${keur(s.gainAnnuel)}</div><div class="d">coût total ${keur(s.coutTotalActuel)} → ${keur(s.coutTotalCible)}</div></div>
-    <div class="kpi violet"><div class="l">Provision à examiner</div><div class="v num">${keur(s.stockDormantValeur)}</div><div class="d">${s.nbArticlesDormants} articles sans sortie sur la période</div></div>
+    <div class="kpi vert"><div class="l" data-aide="surstock">Trésorerie libérable</div><div class="v num">${keur(s.surstockValeur)}</div><div class="d">surstock à résorber, sans dégrader le service</div></div>
+    <div class="kpi vert"><div class="l" data-aide="gainAnnuel">Gain annuel</div><div class="v num">${keur(s.gainAnnuel)}</div><div class="d">coût total ${keur(s.coutTotalActuel)} → ${keur(s.coutTotalCible)}</div></div>
+    <div class="kpi violet"><div class="l" data-aide="dormant">Provision à examiner</div><div class="v num">${keur(s.stockDormantValeur)}</div><div class="d">${s.nbArticlesDormants} articles sans sortie sur la période</div></div>
     <div class="kpi ${s.tauxServiceObserveGlobal != null && s.tauxServiceObserveGlobal < s.tauxServiceGlobal ? "rouge" : "vert"}"><div class="l">Service obtenu → visé</div><div class="v num">${pct(s.tauxServiceObserveGlobal)}</div><div class="d">cible ${pct(s.tauxServiceGlobal)}</div></div>
   </div>
   <div class="carte"><h2>Ce que coûte le stock, famille par famille</h2>
     <p class="sous">Coût de possession à ${pct(tauxPossession)} par an (capital, stockage, assurance, obsolescence). Couverture = stock / consommation annuelle × 365.</p>
-    <table><thead><tr><th>Famille</th><th class="n">Articles</th><th class="n">Stock</th><th class="n">Couverture</th><th class="n">Coût de possession / an</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Réf. en rupture</th><th class="n">Gain / an</th></tr></thead><tbody>
+    <table><thead><tr><th>Famille</th><th class="n">Articles</th><th class="n">Stock</th><th class="n" data-aide="couverture">Couverture</th><th class="n" data-aide="coutPossession">Coût de possession / an</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Réf. en rupture</th><th class="n">Gain / an</th></tr></thead><tbody>
     ${familles.map(f => `<tr><td><b>${esc(f.famille)}</b></td><td class="n">${f.n}</td><td class="n">${keur(f.stock)}</td><td class="n">${f.conso > 0 ? f0.format(f.stock / f.conso * 365) + " j" : "—"}</td>
       <td class="n">${keur(f.stock * tauxPossession)}</td><td class="n">${keur(f.surstock)}</td><td class="n">${keur(f.dormant)}</td><td class="n">${f.ruptures}</td><td class="n">${keur(f.gain)}</td></tr>`).join("")}
     <tr class="total"><td>Total</td><td class="n">${analyse.articles.length}</td><td class="n">${keur(s.valeurStockActuel)}</td><td class="n">${conso > 0 ? f0.format(s.valeurStockActuel / conso * 365) + " j" : "—"}</td>
