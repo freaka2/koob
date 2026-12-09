@@ -58,7 +58,7 @@ tr.fait td { opacity: .45; text-decoration: line-through; }
 tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--accent-doux); }
 .badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .b-URGENT, .b-GOULOT { background: var(--perte-doux); color: var(--perte); }
-.b-COMMANDER, .b-TENSION { background: var(--alerte-doux); color: var(--alerte); }
+.b-COMMANDER, .b-TENSION, .b-RELANCER { background: var(--alerte-doux); color: var(--alerte); }
 .b-PLANIFIER { background: var(--accent-doux); color: var(--accent); }
 .b-REPORTER, .b-DORMANT { background: var(--dormant-doux); color: var(--dormant); }
 .b-RAS, .b-FLUIDE { background: var(--gain-doux); color: var(--gain); }
@@ -141,7 +141,7 @@ const ROLES = [
   { id: "operateur", titre: "Opérateur", detail: "cartes kanban du poste" },
   { id: "direction", titre: "Direction · contrôle de gestion", detail: "cash, service, provisions" },
 ];
-const LIBELLES = { URGENT: "Urgent", COMMANDER: "Commander", PLANIFIER: "Planifier", REPORTER: "Reporter / annuler", DORMANT: "Ne plus commander", RAS: "Rien à faire" };
+const LIBELLES = { URGENT: "Urgent", RELANCER: "Faire avancer", COMMANDER: "Commander", PLANIFIER: "Planifier", REPORTER: "Reporter / annuler", DORMANT: "Ne plus commander", RAS: "Rien à faire" };
 
 let parametres, appro, atelier, analyse, horizon = 10;
 
@@ -215,6 +215,7 @@ function vueAppro() {
   });
   const groupes = [...parFournisseur.entries()].sort((a, b) => urgence(a[1]) - urgence(b[1]) || b[1].length - a[1].length);
   const reporter = mes.filter(s => s.action === "REPORTER");
+  const relancer = mes.filter(s => s.action === "RELANCER");
   const dormants = mes.filter(s => s.action === "DORMANT");
   const options = appro.portefeuilles.map(x => `<option ${x.approvisionneur === nom ? "selected" : ""}>${esc(x.approvisionneur)}</option>`).join("");
   return `${noteOrganisation()}
@@ -224,14 +225,19 @@ function vueAppro() {
     <button id="btnExportAppro">Exporter les commandes (CSV)</button>
   </div>
   <div class="kpis">
-    <div class="kpi rouge"><div class="l">Urgent</div><div class="v num">${p.nbUrgent}</div><div class="d">sous le stock de sécurité</div></div>
+    <div class="kpi rouge"><div class="l">Urgent</div><div class="v num">${p.nbUrgent}</div><div class="d">sous le stock de sécurité${relancer.length ? ` · ${relancer.length} livraison(s) à faire avancer` : ""}</div></div>
     <div class="kpi orange"><div class="l">À commander aujourd'hui</div><div class="v num">${p.nbCommander}</div><div class="d">${keur(p.valeurACommander)} avec les urgents</div></div>
     <div class="kpi"><div class="l">À planifier sous ${appro.horizonJours} j</div><div class="v num">${p.nbPlanifier}</div><div class="d">à grouper par fournisseur</div></div>
     <div class="kpi violet"><div class="l">À reporter / annuler</div><div class="v num">${p.nbReporter}</div><div class="d">${keur(reporter.reduce((t, s) => t + s.valeurAReporter, 0))} au-delà du maximum</div></div>
     <div class="kpi ${p.tauxServiceObserve != null && p.tauxServiceObserve < p.tauxServiceVise ? "rouge" : "vert"}"><div class="l">Service obtenu / visé</div><div class="v num">${pct(p.tauxServiceObserve)}</div><div class="d">visé ${pct(p.tauxServiceVise)} · ${p.nbArticlesEnRupture} réf. en rupture</div></div>
   </div>
-  <div class="note">koob ne connaît pas les commandes déjà en cours dans l'ERP : vérifiez-les avant de commander.
+  <div class="note">${appro.commandesOuvertesChargees
+      ? "Les commandes déjà en cours dans l'ERP sont comptées : koob ne propose de commander que ce qui manque une fois elles livrées."
+      : "koob ne connaît pas les commandes déjà en cours dans l'ERP : vérifiez-les avant de commander, ou <a href=\"/donnees.html#commandes\">importez-les</a> pour qu'elles soient comptées."}
     Les quantités sont des lots entiers, arrondis au conditionnement. Cochez une ligne quand elle est traitée.</div>
+  ${relancer.length ? `<div class="carte"><h2>Livraisons à faire avancer</h2>
+    <p class="sous">Stock sous la sécurité, mais assez est déjà commandé : relancez le fournisseur plutôt que de passer une nouvelle commande.</p>
+    ${tableSuggestions(relancer, fait, false)}</div>` : ""}
   <div class="carte"><h2>Commandes à passer, regroupées par fournisseur</h2>
     <p class="sous">Les besoins des ${appro.horizonJours} prochains jours ouvrés sont rapprochés de ceux du jour : un seul envoi, moins de frais de port, un fournisseur mieux chargé.</p>
     ${groupes.length ? groupes.map(([f, l]) => blocFournisseur(f, l, fait)).join("") : `<p class="vide">Rien à commander dans l'horizon.</p>`}
@@ -261,11 +267,12 @@ function tableSuggestions(liste, fait, avecReport) {
     <th class="n">${avecReport ? "Au-delà du max" : "Quantité"}</th><th class="n">Valeur</th><th>Date</th><th>Pourquoi</th></tr></thead><tbody>
     ${liste.map(s => `<tr class="${fait[cleFait(s)] ? "fait" : ""}">
       <td><input type="checkbox" class="traite" data-cle="${esc(cleFait(s))}" ${fait[cleFait(s)] ? "checked" : ""} title="Traité"></td>
-      <td><b>${esc(s.code)}</b> <span class="motif">${esc(s.site)}</span><br><span class="motif">${esc(s.designation)}</span></td>
+      <td><b>${esc(s.code)}</b> <span class="motif">${esc(s.site)}</span><br><span class="motif">${esc(s.designation)}</span>
+        ${s.enCommande > 0 ? `<br><a class="motif" href="/echelonnement.html#${encodeURIComponent(s.code + "|" + s.site)}">${qte(s.enCommande)} ${esc(s.unite)} en commande${s.prochaineLivraison ? ", 1ʳᵉ le " + date(s.prochaineLivraison) : ""} →</a>` : ""}</td>
       <td><span class="badge b-${s.action}">${LIBELLES[s.action]}</span></td>
       <td class="n">${qte(s.stock)}</td><td class="n">${qte(s.pointCommande)}</td>
-      <td class="n">${avecReport ? qte(s.quantiteAReporter) : qte(s.quantite)} ${esc(s.unite)}</td>
-      <td class="n">${eur(avecReport ? s.valeurAReporter : s.valeur)}</td>
+      <td class="n">${avecReport ? qte(s.quantiteAReporter) : s.action === "RELANCER" ? qte(s.enCommande) : qte(s.quantite)} ${esc(s.unite)}</td>
+      <td class="n">${s.action === "RELANCER" ? "—" : eur(avecReport ? s.valeurAReporter : s.valeur)}</td>
       <td class="num">${date(s.dateCommande)}</td><td class="motif">${esc(s.motif)}</td></tr>`).join("")}
     </tbody></table>`;
 }

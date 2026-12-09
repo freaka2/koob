@@ -139,8 +139,9 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public ServicePilotage servicePilotage(AnalyserStocks analyse, DepotOrganisation depot) {
-        return new ServicePilotage(analyse, depot);
+    public ServicePilotage servicePilotage(AnalyserStocks analyse, DepotOrganisation depot,
+                                           DepotCommandesOuvertes commandes) {
+        return new ServicePilotage(analyse, depot, commandes);
     }
 
     @Bean
