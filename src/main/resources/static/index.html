@@ -218,6 +218,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
 <script src="/perimetre.js"></script>
+<script src="/visite.js"></script>
 </head>
 <body>
 <header>
@@ -333,7 +334,8 @@ function afficherVide() {
       <h2>Combien d'argent dort dans vos stocks ?</h2>
       <p>Importez une extraction de votre ERP (articles + mouvements de stock) : koob calcule la segmentation ABC/XYZ,
          les paramètres cibles de chaque référence et le surstock à résorber.</p>
-      <button class="primaire" id="btnDemo">▶ Démo : charger l'exemple et présenter</button>
+      <button class="primaire" id="btnVisite">? Visite guidée (2 min)</button>
+      <button id="btnDemo">▶ Charger l'exemple et présenter</button>
       <button id="btnExemple">Charger l'exemple SAP</button>
       &nbsp; <a href="/import.html">Importer mes propres fichiers</a>
     </div>`;
@@ -344,6 +346,7 @@ function afficherVide() {
   };
   $("btnExemple").onclick = e => charger(e.target, demarrer);
   $("btnDemo").onclick = e => charger(e.target, () => { location.href = "/presentation.html"; });
+  $("btnVisite").onclick = e => charger(e.target, () => { window.koobVisite?.lancer(1); demarrer(); });
 }
 
 /* ---------- Rendu principal ---------- */
@@ -363,6 +366,7 @@ function afficherAnalyse() {
   $("contenu").innerHTML = `
     <div class="guide" id="guide">
       <b>Par où commencer ?</b>
+      <button type="button" class="primaire" data-visite style="margin:0;padding:4px 12px;font-size:13px;color:#fff;background:var(--accent);border:0">▶ Visite guidée (2 min)</button>
       <span>① Bougez un curseur de <a href="#" data-aller="sTaux">« Et si… ? »</a></span>
       <span>② Cliquez une case de la <a href="#" data-aller="matrice">matrice ABC/XYZ</a></span>
       <span>③ Ouvrez une référence du <a href="#" data-aller="corpsTop">top 10</a> pour voir sa courbe</span>
@@ -545,7 +549,7 @@ function afficherAnalyse() {
           <option value="surstock">Tri : surstock</option><option value="gain">Tri : gain annuel</option>
           <option value="treso">Tri : trésorerie</option><option value="conso">Tri : valeur consommée</option>
           <option value="code">Tri : code</option></select>
-        <button id="btnExport">Exporter (CSV Excel)</button>
+        <button id="btnExportTout">Exporter (CSV Excel)</button>
         <button id="btnCorrections" class="secondaire" title="Une ligne par paramètre à modifier dans l'ERP, avec le champ SAP">Corrections à saisir dans l'ERP</button>
         <span class="compte num" id="compteTout"></span>
       </div>
@@ -821,8 +825,13 @@ function installerGuide() {
   let masque = false;
   try { masque = localStorage.getItem(cle) === "1"; } catch (_) {}
   $("guide").style.display = masque ? "none" : "flex";
-  $("guideFermer").onclick = () => { $("guide").style.display = "none"; try { localStorage.setItem(cle, "1"); } catch (_) {} };
+  $("guideFermer").onclick = () => {
+    $("guide").style.display = "none";
+    try { localStorage.setItem(cle, "1"); } catch (_) {}
+    window.koobVisite?.boutonEntete();   // la visite reste accessible depuis l'en-tête
+  };
   $("guide").onclick = e => {
+    if (e.target.closest("[data-visite]")) { window.koobVisite?.lancer(1); return; }
     const a = e.target.closest("a[data-aller]"); if (!a) return;
     e.preventDefault();
     if (a.dataset.aller === "parametres") { ouvrirParametres(); return; }
@@ -950,7 +959,7 @@ function installerExplorateur() {
   });
   $("pPrec").onclick = () => { pageTout = Math.max(0, pageTout - 1); afficherTout(); };
   $("pSuiv").onclick = () => { pageTout++; afficherTout(); };
-  $("btnExport").onclick = exporter;
+  $("btnExportTout").onclick = exporter;
   $("corpsTout").onclick = e => { const tr = e.target.closest("tr[data-i]"); if (tr) ouvrirArticle(resultat.articles[+tr.dataset.i]); };
   afficherTout();
 }
