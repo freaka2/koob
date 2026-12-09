@@ -31,6 +31,7 @@
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
 <link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
 </head>
 <body>
 <header>
@@ -69,7 +70,10 @@ function rendre(md) {
     }
     const t = /^(#{1,4})\s+(.*)$/.exec(l);
     if (t) {
-      const n = t[1].length, id = ancre(t[2]);
+      // « ## Titre {#ancre} » : ancre explicite (la note anglaise garde les ancres de la note française).
+      const explicite = /^(.*?)\s*\{#([a-z0-9-]+)\}\s*$/.exec(t[2]);
+      if (explicite) t[2] = explicite[1];
+      const n = t[1].length, id = explicite ? explicite[2] : ancre(t[2]);
       if (n === 2) titres.push(`<li><a href="#${id}">${enLigne(t[2])}</a></li>`);
       html.push(`<h${n} id="${id}">${enLigne(t[2])}</h${n}>`); i++; continue;
     }
@@ -108,7 +112,9 @@ function rendre(md) {
   return html.join("\n");
 }
 
-fetch("/docs/methodologie.md")
+const anglais = window.koobI18n?.langue === "en";
+if (anglais) $("doc").setAttribute("data-sans-traduction", "");
+fetch(anglais ? "/docs/methodologie.en.md" : "/docs/methodologie.md")
   .then(r => { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.text(); })
   .then(md => {
     $("doc").innerHTML = rendre(md);

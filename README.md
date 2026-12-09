@@ -201,6 +201,10 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
   Excel avec toutes les grandeurs intermédiaires. Formules et limites : [`docs/methodologie.md`](docs/methodologie.md).
 - **Petits écrans** (`petit-ecran.css`, chargé en dernier par chaque page) : sur téléphone ou tablette en portrait,
   en-tête compact, menu en bande qui défile, grilles sur une colonne, tableaux larges qui défilent dans leur carte.
+- **Version anglaise (bêta)** : lien « 🌐 English » dans le menu du profil. `i18n.js` traduit les écrans à la volée
+  à partir du dictionnaire `i18n/en.json` (libellés, messages d'erreur du serveur, nombres et dates au format
+  anglais) ; la note de méthode a sa version anglaise (`docs/methodologie.en.md`, mêmes ancres) ; les données du
+  client restent telles quelles. Pour ajouter un libellé : la clé est le texte français, chiffres remplacés par `{#}`.
 - **Pastilles « ? »** à côté des indicateurs (surstock, gain annuel, trésorerie, dormant, α, β, matrice, stock de
   sécurité, couverture…) : la définition en une phrase et un lien vers la section de la note de méthode
   (`aide.js`, glossaire unique pour toutes les pages).

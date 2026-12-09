@@ -207,9 +207,11 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
       <div class="bas"><a data-profil="${TOUT}">Voir tous les écrans, sans parcours</a>
         ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}
         <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a>
+        <a data-langue title="${window.koobI18n?.langue === "en" ? "Afficher koob en français" : "Show koob in English"}">${window.koobI18n?.langue === "en" ? "🌐 Français" : "🌐 English"}</a>
         ${window.koobVersion?.reglage() ?? ""}</div>`;
     bloc.onclick = e => {
       if (e.target.closest("[data-reinitialiser]")) { reinitialiserDemo(); return; }
+      if (e.target.closest("[data-langue]")) { window.koobI18n?.changer(window.koobI18n.langue === "en" ? "fr" : "en"); return; }
       const cible = e.target.closest("[data-profil],[data-fermer]");
       if (!cible) return;
       if (cible.hasAttribute("data-fermer")) { ecrire(CLE_PROFIL, TOUT); bloc.remove(); installer(); return; }
@@ -228,7 +230,7 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
    * Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration, et
    * le choix d'être prévenu des nouvelles versions.
    */
-  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
+  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin", "koob.langue", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
 
   /**
    * Remet la démonstration à zéro, entre deux rendez-vous : le serveur supprime scénarios et décisions et recharge
