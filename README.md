@@ -8,17 +8,29 @@ interrogé comme un cube OLAP.
 
 ## Lancer
 
-Seul **Java 21** (ou plus récent) est nécessaire, par exemple [Temurin](https://adoptium.net) ; pas besoin
-d'installer Maven ni de savoir programmer.
+**Le plus simple : l'application de bureau**, avec son propre Java, sans rien d'autre à installer. Dans la dernière
+[Release](https://github.com/freaka2/koob/releases/latest), télécharger le fichier de son système :
 
-**Sans le code source** : télécharger `koob.jar` depuis la dernière
-[Release](https://github.com/freaka2/koob/releases/latest), puis dans un terminal, dans le dossier du fichier :
+- **Windows** : `koob-windows-x64.zip`. Décompresser, puis double-cliquer sur `koob.exe` dans le dossier `koob`.
+  Pas besoin de droits d'administrateur.
+- **macOS** (Apple Silicon) : `koob-macos-arm64.dmg`. Glisser koob dans Applications. L'application n'est pas
+  signée : au premier lancement, autoriser son ouverture dans Réglages Système › Confidentialité et sécurité ›
+  « Ouvrir quand même ».
+- **Linux** : `koob-linux-x64.deb` (Ubuntu 24.04 et plus récent, Debian 13) ou `koob-linux-x64.tar.gz`
+  (décompresser, puis lancer `koob/bin/koob`).
+
+Une petite fenêtre « koob est lancé » s'ouvre, puis le navigateur affiche koob. Fermer la fenêtre arrête koob.
+Relancer koob quand il tourne déjà rouvre simplement le navigateur. Le journal est dans `~/.koob/koob.log`.
+Pour construire ces applications soi-même : `installateur/construire.sh` (sur le système visé).
+
+**Avec Java 21 déjà installé** : télécharger `koob.jar` depuis la même Release, puis dans un terminal, dans le
+dossier du fichier :
 
 ```
 java -jar koob.jar
 ```
 
-**Depuis le dépôt cloné** : le Maven Wrapper télécharge lui-même la bonne version de Maven au premier lancement.
+**Depuis le dépôt cloné** (Java 21 nécessaire) : le Maven Wrapper télécharge lui-même la bonne version de Maven au premier lancement.
 
 ```
 ./mvnw spring-boot:run        # macOS, Linux

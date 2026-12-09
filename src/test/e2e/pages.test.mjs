@@ -5,7 +5,9 @@
 //   mvn -B package -DskipTests
 //   node --test 'src/test/e2e/*.test.mjs'
 //
-// Variables : KOOB_JAR (chemin du jar, sinon target/koob-*.jar), KOOB_PORT (8181 par défaut).
+// Variables : KOOB_JAR (chemin du jar, sinon target/koob-*.jar), KOOB_PORT (8181 par défaut), KOOB_APPLICATION
+// (exécutable d'une application construite par installateur/construire.sh : les mêmes tests sur son Java embarqué ;
+// ses données vont alors dans ~/.koob, le lanceur ne prenant pas d'option Java).
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -44,8 +46,11 @@ async function attendreServeur() {
 before(async () => {
   dossier = mkdtempSync(join(tmpdir(), "koob-e2e-"));
   // Dossier personnel temporaire : la base et les réglages du test ne touchent pas ceux de l'utilisateur.
-  serveur = spawn("java", [`-Duser.home=${dossier}`, "-jar", jar(), `--server.port=${PORT}`],
-    { stdio: ["ignore", "pipe", "pipe"] });
+  serveur = process.env.KOOB_APPLICATION
+    ? spawn(process.env.KOOB_APPLICATION, [`--server.port=${PORT}`],
+      { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, JDK_JAVA_OPTIONS: `-Duser.home=${dossier}` } })
+    : spawn("java", [`-Duser.home=${dossier}`, "-jar", jar(), `--server.port=${PORT}`],
+      { stdio: ["ignore", "pipe", "pipe"] });
   let journal = "";
   serveur.stdout.on("data", d => { journal += d; });
   serveur.stderr.on("data", d => { journal += d; });
