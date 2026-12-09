@@ -1,12 +1,21 @@
 name: Publication
 
-# Publie une version prête à l'emploi de koob : à chaque étiquette « v* » poussée (ex. git tag v0.1.0 && git push
-# origin v0.1.0), le JAR exécutable est construit, testé, puis joint à une « Release » GitHub. Une personne qui
-# arrive sur le dépôt le télécharge et le lance avec « java -jar koob.jar », sans Maven ni code source.
+# Publie une version prête à l'emploi de koob : le JAR exécutable est construit, testé, puis joint à une « Release »
+# GitHub. Une personne qui arrive sur le dépôt le télécharge et le lance avec « java -jar koob.jar », sans Maven ni
+# code source. Deux façons de déclencher une publication :
+#   - depuis github.com (aussi sur téléphone, dans le navigateur) : Releases › « Draft a new release », saisir une
+#     nouvelle étiquette (ex. v0.1.0) dans « Choose a tag », puis « Publish release » ; koob.jar y est ajouté ;
+#   - en ligne de commande : git tag v0.1.0 && git push origin v0.1.0 ; la Release est alors créée ici.
 
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
+
+# Une Release créée sur github.com peut aussi déclencher l'envoi de son étiquette : une seule publication à la fois.
+concurrency:
+  group: publication-${{ github.ref_name }}
 
 permissions:
   contents: write
@@ -34,6 +43,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Release déjà créée (sur github.com, ou par une exécution précédente) : on y joint (ou remplace) le JAR.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" koob.jar --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" koob.jar --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "koob $GITHUB_REF_NAME" --notes "$(cat <<'NOTES'
           ## Lancer koob
