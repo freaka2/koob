@@ -203,7 +203,7 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
   en-tête compact, menu en bande qui défile, grilles sur une colonne, tableaux larges qui défilent dans leur carte.
 - **Version anglaise (bêta)** : lien « 🌐 English » dans le menu du profil. `i18n.js` traduit les écrans à la volée
   à partir du dictionnaire `i18n/en.json` (libellés, nombres et dates au format anglais) ; les données du client et
-  la note de méthode restent en français. Pour ajouter un libellé : la clé est le texte français, chiffres remplacés
+  la note de méthode restent en français ; les messages d'erreur du serveur sont traduits. Pour ajouter un libellé : la clé est le texte français, chiffres remplacés
   par `{#}`.
 - **Pastilles « ? »** à côté des indicateurs (surstock, gain annuel, trésorerie, dormant, α, β, matrice, stock de
   sécurité, couverture…) : la définition en une phrase et un lien vers la section de la note de méthode
