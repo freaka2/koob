@@ -150,6 +150,7 @@
 .parcours .aide { flex-basis: 100%; color: var(--doux, #5d6470); }
 .parcours .suivant { margin-left: auto; color: var(--accent, #2f5bea); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .parcours button { border: 0; background: transparent; color: var(--doux, #5d6470); font-size: 16px; cursor: pointer; padding: 0 4px; }
+.parcours button.visite { font-size: 13px; font-weight: 600; color: var(--carte, #fff); background: var(--accent, #2f5bea); border-radius: 6px; padding: 3px 10px; }
 .profils { padding: 18px 32px; background: var(--fond, #f4f5f7); border-bottom: 1px solid var(--trait, #e3e6eb); }
 .profils h2 { margin: 0 0 4px; font-size: 17px; }
 .profils p { margin: 0 0 12px; color: var(--doux, #5d6470); font-size: 13px; }
@@ -232,9 +233,11 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
         ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}">${"①②③④⑤⑥⑦⑧"[k]} ${esc(titre)}</a>`).join("")}
         ${suivante ? `<a class="suivant" href="${suivante[1]}">Étape suivante : ${esc(suivante[0])} →</a>`
           : i >= 0 ? `<span class="suivant">Parcours terminé ✓</span>` : ""}
-        <button type="button" title="Replier le parcours">×</button>
+        <button type="button" class="visite" title="Démonstration pas à pas des écrans de ce parcours">▶ Visite guidée</button>
+        <button type="button" class="replier" title="Replier le parcours">×</button>
         ${i >= 0 ? `<div class="aide">${esc(p.etapes[i][2])}</div>` : ""}`;
-      bloc.querySelector("button").onclick = () => { ecrire(CLE_REPLIE, p.id); bloc.remove(); };
+      bloc.querySelector(".replier").onclick = () => { ecrire(CLE_REPLIE, p.id); bloc.remove(); };
+      bloc.querySelector(".visite").onclick = () => window.koobVisite?.lancer(p.id);
     }
     header.after(bloc);
   }
@@ -289,8 +292,17 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     if (!choisi() && location.pathname === "/") basculerChoix(header);
   }
 
+  /** Visites guidées par profil : visite.js doit être là sur chaque écran qu'elles traversent. */
+  function chargerVisite() {
+    if (window.koobVisite || document.querySelector('script[src="/visite.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "/visite.js";
+    document.head.appendChild(s);
+  }
+
   function demarrer() {
     if (document.body.dataset.sansParcours != null) return;
+    chargerVisite();
     style();
     installer();
     viser();

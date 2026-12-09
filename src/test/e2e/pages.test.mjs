@@ -132,10 +132,10 @@ test("la visite guidée se déroule de bout en bout", async () => {
     await suivant();
     await attendreTitre("Passer à l'action");
     await suivant();
-    await attendreTitre("C'est tout : 2 minutes");
+    await attendreTitre("C'est tout");
     // L'étape est gardée pour l'onglet : un rechargement reprend la visite.
     await onglet.reload({ waitUntil: "networkidle" });
-    await attendreTitre("C'est tout : 2 minutes");
+    await attendreTitre("C'est tout");
     await onglet.click(".visite-bulle [data-action=recommencer]");
     await attendreTitre("L'argent qui dort");
     await onglet.click(".visite-bulle [data-action=fermer]");
@@ -145,3 +145,52 @@ test("la visite guidée se déroule de bout en bout", async () => {
     await contexte.close();
   }
 });
+
+// Chaque visite par profil, de bout en bout : chaque étape doit trouver sa zone sur son écran.
+for (const profil of ["direction", "supply", "appro", "logistique", "reseau", "donnees", "consultant"]) {
+  test(`la visite ${profil} trouve chacune de ses étapes`, async () => {
+    const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
+    const onglet = await contexte.newPage();
+    const erreurs = [];
+    onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+    onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+    // Lecture tolérante : la page peut être en train d'en ouvrir une autre.
+    const lire = async () => {
+      try {
+        return await onglet.evaluate(() => ({
+          titre: document.querySelector(".visite-bulle h3")?.textContent,
+          compteur: document.querySelector(".visite-bulle .compteur")?.textContent,
+          eclaire: !!document.querySelector(".visite-halo:not(.sans-cible)"),
+        }));
+      } catch (_) { return {}; }
+    };
+    try {
+      await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+      await onglet.evaluate(() => localStorage.setItem("koob.profil", "tout"));
+      const premiere = await onglet.evaluate(id => {
+        const e = window.koobVisite.VISITES[id].etapes;
+        const x = e.find(x => x.cible !== "#btnExemple");
+        return x.page + (x.vue || "");
+      }, profil);
+      await onglet.goto(`${BASE}${premiere.replace(/(#.*)?$/, `?visite=${profil}$1`)}`, { waitUntil: "networkidle" });
+      const vus = [];
+      for (let n = 0; n < 20; n++) {
+        let etat = {};
+        for (let i = 0; i < 60; i++) {
+          etat = await lire();
+          if (etat.titre && etat.titre !== vus.at(-1) && (etat.eclaire || /terminée/.test(etat.compteur))) break;
+          await onglet.waitForTimeout(250);
+        }
+        assert.ok(etat.titre && etat.titre !== vus.at(-1), `visite ${profil} bloquée après « ${vus.at(-1)} »`);
+        if (/terminée/.test(etat.compteur)) break;
+        assert.ok(etat.eclaire, `visite ${profil} : zone introuvable pour « ${etat.titre} »`);
+        vus.push(etat.titre);
+        await onglet.click(".visite-bulle [data-action=suivant]");
+      }
+      assert.ok(vus.length >= 4, `visite ${profil} trop courte : ${vus.join(", ")}`);
+      assert.deepEqual(erreurs, []);
+    } finally {
+      await contexte.close();
+    }
+  });
+}
