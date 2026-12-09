@@ -236,6 +236,24 @@ test("l'application de bureau prévient d'une nouvelle version, si on le lui dem
   }
 });
 
+test("sur un téléphone, aucune page ne déborde en largeur", async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await contexte.addInitScript(() => localStorage.setItem("koob.profil", "tout"));
+  const onglet = await contexte.newPage();
+  const debordes = [];
+  try {
+    for (const page of PAGES) {
+      await onglet.goto(BASE + "/" + page, { waitUntil: "networkidle" });
+      await onglet.waitForTimeout(300);
+      const largeur = await onglet.evaluate(() => document.documentElement.scrollWidth);
+      if (largeur > 392) debordes.push(`${page} : ${largeur} px`);
+    }
+    assert.deepEqual(debordes, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();
