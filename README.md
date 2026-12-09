@@ -63,8 +63,9 @@ node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwr
   le code du domaine et vérifie que les tests les détectent ; au moins 60 % des mutants doivent l'être (65 % en
   décembre 2026). En local : `./mvnw -B test-compile org.pitest:pitest-maven:mutationCoverage`, rapport dans
   `target/pit-reports/index.html`.
-- **Publication** : pousser une étiquette (`git tag v0.1.0 && git push origin v0.1.0`) construit et teste le JAR,
-  puis le joint à une Release GitHub, prête à télécharger.
+- **Publication** : publier une Release sur github.com (*Releases › Draft a new release*, nouvelle étiquette
+  `v0.1.0` dans *Choose a tag*, *Publish release*), ou pousser une étiquette (`git tag v0.1.0 && git push origin
+  v0.1.0`) : le JAR est construit, testé et joint à la Release, prêt à télécharger.
 - **Dependabot** : mises à jour hebdomadaires des dépendances Maven, de l'image et des actions.
 
 ## Version hébergée
