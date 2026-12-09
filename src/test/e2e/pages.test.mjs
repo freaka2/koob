@@ -98,3 +98,50 @@ test("le tableau de bord affiche l'analyse de l'exemple", async () => {
     await contexte.close();
   }
 });
+
+test("la visite guidée se déroule de bout en bout", async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  const titre = () => onglet.locator(".visite-bulle h3").innerText();
+  const attendreTitre = async attendu => {
+    for (let i = 0; i < 40 && (await titre()) !== attendu; i++) await onglet.waitForTimeout(250);
+    assert.equal(await titre(), attendu);
+  };
+  const suivant = () => onglet.click(".visite-bulle [data-action=suivant]");
+  try {
+    await onglet.goto(BASE + "/?visite", { waitUntil: "networkidle" });
+    await attendreTitre("L'argent qui dort");
+    assert.match(await onglet.locator(".visite-bulle p").innerText(), /€/, "chiffres de l'analyse absents");
+    await suivant();
+    await attendreTitre("Ce que l'on gagne à agir");
+    await suivant();
+    // Étapes « à faire » : la visite avance seule après le geste.
+    await attendreTitre("Où est le surstock ?");
+    await onglet.locator("#matrice .cellule").first().click();
+    await attendreTitre("Les références à traiter");
+    await onglet.locator("#corpsTop tr[data-i]").first().click();
+    await attendreTitre("Une référence à la loupe");
+    await suivant();
+    await attendreTitre("Et si… ?");
+    assert.equal(await onglet.locator("#tiroirArticle.ouvert").count(), 0, "la fiche devait se fermer");
+    await onglet.locator("#sCout").evaluate(e => { e.value = 150; e.dispatchEvent(new Event("change")); });
+    await attendreTitre("Le chiffre a bougé");
+    await suivant();
+    await attendreTitre("Passer à l'action");
+    await suivant();
+    await attendreTitre("C'est tout : 2 minutes");
+    // L'étape est gardée pour l'onglet : un rechargement reprend la visite.
+    await onglet.reload({ waitUntil: "networkidle" });
+    await attendreTitre("C'est tout : 2 minutes");
+    await onglet.click(".visite-bulle [data-action=recommencer]");
+    await attendreTitre("L'argent qui dort");
+    await onglet.click(".visite-bulle [data-action=fermer]");
+    assert.equal(await onglet.locator(".visite-bulle").count(), 0);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});

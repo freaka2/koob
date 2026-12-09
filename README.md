@@ -25,7 +25,9 @@ java -jar koob.jar
 mvnw.cmd spring-boot:run      # Windows
 ```
 
-Puis ouvrir http://127.0.0.1:8080 et cliquer sur « Charger l'exemple SAP ».
+Puis ouvrir http://127.0.0.1:8080 et cliquer sur « Charger l'exemple SAP », ou sur « Visite guidée (2 min) » pour
+une démonstration pas à pas : surstock, matrice ABC/XYZ, fiche d'une référence, « Et si… ? », export vers l'ERP.
+Le lien http://127.0.0.1:8080/?visite lance directement la visite (pratique à envoyer avant un rendez-vous).
 Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios
 et décisions dans `~/.koob/mappings`, `~/.koob/scenarios` et `~/.koob/decisions` (un fichier JSON par objet) ;
 rien ne quitte le poste.
