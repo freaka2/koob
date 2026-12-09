@@ -49,16 +49,32 @@ public class AccesControleur {
     public record DemandeEspace(String code) {
     }
 
+    /**
+     * Espace tel que la page le voit. {@code demonstration} est écrit explicitement : Jackson ne sérialise que les
+     * composants d'un record, pas ses autres méthodes.
+     */
+    public record VueEspace(String id, String codeId, Instant creeLe, Instant expireLe, Instant dernierAcces,
+                            int importMaxMo, boolean demonstration) {
+        static VueEspace de(Espace e) {
+            return new VueEspace(e.id(), e.codeId(), e.creeLe(), e.expireLe(), e.dernierAcces(), e.importMaxMo(),
+                    e.demonstration());
+        }
+    }
+
+    public record VueEspaceCree(String jeton, VueEspace espace) {
+    }
+
     @PostMapping("/api/espaces")
     @ResponseStatus(HttpStatus.CREATED)
-    public EspaceCree creerEspace(@RequestBody(required = false) DemandeEspace demande) {
-        return acces.creerEspace(demande == null ? null : demande.code());
+    public VueEspaceCree creerEspace(@RequestBody(required = false) DemandeEspace demande) {
+        EspaceCree cree = acces.creerEspace(demande == null ? null : demande.code());
+        return new VueEspaceCree(cree.jeton(), VueEspace.de(cree.espace()));
     }
 
     /** L'espace de la requête, ouvert par {@link FiltreAcces}. */
     @GetMapping("/api/espace")
-    public Espace monEspace(@RequestAttribute(FiltreAcces.ATTRIBUT_ESPACE) Espace espace) {
-        return espace;
+    public VueEspace monEspace(@RequestAttribute(FiltreAcces.ATTRIBUT_ESPACE) Espace espace) {
+        return VueEspace.de(espace);
     }
 
     @DeleteMapping("/api/espace")
