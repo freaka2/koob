@@ -21,6 +21,10 @@ interrogé comme un cube OLAP.
 
 Une petite fenêtre « koob est lancé » s'ouvre, puis le navigateur affiche koob. Fermer la fenêtre arrête koob.
 Relancer koob quand il tourne déjà rouvre simplement le navigateur. Le journal est dans `~/.koob/koob.log`.
+Pour être prévenu des nouvelles versions, cochez « Prévenir des nouvelles versions » dans le menu des profils :
+koob demande alors à GitHub, au plus une fois par jour, le numéro de la dernière version (aucune de vos données
+n'est envoyée) et affiche un bandeau avec le lien de téléchargement. Rien n'est demandé tant que la case n'est pas
+cochée.
 Pour construire ces applications soi-même : `installateur/construire.sh` (sur le système visé). L'icône (des cartons en cube sur une palette, la couche du dessus soulevée comme une coupe du cube OLAP) est dessinée par `installateur/icone/generer.py`, qui en tire aussi les formats de chaque système et l'icône des pages.
 
 **Avec Java 21 déjà installé** : télécharger `koob.jar` depuis la même Release, puis dans un terminal, dans le
@@ -239,6 +243,8 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
 | GET | `/api/historique` | indicateurs clés de chaque extraction importée, du plus ancien au plus récent |
 | DELETE | `/api/historique` | vide l'historique des imports |
+| GET | `/api/version` | version installée (application de bureau), sans rien demander à l'extérieur |
+| POST | `/api/version/verifier` | compare à la dernière version publiée sur GitHub (sur demande de l'utilisateur) |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` |

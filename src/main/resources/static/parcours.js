@@ -164,7 +164,7 @@
 .profils .grille b { display: block; font-size: 14px; }
 .profils .grille span { display: block; color: var(--doux, #5d6470); font-size: 12px; margin-top: 2px; }
 .profils .grille i { display: block; color: var(--accent, #2f5bea); font-size: 12px; font-style: normal; margin-top: 6px; }
-.profils .bas { display: flex; gap: 14px; margin-top: 10px; font-size: 13px; }
+.profils .bas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; }
 .profils .bas a { color: var(--accent, #2f5bea); cursor: pointer; }
 section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px); }
 .cible-parcours { outline: 3px solid var(--accent, #2f5bea); outline-offset: 4px; border-radius: 6px; transition: outline-color 1.5s; }
@@ -206,7 +206,8 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
         <b>${esc(p.titre)}</b><span>${esc(p.detail)}</span><i>${esc(p.question)}</i></button>`).join("")}</div>
       <div class="bas"><a data-profil="${TOUT}">Voir tous les écrans, sans parcours</a>
         ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}
-        <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a></div>`;
+        <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a>
+        ${window.koobVersion?.reglage() ?? ""}</div>`;
     bloc.onclick = e => {
       if (e.target.closest("[data-reinitialiser]")) { reinitialiserDemo(); return; }
       const cible = e.target.closest("[data-profil],[data-fermer]");
@@ -223,8 +224,11 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     (document.querySelector(".parcours") || header).after(bloc);
   }
 
-  /** Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration. */
-  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin"];
+  /**
+   * Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration, et
+   * le choix d'être prévenu des nouvelles versions.
+   */
+  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
 
   /**
    * Remet la démonstration à zéro, entre deux rendez-vous : le serveur supprime scénarios et décisions et recharge
@@ -334,9 +338,18 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     document.head.appendChild(s);
   }
 
+  /** Nouvelle version disponible (application de bureau) : version.js, sur chaque écran du parcours. */
+  function chargerVersion() {
+    if (window.koobVersion || document.querySelector('script[src="/version.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "/version.js";
+    document.head.appendChild(s);
+  }
+
   function demarrer() {
     if (document.body.dataset.sansParcours != null) return;
     chargerVisite();
+    chargerVersion();
     style();
     installer();
     viser();
