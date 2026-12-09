@@ -9,6 +9,7 @@ import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
 import com.koob.domaine.port.entrant.GererScenarios;
 import com.koob.domaine.port.entrant.PiloterDecisions;
+import com.koob.domaine.port.entrant.SuivreHistorique;
 import com.koob.domaine.modele.decision.Decision;
 import com.koob.domaine.modele.scenario.Scenario;
 import org.springframework.core.io.ClassPathResource;
@@ -42,10 +43,12 @@ public class ImportControleur {
     private final GererOrganisation organisation;
     private final GererScenarios scenarios;
     private final PiloterDecisions decisions;
+    private final SuivreHistorique historique;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
                             ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
-                            GererScenarios scenarios, PiloterDecisions decisions) {
+                            GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique) {
+        this.historique = historique;
         this.scenarios = scenarios;
         this.decisions = decisions;
         this.organisation = organisation;
@@ -59,11 +62,14 @@ public class ImportControleur {
     public ResumeImport importer(@RequestParam("mapping") String idMapping,
                                  @RequestPart("articles") MultipartFile articles,
                                  @RequestPart("mouvements") MultipartFile mouvements) throws IOException {
+        ResumeImport resume;
         try (InputStream a = articles.getInputStream(); InputStream m = mouvements.getInputStream()) {
-            return importerExtraction.importer(idMapping, List.of(
+            resume = importerExtraction.importer(idMapping, List.of(
                     new FichierExtraction(NatureFichier.ARTICLES, articles.getOriginalFilename(), a),
                     new FichierExtraction(NatureFichier.MOUVEMENTS, mouvements.getOriginalFilename(), m)));
         }
+        historique.photographier();
+        return resume;
     }
 
     /** Charge le jeu SAP d'exemple fourni avec koob, pour découvrir l'outil sans extraction réelle. */
@@ -91,12 +97,14 @@ public class ImportControleur {
             organisation.importerPostes(new FichierExtraction(NatureFichier.ORGANISATION, "postes.csv", p));
             organisation.importerAffectations(new FichierExtraction(NatureFichier.ORGANISATION, "affectations.csv", f));
         }
+        historique.photographier();
         return resume;
     }
 
     /**
      * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios et les décisions, puis recharge
-     * l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation). Les mappings sont gardés.
+     * l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation) avec un historique neuf. Les
+     * mappings sont gardés.
      */
     @PostMapping("/exemple/reinitialiser")
     public ResumeImport reinitialiserDemonstration() throws IOException {
@@ -106,6 +114,7 @@ public class ImportControleur {
         for (Scenario scenario : scenarios.lister()) {
             scenarios.supprimer(scenario.id());
         }
+        historique.effacer();
         return importerExemple();
     }
 }

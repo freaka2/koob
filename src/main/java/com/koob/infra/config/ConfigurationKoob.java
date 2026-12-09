@@ -3,6 +3,7 @@ package com.koob.infra.config;
 import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.sortant.DepotDecisions;
+import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotOrganisation;
@@ -11,6 +12,7 @@ import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
+import com.koob.domaine.service.ServiceHistorique;
 import com.koob.domaine.service.ServiceQualite;
 import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
@@ -29,6 +31,7 @@ import com.koob.infra.duckdb.StockageCube;
 import com.koob.infra.hebergement.DepotsRoutes;
 import com.koob.infra.extraction.LecteurTableauTexte;
 import com.koob.infra.json.DepotDecisionsJson;
+import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
 import org.springframework.beans.factory.annotation.Value;
@@ -180,6 +183,18 @@ public class ConfigurationKoob {
     public ServiceDecisions serviceDecisions(DepotDecisions depot, DepotScenarios scenarios, DepotMappings mappings,
                                              AnalyserStocks analyse, EntrepotCube entrepot, Clock horloge) {
         return new ServiceDecisions(depot, scenarios, mappings, analyse, entrepot, horloge);
+    }
+
+    @Bean
+    public DepotHistorique depotHistorique(JsonMapper json, @Value("${koob.historique.repertoire}") Path repertoire,
+                                           @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Historique() : new DepotHistoriqueJson(json, repertoire);
+    }
+
+    @Bean
+    public ServiceHistorique serviceHistorique(DepotHistorique depot, EntrepotCube entrepot, AnalyserStocks analyse,
+                                               ServiceQualite qualite, Clock horloge) {
+        return new ServiceHistorique(depot, entrepot, analyse, qualite, horloge);
     }
 
     private static void creerRepertoireSiFichier(String url) {

@@ -29,7 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** De bout en bout : jeu SAP d'exemple → mapping prédéfini → domaine → DuckDB → cube. */
 @SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
         "koob.organisation.fichier=target/test-organisation.json",
-        "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions"})
+        "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions",
+        "koob.historique.repertoire=target/test-historique"})
 class KoobApplicationTest {
 
     @Autowired
@@ -55,6 +56,9 @@ class KoobApplicationTest {
 
     @Autowired
     com.koob.api.rest.QualiteControleur qualite;
+
+    @Autowired
+    com.koob.api.rest.HistoriqueControleur historique;
 
     @Test
     void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
@@ -143,6 +147,12 @@ class KoobApplicationTest {
         assertThat(resume.nbArticles()).isEqualTo(180);
         assertThat(scenarios.lister()).isEmpty();
         assertThat(decisions.lister()).isEmpty();
+        // L'historique repart de l'exemple seul, quelle que soit la date de l'import précédent
+        assertThat(historique.lister()).singleElement().satisfies(point -> {
+            assertThat(point.nbArticles()).isEqualTo(180);
+            assertThat(point.valeurStock()).isPositive();
+            assertThat(point.scoreQualite()).isEqualTo(92);
+        });
     }
 
     @Test

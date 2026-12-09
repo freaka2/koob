@@ -217,7 +217,10 @@ conservé d'un import à l'autre, chargé depuis « Données & mappings » puis 
 - **Cariste** : tournées par poste, goulot en premier, prélèvements dans l'ordre des allées, alertes de stock magasin.
 - **Opérateur** : cartes kanban imprimables (deux par article).
 - **Direction · contrôle de gestion** : valeur, rotation et couverture, trésorerie libérable, gain annuel,
-  coût de possession par famille, stock dormant à examiner pour dépréciation.
+  coût de possession par famille, stock dormant à examiner pour dépréciation. **Évolution d'un import à l'autre** :
+  chaque import photographie la valeur du stock, le surstock, le dormant, le service obtenu et la note de qualité
+  (réglages par défaut, pour rester comparables) ; réimporter la même extraction met son point à jour
+  (`~/.koob/historique`).
 
 **Échelonnement des commandes ouvertes** (`/echelonnement.html`) : avec l'extraction des commandes d'achat non
 soldées (SAP ME2M / ME2N, EKPO / EKET), chaque échéance est replacée au jour où le stock projeté atteindrait la
@@ -232,8 +235,10 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 |---|---|---|
 | POST | `/api/imports` | multipart `mapping` + `articles` + `mouvements` ; remplace le jeu de données |
 | POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni |
-| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios et décisions, recharge l'exemple |
+| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions et historique, recharge l'exemple |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
+| GET | `/api/historique` | indicateurs clés de chaque extraction importée, du plus ancien au plus récent |
+| DELETE | `/api/historique` | vide l'historique des imports |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` |

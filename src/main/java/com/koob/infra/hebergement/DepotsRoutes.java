@@ -14,6 +14,8 @@ import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.modele.organisation.Organisation;
 import com.koob.domaine.modele.scenario.Scenario;
 import com.koob.domaine.port.sortant.DepotDecisions;
+import com.koob.domaine.port.sortant.DepotHistorique;
+import com.koob.domaine.modele.historique.PointHistorique;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotOrganisation;
 import com.koob.domaine.port.sortant.DepotScenarios;
@@ -82,6 +84,16 @@ public final class DepotsRoutes {
         @Override public List<Decision> lister() { return d().lister(); }
         @Override public Optional<Decision> obtenir(String id) { return d().obtenir(id); }
         @Override public void enregistrer(Decision decision) { d().enregistrer(decision); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Historique implements DepotHistorique {
+        private static DepotHistorique d() {
+            return EspaceCourant.exiger().historique();
+        }
+
+        @Override public List<PointHistorique> lister() { return d().lister(); }
+        @Override public void enregistrer(PointHistorique point) { d().enregistrer(point); }
         @Override public void supprimer(String id) { d().supprimer(id); }
     }
 

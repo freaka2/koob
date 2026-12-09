@@ -158,6 +158,13 @@ final class Doublures {
         }
     }
 
+    static final class Historique extends DepotMemoire<com.koob.domaine.modele.historique.PointHistorique>
+            implements com.koob.domaine.port.sortant.DepotHistorique {
+        Historique() {
+            super(com.koob.domaine.modele.historique.PointHistorique::id);
+        }
+    }
+
     static final class Entrepot implements EntrepotCube {
         List<Article> articles = new ArrayList<>();
         List<MouvementStock> mouvements = new ArrayList<>();

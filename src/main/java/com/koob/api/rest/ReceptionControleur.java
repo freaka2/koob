@@ -6,6 +6,7 @@ import com.koob.domaine.modele.appro.ApercuReceptions;
 import com.koob.domaine.modele.appro.ChampReception;
 import com.koob.domaine.modele.appro.ResumeReceptions;
 import com.koob.domaine.port.entrant.ImporterReceptions;
+import com.koob.domaine.port.entrant.SuivreHistorique;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,9 +29,11 @@ import java.util.Map;
 public class ReceptionControleur {
 
     private final ImporterReceptions importerReceptions;
+    private final SuivreHistorique historique;
 
-    public ReceptionControleur(ImporterReceptions importerReceptions) {
+    public ReceptionControleur(ImporterReceptions importerReceptions, SuivreHistorique historique) {
         this.importerReceptions = importerReceptions;
+        this.historique = historique;
     }
 
     public record Champ(ChampReception code, String libelle, boolean obligatoire, List<String> synonymes) {
@@ -64,9 +67,13 @@ public class ReceptionControleur {
                 colonnes.put(champ, colonne);
             }
         }
+        ResumeReceptions resume;
         try (InputStream contenu = fichier.getInputStream()) {
-            return importerReceptions.importer(
+            resume = importerReceptions.importer(
                     new FichierExtraction(NatureFichier.RECEPTIONS, fichier.getOriginalFilename(), contenu), colonnes);
         }
+        // Les délais réels changent les cibles : le point de l'extraction en cours est mis à jour
+        historique.photographier();
+        return resume;
     }
 }

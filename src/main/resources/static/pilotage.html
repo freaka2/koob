@@ -50,6 +50,16 @@ h2 { font-size: 17px; margin: 0 0 4px; } h3 { font-size: 14px; margin: 0 0 8px; 
 .barre-outils { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .kpi { background: var(--carte); border: 1px solid var(--trait); border-radius: 12px; padding: 12px 14px; }
+.evolutions { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 4px 0 14px; }
+.evolution { border: 1px solid var(--trait); border-radius: 10px; padding: 10px 12px; }
+.evolution .l { color: var(--doux); font-size: 12.5px; }
+.evolution .v { font-size: 20px; font-weight: 700; }
+.evolution .ecart { font-size: 12.5px; color: var(--doux); }
+.evolution .ecart.mieux { color: var(--gain); }
+.evolution .ecart.pire { color: var(--perte); }
+.evolution svg { display: block; width: 100%; height: 40px; margin-top: 6px; overflow: visible; }
+.evolution svg polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.evolution svg path.dernier { stroke: var(--accent); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .kpi .l { color: var(--doux); font-size: 12.5px; } .kpi .v { font-size: 24px; font-weight: 750; letter-spacing: -.4px; } .kpi .d { color: var(--doux); font-size: 12px; }
 .kpi.rouge .v { color: var(--perte); } .kpi.vert .v { color: var(--gain); } .kpi.orange .v { color: var(--alerte); } .kpi.violet .v { color: var(--dormant); }
 table { border-collapse: collapse; width: 100%; }
@@ -127,6 +137,7 @@ tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--acce
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+let historique = [];
 const CLE_PARAMS = "koob.parametres", CLE_MOI = "koob.approvisionneur", CLE_FAIT = "koob.suggestionsTraitees";
 const f0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const f1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -168,6 +179,7 @@ async function charger() {
     post("/api/pilotage/appro?horizon=" + horizon, parametres),
     post("/api/pilotage/atelier", parametres),
     post("/api/analyse", parametres)]);
+  historique = await api("/api/historique").catch(() => []);
   $("periode").textContent = "Données au " + new Date(appro.dateDonnees + "T00:00:00").toLocaleDateString("fr-FR");
 }
 
@@ -473,6 +485,7 @@ function vueDirection() {
     <div class="kpi violet"><div class="l" data-aide="dormant">Provision à examiner</div><div class="v num">${keur(s.stockDormantValeur)}</div><div class="d">${s.nbArticlesDormants} articles sans sortie sur la période</div></div>
     <div class="kpi ${s.tauxServiceObserveGlobal != null && s.tauxServiceObserveGlobal < s.tauxServiceGlobal ? "rouge" : "vert"}"><div class="l">Service obtenu → visé</div><div class="v num">${pct(s.tauxServiceObserveGlobal)}</div><div class="d">cible ${pct(s.tauxServiceGlobal)}</div></div>
   </div>
+  ${vueEvolution()}
   <div class="carte"><h2>Ce que coûte le stock, famille par famille</h2>
     <p class="sous">Coût de possession à ${pct(tauxPossession)} par an (capital, stockage, assurance, obsolescence). Couverture = stock / consommation annuelle × 365.</p>
     <table><thead><tr><th>Famille</th><th class="n">Articles</th><th class="n">Stock</th><th class="n" data-aide="couverture">Couverture</th><th class="n" data-aide="coutPossession">Coût de possession / an</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Réf. en rupture</th><th class="n">Gain / an</th></tr></thead><tbody>
@@ -488,6 +501,54 @@ function vueDirection() {
     <li><b>Contrôle de gestion :</b> ${keur(s.stockDormantValeur)} sans mouvement sur la période justifient un examen de dépréciation ; le coût de possession pris en compte est de ${pct(tauxPossession)}, à aligner sur votre coût du capital.</li>
     <li><b>Organisation :</b> ${appro.portefeuilles.length} portefeuille(s), ${appro.suggestions.filter(x => x.action === "URGENT").length} urgence(s) aujourd'hui. <a href="#manager">Voir les portefeuilles</a>.</li>
   </ul></div>`;
+}
+
+// Indicateurs suivis d'un import à l'autre ; « baisse » : une baisse est un progrès.
+const SUIVIS = [
+  { cle: "valeurStock", titre: "Valeur du stock", format: v => keur(v), baisse: true },
+  { cle: "surstockValeur", titre: "Surstock", format: v => keur(v), baisse: true },
+  { cle: "stockDormantValeur", titre: "Stock dormant", format: v => keur(v), baisse: true },
+  { cle: "tauxServiceObserve", titre: "Service obtenu", format: v => pct(v), baisse: false },
+  { cle: "scoreQualite", titre: "Qualité des données", format: v => v == null ? "—" : v + " %", baisse: false }];
+
+function courbe(valeurs) {
+  const points = valeurs.map((v, i) => [i, v]).filter(([, v]) => v != null);
+  if (points.length < 2) return "";
+  const min = Math.min(...points.map(p => p[1])), max = Math.max(...points.map(p => p[1]));
+  const n = valeurs.length - 1, ech = max > min ? max - min : 1;
+  const xy = ([i, v]) => [i / n * 100, 36 - (v - min) / ech * 32];
+  const [dx, dy] = xy(points.at(-1));
+  return `<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points.map(p => xy(p).join(",")).join(" ")}"/>
+    <path class="dernier" d="M${dx} ${dy}h0"/></svg>`;
+}
+
+function ecart(suivi, avant, apres) {
+  if (avant == null || apres == null) return `<div class="ecart">—</div>`;
+  const d = apres - avant;
+  if (Math.abs(d) < 1e-9) return `<div class="ecart">stable</div>`;
+  const mieux = (d < 0) === suivi.baisse;
+  const texte = suivi.cle === "scoreQualite" ? (d > 0 ? "+" : "−") + Math.abs(d) + " pts"
+    : suivi.cle === "tauxServiceObserve" ? (d > 0 ? "+" : "−") + f1.format(Math.abs(d) * 100) + " pts"
+    : (d > 0 ? "+" : "−") + keur(Math.abs(d));
+  return `<div class="ecart ${mieux ? "mieux" : "pire"}">${texte} depuis l'import précédent</div>`;
+}
+
+const jourFr = d => new Date(d + "T00:00:00").toLocaleDateString("fr-FR");
+
+function vueEvolution() {
+  const h = historique;
+  if (!h.length) return "";
+  const dernier = h.at(-1), precedent = h.at(-2);
+  const intro = h.length === 1
+    ? `Un seul import pour l'instant (${jourFr(dernier.du)} → ${jourFr(dernier.au)}). Réimportez une extraction plus récente le mois prochain : chaque import ajoute un point et montre si le stock baisse vraiment.`
+    : `${h.length} imports suivis. Indicateurs calculés avec les réglages par défaut, pour rester comparables quels que soient les réglages du moment.`;
+  return `<div class="carte" id="evolution"><h2>Évolution d'un import à l'autre</h2><p class="sous">${intro}</p>
+    <div class="evolutions">${SUIVIS.map(x => `<div class="evolution"><div class="l">${x.titre}</div><div class="v num">${x.format(dernier[x.cle])}</div>
+      ${precedent ? ecart(x, precedent[x.cle], dernier[x.cle]) : ""}${courbe(h.map(p => p[x.cle]))}</div>`).join("")}</div>
+    ${h.length > 1 ? `<table><thead><tr><th>Période</th><th class="n">Articles</th><th class="n">Stock</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Service obtenu</th><th class="n">Qualité</th><th>Importé le</th></tr></thead><tbody>
+      ${h.slice().reverse().map(p => `<tr><td>${jourFr(p.du)} → ${jourFr(p.au)}</td><td class="n">${f0.format(p.nbArticles)}</td><td class="n">${keur(p.valeurStock)}</td><td class="n">${keur(p.surstockValeur)}</td>
+        <td class="n">${keur(p.stockDormantValeur)}</td><td class="n">${pct(p.tauxServiceObserve)}</td><td class="n">${p.scoreQualite} %</td><td>${new Date(p.importeLe).toLocaleDateString("fr-FR")}</td></tr>`).join("")}
+    </tbody></table>` : ""}</div>`;
 }
 
 window.addEventListener("hashchange", afficher);
