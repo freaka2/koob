@@ -104,6 +104,24 @@ test("le tableau de bord affiche l'analyse de l'exemple", async () => {
   }
 });
 
+test("la note de qualité de l'exemple s'affiche et s'exporte", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/qualite.html", { waitUntil: "networkidle" });
+    assert.match(await onglet.locator("#note").innerText(), /\d+ %[\s\S]*Données fiables/);
+    assert.ok(await onglet.locator(".controle").count() > 0, "aucun contrôle affiché");
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    assert.equal(telechargement.suggestedFilename(), "koob-qualite-donnees.csv");
+    // Rappel en tête du tableau de bord, qui renvoie à la note.
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    await onglet.locator("#bandeauQualite").waitFor();
+    assert.equal(await onglet.locator("#bandeauQualite").getAttribute("href"), "/qualite.html");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

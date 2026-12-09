@@ -11,6 +11,7 @@ import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
+import com.koob.domaine.service.ServiceQualite;
 import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
@@ -109,6 +110,11 @@ public class ConfigurationKoob {
     @Bean
     public ServiceAnalyse serviceAnalyse(EntrepotCube entrepot, DepotReceptions receptions) {
         return new ServiceAnalyse(entrepot, receptions);
+    }
+
+    @Bean
+    public ServiceQualite serviceQualite(EntrepotCube entrepot) {
+        return new ServiceQualite(entrepot);
     }
 
     @Bean

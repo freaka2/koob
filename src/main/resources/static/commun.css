@@ -18,11 +18,11 @@
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
 a { color: var(--accent); }
 .num { font-variant-numeric: tabular-nums; }
-header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
 header .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
 header .logo span { color: var(--accent); }
 header nav { display: flex; gap: 4px; flex-wrap: wrap; }
-header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
 header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
 header .droite { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--doux); }
 button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; text-decoration: none; display: inline-block; }

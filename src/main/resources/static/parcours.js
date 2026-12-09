@@ -76,10 +76,11 @@
     {
       id: "donnees", titre: "Référent données", detail: "extractions ERP, mappings, contrôles",
       question: "Comment alimenter koob avec les données de l'ERP, et les vérifier ?",
-      menu: [["Importer", "/import.html"], ["Réceptions", "/donnees.html#receptions"], ["Commandes ouvertes", "/donnees.html#commandes"], ["Organisation", "/donnees.html#organisation"],
+      menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Réceptions", "/donnees.html#receptions"], ["Commandes ouvertes", "/donnees.html#commandes"], ["Organisation", "/donnees.html#organisation"],
         ["Mappings", "/donnees.html#mappings"], ["Cube", "/donnees.html#cube"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Importer articles et mouvements", "/import.html", "Déposez les extractions, associez les colonnes, importez."],
+        ["Lire la note de qualité", "/qualite.html", "Prix, stocks, délais, cohérence des mouvements : ce qu'il faut corriger dans l'ERP."],
         ["Ajouter les réceptions d'achat", "/donnees.html#receptions", "Pour mesurer les délais réels des fournisseurs."],
         ["Ajouter les commandes ouvertes", "/donnees.html#commandes", "Pour rééchelonner les commandes en cours."],
         ["Charger l'organisation", "/donnees.html#organisation", "Portefeuilles des approvisionneurs et postes de travail."],
@@ -90,11 +91,12 @@
     {
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
-      menu: [["Importer", "/import.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
+      menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
         ["Réseau", "/reseau.html"], ["Plan d'actions", "/decisions.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],
+        ["Noter la qualité des données", "/qualite.html", "Anomalies qui faussent les chiffres, et liste à corriger dans l'ERP du client."],
         ["Contrôler les données", "/donnees.html#cube", "Totaux par site, type et mois, à rapprocher de l'ERP avec le client."],
         ["Poser le diagnostic", "/#matrice", "Surstock, dormants et ruptures, segment par segment (matrice ABC/XYZ)."],
         ["Mesurer les fournisseurs", "/#fournisseurs", "Retards et délais réels : souvent la vraie cause du surstock."],
@@ -106,7 +108,8 @@
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
-    ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Données & mappings", "/donnees.html"],
+    ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
+    ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];
 
   const lire = cle => { try { return localStorage.getItem(cle); } catch (_) { return null; } };
