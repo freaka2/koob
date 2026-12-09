@@ -6,12 +6,15 @@ import com.koob.domaine.port.sortant.DepotDecisions;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotOrganisation;
+import com.koob.domaine.port.sortant.DepotCommandesOuvertes;
 import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
+import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
+import com.koob.domaine.service.ServiceEchelonnement;
 import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
 import com.koob.domaine.service.ServiceOrganisation;
@@ -111,6 +114,17 @@ public class ConfigurationKoob {
     @Bean
     public ServiceReceptions serviceReceptions(LecteurTableau lecteur, EntrepotCube entrepot, DepotReceptions receptions) {
         return new ServiceReceptions(lecteur, entrepot, receptions);
+    }
+
+    @Bean
+    public ServiceCommandesOuvertes serviceCommandesOuvertes(LecteurTableau lecteur, EntrepotCube entrepot,
+                                                             DepotCommandesOuvertes commandes) {
+        return new ServiceCommandesOuvertes(lecteur, entrepot, commandes);
+    }
+
+    @Bean
+    public ServiceEchelonnement serviceEchelonnement(ServiceAnalyse analyse, DepotCommandesOuvertes commandes) {
+        return new ServiceEchelonnement(analyse, commandes);
     }
 
     @Bean

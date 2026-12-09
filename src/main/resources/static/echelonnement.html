@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Échelonnement des commandes</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+.barre { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.barre label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.barre label.coche { flex-direction: row; align-items: center; gap: 6px; color: var(--texte); padding-bottom: 6px; }
+.barre input[type=number] { width: 76px; }
+.barre input, .barre select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.barre .espace { flex: 1; }
+.act { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; margin: 1px 2px 1px 0; }
+.act.FIGEE { background: var(--fond); color: var(--doux); }
+.act.GARDER { background: var(--gain-doux); color: var(--gain); }
+.act.AVANCER { background: var(--perte-doux); color: var(--perte); }
+.act.DECALER { background: var(--accent-doux); color: var(--accent); }
+.act.REDUIRE { background: var(--alerte-doux); color: var(--alerte); }
+.act.ANNULER { background: #f1ecff; color: var(--dormant); }
+@media (prefers-color-scheme: dark) { .act.ANNULER { background: #2a2342; } }
+.conseil { color: var(--doux); font-size: 12.5px; max-width: 420px; min-width: 240px; }
+td.ref { min-width: 200px; }
+.fleche { color: var(--doux); }
+.courbe { width: 100%; height: 260px; display: block; }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--doux); margin: 4px 0 14px; }
+.legende i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+table.echeances input { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); }
+table.echeances input[type=number] { width: 96px; text-align: right; }
+table.echeances tr.modifiee td { background: color-mix(in srgb, var(--accent-doux) 55%, transparent); }
+table.echeances .motif { color: var(--doux); font-size: 12px; max-width: 280px; }
+.compare { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 16px; }
+.compare div { background: var(--fond); border-radius: 10px; padding: 10px 12px; }
+.compare small { color: var(--doux); display: block; font-size: 11.5px; }
+.compare b { font-size: 16px; }
+.barre-tiroir { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+@media (max-width: 900px) { .compare { grid-template-columns: 1fr 1fr; } }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <div class="droite"><span class="num" id="periode"></span></div>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Échelonnement des commandes ouvertes</h2>
+      <p class="sous" style="margin:0">Pour chaque référence, koob projette le stock jour par jour avec les échéances en cours, puis place
+        chacune le jour où le stock atteindrait la sécurité sans elle, dans la limite du stock maximum cible.</p></div>
+  </div>
+  <div class="barre" id="options">
+    <label>Zone figée <span><input type="number" id="joursFiges" min="0" max="120"> j. ouvrés</span></label>
+    <label>Tolérance <span><input type="number" id="toleranceJours" min="0" max="40"> j. ouvrés</span></label>
+    <label>Horizon <span><input type="number" id="horizonJours" min="20" max="520" step="20"> j. ouvrés</span></label>
+    <label class="coche"><input type="checkbox" id="reduire"> Réduire les quantités</label>
+    <label class="coche"><input type="checkbox" id="annuler"> Annuler sans besoin</label>
+    <button class="primaire" id="recalculer">Recalculer</button>
+    <span class="espace"></span>
+    <button id="exporter">Exporter les modifications (CSV)</button>
+  </div>
+  <div id="contenu"><div class="chargement">Projection des commandes ouvertes…</div></div>
+</main>
+
+<div class="voile" id="voile"></div>
+<aside class="tiroir" id="tiroir" aria-label="Détail de la référence"></aside>
+
+<script src="/commun.js"></script>
+<script>
+const CLE_OPTIONS = "koob.optionsEchelonnement";
+const LIBELLES = { FIGEE: "Figée", GARDER: "Garder", AVANCER: "Avancer", DECALER: "Décaler", REDUIRE: "Réduire", ANNULER: "Annuler" };
+const DEFAUT = { joursFiges: 5, toleranceJours: 2, reduire: true, annuler: true, horizonJours: 260 };
+let parametres, reglages, plan, detail, ajustements = {};
+let filtre = { texte: "", fournisseur: "", seulementARevoir: true };
+
+const lireOptions = () => { try { return { ...DEFAUT, ...JSON.parse(localStorage.getItem(CLE_OPTIONS) || "{}") }; } catch (_) { return { ...DEFAUT }; } };
+const jour = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
+const badge = a => `<span class="act ${a}">${LIBELLES[a]}</span>`;
+
+function lireFormulaire() {
+  reglages = {
+    joursFiges: +$("joursFiges").value || 0, toleranceJours: +$("toleranceJours").value || 0,
+    horizonJours: +$("horizonJours").value || 260, reduire: $("reduire").checked, annuler: $("annuler").checked,
+  };
+  try { localStorage.setItem(CLE_OPTIONS, JSON.stringify(reglages)); } catch (_) {}
+}
+function remplirFormulaire() {
+  ["joursFiges", "toleranceJours", "horizonJours"].forEach(k => $(k).value = reglages[k]);
+  $("reduire").checked = reglages.reduire; $("annuler").checked = reglages.annuler;
+}
+
+async function charger() {
+  $("contenu").innerHTML = `<div class="chargement">Projection des commandes ouvertes…</div>`;
+  try {
+    plan = await envoyer("/api/echelonnement", "POST", { parametres, options: reglages });
+    $("periode").textContent = "Projection depuis le " + jour(plan.au);
+    afficher();
+    const cible = decodeURIComponent(location.hash.slice(1));
+    if (cible.includes("|")) { const [c, s] = cible.split("|"); ouvrir(c, s); }
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; }
+}
+
+function afficher() {
+  if (!plan.commandesChargees) {
+    $("contenu").innerHTML = `<div class="carte vide">Aucune commande ouverte chargée.<br><br>
+      Importez l'extraction des commandes d'achat non soldées (SAP ME2M / ME2N) dans
+      <a href="/donnees.html#commandes">Données &amp; mappings</a>, ou chargez le jeu d'exemple depuis <a href="/import.html">Importer</a>.</div>`;
+    return;
+  }
+  const fournisseurs = [...new Set(plan.articles.map(a => a.fournisseur).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const retenus = plan.articles.filter(a => (!filtre.seulementARevoir || a.nbModifiees > 0)
+    && (!filtre.fournisseur || a.fournisseur === filtre.fournisseur)
+    && (!filtre.texte || (a.code + " " + a.designation).toLowerCase().includes(filtre.texte.toLowerCase())));
+  const perimetre = (parametres.fournisseurs || []).length
+    ? `<p class="info">Périmètre restreint à ${parametres.fournisseurs.length} fournisseur(s), réglé depuis le <a href="/">tableau de bord</a>.</p>` : "";
+  const enMoins = plan.valeurAnnulee + plan.valeurReduite;
+  $("contenu").innerHTML = `${perimetre}
+  <div class="kpis">
+    <div class="carte kpi"><div class="libelle">Échéances ouvertes</div><div class="valeur num">${fmt0.format(plan.nbEcheances)}</div>
+      <div class="detail">${euros(plan.valeurOuverte)} à recevoir · ${plan.articles.length} référence(s)</div></div>
+    <div class="carte kpi bleu"><div class="libelle">Échéances à revoir</div><div class="valeur num">${fmt0.format(plan.nbModifiees)}</div>
+      <div class="detail">sur ${plan.articles.filter(a => a.nbModifiees > 0).length} référence(s)</div></div>
+    <div class="carte kpi vert"><div class="libelle">Commandes en moins</div><div class="valeur num">${euros(enMoins)}</div>
+      <div class="detail">${euros(plan.valeurAnnulee)} annulés · ${euros(plan.valeurReduite)} réduits</div></div>
+    <div class="carte kpi vert"><div class="libelle">Stock moyen allégé</div><div class="valeur num">${euros(plan.tresorerieLiberee)}</div>
+      <div class="detail">sur la période couverte par les échéances</div></div>
+  </div>
+  <div class="carte">
+    <div class="barre" style="margin-bottom:10px">
+      <label>Rechercher <input type="search" id="recherche" placeholder="code ou désignation" value="${esc(filtre.texte)}"></label>
+      <label>Fournisseur <select id="fournisseur"><option value="">Tous</option>${fournisseurs.map(f => `<option ${f === filtre.fournisseur ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>
+      <label class="coche"><input type="checkbox" id="seulement" ${filtre.seulementARevoir ? "checked" : ""}> Seulement les références à revoir</label>
+    </div>
+    <div class="defile"><table>
+      <thead><tr><th>Référence</th><th>Fournisseur</th><th class="d">Échéances</th><th>À revoir</th><th class="d">Valeur ouverte</th>
+        <th class="d">En moins</th><th class="d">Stock moyen allégé</th><th class="d">Jours sous sécurité</th><th>Lecture</th></tr></thead>
+      <tbody class="cliquable">${retenus.map(ligneArticle).join("") || `<tr><td colspan="9" class="vide">Aucune référence ne correspond.</td></tr>`}</tbody>
+    </table></div>
+  </div>`;
+  $("recherche").oninput = e => { filtre.texte = e.target.value; afficherEnGardantLeFocus("recherche"); };
+  $("fournisseur").onchange = e => { filtre.fournisseur = e.target.value; afficher(); };
+  $("seulement").onchange = e => { filtre.seulementARevoir = e.target.checked; afficher(); };
+  document.querySelectorAll("tr[data-code]").forEach(tr => tr.onclick = () => ouvrir(tr.dataset.code, tr.dataset.site));
+}
+function afficherEnGardantLeFocus(id) {
+  const pos = $(id).selectionStart; afficher(); $(id).focus(); $(id).setSelectionRange(pos, pos);
+}
+
+function ligneArticle(a) {
+  const actions = [["ANNULER", a.nbAnnulees], ["REDUIRE", a.nbReduites], ["DECALER", a.nbDecalees], ["AVANCER", a.nbAvancees]]
+    .filter(([, n]) => n > 0).map(([k, n]) => `<span class="act ${k}">${n} ${LIBELLES[k].toLowerCase()}</span>`).join("");
+  const sous = a.joursSousSecuriteAvant === a.joursSousSecuriteApres ? `${a.joursSousSecuriteAvant}`
+    : `${a.joursSousSecuriteAvant} <span class="fleche">→</span> <b class="${a.joursSousSecuriteApres < a.joursSousSecuriteAvant ? "gain" : "perte"}">${a.joursSousSecuriteApres}</b>`;
+  return `<tr data-code="${esc(a.code)}" data-site="${esc(a.site)}">
+    <td class="ref"><b>${esc(a.code)}</b> <span class="doux">· ${esc(a.site)}</span><br><span class="petit-texte">${esc(a.designation)}</span></td>
+    <td>${esc(a.fournisseur || "—")}</td><td class="d num">${a.nbEcheances}</td>
+    <td>${actions || `<span class="act GARDER">rien</span>`}</td>
+    <td class="d num">${euros(a.valeurOuverte)}</td>
+    <td class="d num">${a.valeurAnnulee + a.valeurReduite > 0.5 ? `<span class="gain">${euros(a.valeurAnnulee + a.valeurReduite)}</span>` : "—"}</td>
+    <td class="d num">${a.tresorerieLiberee > 0.5 ? `<span class="gain">${euros(a.tresorerieLiberee)}</span>` : a.tresorerieLiberee < -0.5 ? `<span class="perte">${euros(a.tresorerieLiberee)}</span>` : "—"}</td>
+    <td class="d num">${sous}</td><td class="conseil">${esc(a.conseil)}</td></tr>`;
+}
+
+/* ---------- Détail d'une référence ---------- */
+async function ouvrir(code, site, garderAjustements) {
+  if (!garderAjustements) ajustements = {};
+  history.replaceState(null, "", "#" + encodeURIComponent(code + "|" + site));
+  ouvrirTiroir("tiroir");
+  if (!detail || detail.code !== code || detail.site !== site) $("tiroir").innerHTML = `<div class="chargement">Projection…</div>`;
+  try {
+    detail = await envoyer("/api/echelonnement/article", "POST", {
+      code, site, parametres, options: reglages,
+      ajustements: Object.entries(ajustements).map(([id, a]) => ({ id: +id, date: a.date, quantite: a.quantite })),
+    });
+    afficherDetail();
+  } catch (e) { $("tiroir").innerHTML = `<button class="fermer" onclick="fermerTiroirs()">Fermer</button><p class="erreur">${esc(e.message)}</p>`; }
+}
+
+function afficherDetail() {
+  const e = detail, u = esc(e.unite || "");
+  const delta = (av, ap, fmt, inverse) => av === ap ? `${fmt(ap)}` : `${fmt(av)} <span class="fleche">→</span> <b class="${(ap < av) !== !!inverse ? "gain" : "perte"}">${fmt(ap)}</b>`;
+  $("tiroir").innerHTML = `<button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+  <h3>${esc(e.code)} · ${esc(e.site)}</h3>
+  <p class="meta">${esc(e.designation)}${e.fournisseur ? " · " + esc(e.fournisseur) : ""} · ${euros(e.prix)} / ${u}</p>
+  <p class="${e.nbModifiees ? "info" : "alerte"}" style="${e.nbModifiees ? "" : "background:var(--gain-doux)"}">${esc(e.conseil)}</p>
+  <div class="cases">
+    <div><small>Stock au ${jour(e.au)}</small><b class="num">${qte(e.stockActuel)}</b> ${u}</div>
+    <div><small>Consommation</small><b class="num">${qte(e.consommationJour)}</b> ${u} / jour ouvré</div>
+    <div><small>Stock de sécurité cible</small><b class="num">${qte(e.stockSecurite)}</b> ${u}</div>
+    <div><small>Stock maximum cible</small><b class="num">${qte(e.stockMax)}</b> ${u}${e.tailleLot ? `<br><span class="petit-texte">lot cible ${qte(e.tailleLot)}</span>` : ""}</div>
+  </div>
+  ${courbe(e)}
+  <div class="compare">
+    <div><small>Stock moyen</small>${delta(e.avant.valeurStockMoyen, e.apres.valeurStockMoyen, euros)}</div>
+    <div><small>Pic de stock</small>${delta(e.avant.pic, e.apres.pic, v => qte(v) + " " + u)}</div>
+    <div><small>Jours sous la sécurité</small>${delta(e.avant.joursSousSecurite, e.apres.joursSousSecurite, String)}</div>
+    <div><small>Jours de rupture</small>${delta(e.avant.joursRupture, e.apres.joursRupture, String)}</div>
+  </div>
+  ${e.besoinNonCouvert ? `<p class="petit-texte">Comparaison jusqu'au ${jour(e.besoinNonCouvert)} : à partir de cette date, le stock repasse sous la sécurité
+    avec l'échelonnement proposé, et une nouvelle commande devra être arrivée.</p>` : ""}
+  <h4>Échéances</h4>
+  <div class="defile"><table class="echeances">
+    <thead><tr><th>Commande</th><th>Prévue le</th><th class="d">Quantité</th><th>Proposition</th><th>Nouvelle date</th><th class="d">Nouvelle qté</th><th>Pourquoi</th></tr></thead>
+    <tbody>${e.lignes.map(ligneEcheance).join("") || `<tr><td colspan="7" class="vide">Aucune commande ouverte sur cet article.</td></tr>`}</tbody>
+  </table></div>
+  <div class="barre-tiroir">
+    <button class="primaire" id="appliquer" disabled>Recalculer avec mes ajustements</button>
+    <button id="revenir" ${Object.keys(ajustements).length ? "" : "disabled"}>Revenir à la proposition</button>
+    <button id="exporterArticle">Exporter ces échéances (CSV)</button>
+  </div>
+  <p class="petit-texte">Modifiez une date ou une quantité (0 = annuler), puis recalculez : la courbe et les indicateurs suivent.
+    Les échéances figées ne se modifient pas. Une fois d'accord avec le fournisseur, reportez les changements dans l'ERP.</p>`;
+  $("tiroir").querySelectorAll("input[data-id]").forEach(i => i.oninput = () => $("appliquer").disabled = false);
+  $("appliquer").onclick = () => {
+    $("tiroir").querySelectorAll("tr[data-ligne]").forEach(tr => {
+      const id = tr.dataset.ligne, d = tr.querySelector("input[type=date]"), q = tr.querySelector("input[type=number]");
+      if (!d) return;
+      const l = detail.lignes[+id];
+      const date = d.value || l.nouvelleDate || l.dateActuelle, quantite = Math.max(0, +q.value || 0);
+      if (date !== (l.nouvelleDate || l.dateActuelle) || Math.abs(quantite - l.nouvelleQuantite) > 1e-9) ajustements[id] = { date, quantite };
+    });
+    ouvrir(detail.code, detail.site, true);
+  };
+  $("revenir").onclick = () => ouvrir(detail.code, detail.site);
+  $("exporterArticle").onclick = () => exporterCsv([{ ...detail }], `echelonnement-${detail.code}-${detail.site}.csv`, true);
+}
+
+function ligneEcheance(l) {
+  const modifiable = l.action !== "FIGEE";
+  const changee = l.action !== "FIGEE" && l.action !== "GARDER";
+  return `<tr data-ligne="${l.id}" class="${changee ? "modifiee" : ""}">
+    <td>${esc([l.commande, l.poste].filter(Boolean).join(" / ") || "—")}</td>
+    <td class="num">${jour(l.dateActuelle)}</td><td class="d num">${qte(l.quantiteActuelle)}</td>
+    <td>${badge(l.action)}${l.ajustee ? ' <span class="petit-texte">(à la main)</span>' : ""}</td>
+    <td>${modifiable ? `<input type="date" data-id="${l.id}" value="${l.nouvelleDate || l.dateActuelle}">` : `<span class="num">${jour(l.dateActuelle)}</span>`}</td>
+    <td class="d">${modifiable ? `<input type="number" data-id="${l.id}" min="0" step="any" value="${+l.nouvelleQuantite.toFixed(3)}">` : qte(l.nouvelleQuantite)}</td>
+    <td class="motif">${esc(l.motif)}</td></tr>`;
+}
+
+/* Courbe avant / après, en SVG, avec la sécurité et le maximum cible. */
+function courbe(e) {
+  const pts = e.courbe;
+  if (pts.length < 2) return "";
+  const L = 820, H = 260, g = 52, d = 12, h = 14, b = 26;
+  const valeurs = pts.flatMap(p => [p.avant, p.apres]).concat([e.stockMax, e.stockSecurite, 0]);
+  const min = Math.min(0, ...valeurs), max = Math.max(...valeurs) * 1.05 || 1;
+  const x = i => g + (L - g - d) * i / (pts.length - 1);
+  const y = v => h + (H - h - b) * (1 - (v - min) / (max - min));
+  const trace = (k, de = 0, a = pts.length - 1) => pts.slice(de, a + 1)
+    .map((p, i) => `${i ? "L" : "M"}${x(de + i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
+  const ligneH = (v, coul, tiret) => `<line x1="${g}" x2="${L - d}" y1="${y(v)}" y2="${y(v)}" stroke="${coul}" stroke-width="1" ${tiret ? 'stroke-dasharray="4 4"' : ""}/>`;
+  const graduations = [0, .25, .5, .75, 1].map(t => min + (max - min) * t)
+    .map(v => `<text x="${g - 6}" y="${y(v) + 4}" text-anchor="end">${qte(v)}</text>`).join("");
+  const pas = Math.max(1, Math.round(pts.length / 6));
+  const dates = pts.map((p, i) => i % pas === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${new Date(p.date + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}</text>` : "").join("");
+  const iBesoin = e.besoinNonCouvert ? pts.findIndex(p => p.date >= e.besoinNonCouvert) : -1;
+  // Au-delà du besoin non couvert, la courbe proposée suppose qu'aucune commande n'arrive : tracée en pointillés.
+  const finPlein = iBesoin > 0 ? iBesoin : pts.length - 1;
+  return `<svg class="courbe" viewBox="0 0 ${L} ${H}" preserveAspectRatio="none" role="img" aria-label="Stock projeté avant et après rééchelonnement">
+    <rect x="${g}" y="${y(e.stockMax)}" width="${L - g - d}" height="${Math.max(0, y(e.stockSecurite) - y(e.stockMax))}" fill="var(--gain)" opacity=".08"/>
+    ${ligneH(0, "var(--trait)")}${ligneH(e.stockSecurite, "var(--perte)", true)}${ligneH(e.stockMax, "var(--gain)", true)}
+    ${iBesoin > 0 ? `<line x1="${x(iBesoin)}" x2="${x(iBesoin)}" y1="${h}" y2="${H - b}" stroke="var(--doux)" stroke-dasharray="2 3"/>` : ""}
+    <path d="${trace("avant")}" fill="none" stroke="var(--neutre)" stroke-width="2"/>
+    <path d="${trace("apres", 0, finPlein)}" fill="none" stroke="var(--accent)" stroke-width="2.4"/>
+    ${finPlein < pts.length - 1 ? `<path d="${trace("apres", finPlein)}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="3 4" opacity=".6"/>` : ""}
+    ${graduations}${dates}
+  </svg>
+  <div class="legende"><span><i style="background:var(--neutre)"></i>Échelonnement actuel</span>
+    <span><i style="background:var(--accent)"></i>Proposé</span>
+    <span><i style="background:var(--perte)"></i>Stock de sécurité</span><span><i style="background:var(--gain)"></i>Maximum cible</span>
+    ${iBesoin > 0 ? `<span><i style="background:var(--doux)"></i>Nouvelle commande à faire arriver</span>` : ""}</div>`;
+}
+
+/* ---------- Export ---------- */
+function exporterCsv(articles, nom, toutes) {
+  const champ = v => { const s = String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const nombre = v => (Math.round(v * 1000) / 1000).toString().replace(".", ",");
+  const lignes = [["Article", "Site", "Désignation", "Fournisseur", "Commande", "Poste", "Date prévue", "Quantité", "Action",
+    "Nouvelle date", "Nouvelle quantité", "Motif"].join(";")];
+  articles.forEach(a => a.lignes.filter(l => toutes || (l.action !== "FIGEE" && l.action !== "GARDER")).forEach(l => lignes.push([
+    a.code, a.site, a.designation, l.fournisseur || a.fournisseur, l.commande, l.poste, jour(l.dateActuelle), nombre(l.quantiteActuelle),
+    LIBELLES[l.action], l.nouvelleQuantite > 0 ? jour(l.nouvelleDate) : "", nombre(l.nouvelleQuantite), l.motif].map(champ).join(";"))));
+  const lien = document.createElement("a");
+  lien.href = URL.createObjectURL(new Blob(["﻿" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  lien.download = nom; lien.click(); setTimeout(() => URL.revokeObjectURL(lien.href), 1000);
+}
+
+$("recalculer").onclick = () => { lireFormulaire(); charger(); };
+$("exporter").onclick = () => plan && exporterCsv(plan.articles, "echelonnement-commandes.csv", false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") history.replaceState(null, "", location.pathname); });
+$("voile").addEventListener("click", () => history.replaceState(null, "", location.pathname));
+
+(async () => {
+  reglages = lireOptions(); remplirFormulaire();
+  parametres = await parametresCourants();
+  charger();
+})();
+</script>
+</body>
+</html>

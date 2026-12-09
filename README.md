@@ -55,7 +55,10 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 5. **Adapter la méthode** dans *Paramètres de l'analyse* : bornes des classes, politique de chaque segment.
 6. **Fiabiliser l'appro** (facultatif) : importer les réceptions de commandes d'achat dans *Données* ; koob mesure
    le délai réel et l'irrégularité de chaque fournisseur, et en tient compte dans le stock de sécurité.
-7. **Agir** : exporter les paramètres cibles vers Excel, ou directement la liste des **corrections à saisir dans
+7. **Rééchelonner les commandes en cours** (facultatif) : importer les commandes d'achat ouvertes dans *Données* ;
+   l'assistant (`/echelonnement.html`) propose, échéance par échéance, de décaler, avancer, réduire ou annuler,
+   avec la courbe de stock avant / après, des ajustements à la main et un export CSV.
+8. **Agir** : exporter les paramètres cibles vers Excel, ou directement la liste des **corrections à saisir dans
    l'ERP** (délai de livraison PLIFZ, stock de sécurité EISBE, taille de lot BSTFE), imprimer la synthèse en PDF,
    présenter le diagnostic à la direction (bouton *▶ Présenter*).
 
@@ -136,7 +139,12 @@ conservé d'un import à l'autre, chargé depuis « Données & mappings » puis 
 - **Direction · contrôle de gestion** : valeur, rotation et couverture, trésorerie libérable, gain annuel,
   coût de possession par famille, stock dormant à examiner pour dépréciation.
 
-Limite : koob ne connaît pas les commandes d'achat en cours ; l'approvisionneur les vérifie avant de commander.
+**Échelonnement des commandes ouvertes** (`/echelonnement.html`) : avec l'extraction des commandes d'achat non
+soldées (SAP ME2M / ME2N, EKPO / EKET), chaque échéance est replacée au jour où le stock projeté atteindrait la
+sécurité sans elle, et réduite à ce que le stock maximum cible peut absorber ; sans besoin sur l'horizon, elle est
+annulée. Zone figée, tolérance, horizon, réduction et annulation sont réglables (note de méthode, §7).
+
+Limite : les suggestions de commande du pilotage ne tiennent pas encore compte des commandes ouvertes.
 
 ## API
 
@@ -155,6 +163,11 @@ Limite : koob ne connaît pas les commandes d'achat en cours ; l'approvisionneur
 | GET | `/api/receptions/champs` | colonnes attendues pour les réceptions de commandes d'achat |
 | POST | `/api/receptions/apercu` | multipart `fichier` : en-têtes, premières lignes, colonnes reconnues |
 | POST | `/api/receptions` | multipart `fichier` (+ un paramètre par champ, ex. `ARTICLE=Code produit`, sinon reconnaissance automatique) |
+| GET | `/api/commandes-ouvertes/champs` | colonnes attendues pour les commandes d'achat ouvertes |
+| POST | `/api/commandes-ouvertes/apercu` | multipart `fichier` : en-têtes, premières lignes, colonnes reconnues |
+| POST | `/api/commandes-ouvertes` | multipart `fichier` (+ un paramètre par champ, ex. `QUANTITE=Reste à livrer`) |
+| POST | `/api/echelonnement` | corps `{parametres, options}` : articles ayant des commandes ouvertes et rééchelonnement proposé |
+| POST | `/api/echelonnement/article` | corps `{code, site, parametres, options, ajustements}` : détail, courbe avant / après |
 | GET | `/api/organisation` | référentiel : affectations des articles et postes de travail |
 | POST | `/api/organisation/affectations` · `/postes` | multipart `fichier` : remplace les affectations ou les postes |
 | PUT | `/api/organisation/poste` · `/affectation` | ajuste un poste ou l'affectation d'un article |

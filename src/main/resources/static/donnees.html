@@ -78,6 +78,22 @@
     <p id="bilanReceptions"></p>
   </section>
 
+  <section id="commandes">
+    <h2>Commandes d'achat ouvertes <span class="aide">(facultatif)</span></h2>
+    <p class="aide" style="font-size:13px;max-width:900px">Une ligne par échéance pas encore livrée : article, date de livraison prévue
+      (confirmée de préférence) et quantité restant à livrer ; fournisseur et numéro de commande si possible. koob projette alors le stock
+      jour par jour et propose de décaler, avancer, réduire ou annuler les échéances : <a href="/echelonnement.html">assistant d'échelonnement</a>.
+      À importer <b>après</b> les articles et les mouvements ; remplacé à chaque import.
+      SAP : ME2M ou ME2N (sélection « à livrer »), ou EKPO/EKET (document d'achat, poste, date de livraison, quantité à livrer).
+      Modèle Excel : <a href="/modeles/koob-commandes-ouvertes.csv" download>commandes-ouvertes.csv</a>.</p>
+    <div class="ligne">
+      <label>Fichier <input type="file" id="fichierCommandes"></label>
+      <button id="importerCommandes" disabled>Importer les commandes ouvertes</button>
+    </div>
+    <div class="tableau" style="margin-top:10px"><table id="colonnesCommandes"></table></div>
+    <p id="bilanCommandes"></p>
+  </section>
+
   <section id="organisation">
     <h2>Organisation : portefeuilles et postes de travail <span class="aide">(facultatif)</span></h2>
     <p class="aide" style="font-size:13px;max-width:900px">Deux fichiers qui donnent à chaque métier sa vue dans <a href="/pilotage.html">Pilotage</a>.
@@ -447,6 +463,45 @@ $("fichierReceptions").onchange = async () => {
     $("bilanReceptions").textContent = `${nf.format(a.nbLignes)} lignes · ${reconnus} colonne(s) reconnue(s) automatiquement. Vérifiez puis importez.`;
     $("importerReceptions").disabled = false;
   } catch (e) { $("bilanReceptions").className = "erreur"; $("bilanReceptions").textContent = e.message; }
+};
+/* ---------- Commandes d'achat ouvertes ---------- */
+let champsCommandes = [];
+$("fichierCommandes").onchange = async () => {
+  const fichier = $("fichierCommandes").files[0];
+  $("importerCommandes").disabled = true;
+  $("colonnesCommandes").innerHTML = "";
+  $("bilanCommandes").className = ""; $("bilanCommandes").textContent = "";
+  if (!fichier) return;
+  try {
+    if (!champsCommandes.length) champsCommandes = await appel("/api/commandes-ouvertes/champs");
+    const donnees = new FormData(); donnees.append("fichier", fichier);
+    const a = await appel("/api/commandes-ouvertes/apercu", { method: "POST", body: donnees });
+    const exemple = col => { const i = a.entetes.indexOf(col); return i < 0 ? "" : (a.premieresLignes[0] || [])[i] ?? ""; };
+    $("colonnesCommandes").innerHTML = `<thead><tr><th>Champ koob</th><th>Colonne du fichier</th><th>Exemple</th></tr></thead><tbody>`
+      + champsCommandes.map(c => `<tr><td>${esc(c.libelle)}${c.obligatoire ? ' <span class="oblig">*</span>' : ""}</td>
+        <td class="champ"><select data-champ="${c.code}"><option value="">— non utilisé —</option>
+          ${a.entetes.map(e => `<option ${a.proposition[c.code] === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></td>
+        <td class="aide" data-exemple-cmd="${c.code}">${esc(exemple(a.proposition[c.code]))}</td></tr>`).join("") + "</tbody>";
+    $("colonnesCommandes").querySelectorAll("select").forEach(s => s.onchange = () => {
+      document.querySelector(`[data-exemple-cmd="${s.dataset.champ}"]`).textContent = exemple(s.value);
+    });
+    const reconnus = Object.keys(a.proposition).length;
+    $("bilanCommandes").textContent = `${nf.format(a.nbLignes)} lignes · ${reconnus} colonne(s) reconnue(s) automatiquement. Vérifiez puis importez.`;
+    $("importerCommandes").disabled = false;
+  } catch (e) { $("bilanCommandes").className = "erreur"; $("bilanCommandes").textContent = e.message; }
+};
+$("importerCommandes").onclick = async () => {
+  const donnees = new FormData(); donnees.append("fichier", $("fichierCommandes").files[0]);
+  $("colonnesCommandes").querySelectorAll("select").forEach(s => { if (s.value) donnees.append(s.dataset.champ, s.value); });
+  $("importerCommandes").disabled = true;
+  try {
+    const b = await appel("/api/commandes-ouvertes", { method: "POST", body: donnees });
+    $("bilanCommandes").className = "";
+    $("bilanCommandes").innerHTML = `Import terminé : ${nf.format(b.nbLignes)} échéances, ${b.nbArticles} article(s), ${b.nbFournisseurs} fournisseur(s), ${nf.format(Math.round(b.valeur))} € à recevoir, ${b.nbRejets} rejet(s).`
+      + (b.rejets.length ? " Premier rejet : " + esc(b.rejets[0].motif) + "." : "")
+      + ' <a href="/echelonnement.html">Ouvrir l'assistant d'échelonnement →</a>';
+  } catch (e) { $("bilanCommandes").className = "erreur"; $("bilanCommandes").textContent = e.message; }
+  $("importerCommandes").disabled = false;
 };
 $("importerReceptions").onclick = async () => {
   const donnees = new FormData(); donnees.append("fichier", $("fichierReceptions").files[0]);

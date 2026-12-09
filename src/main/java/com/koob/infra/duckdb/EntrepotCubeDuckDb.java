@@ -13,6 +13,7 @@ import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.appro.ReceptionAchat;
 import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
@@ -127,6 +128,16 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                         date_prevue    DATE,
                         date_reception DATE NOT NULL,
                         quantite       DECIMAL(18, 3))""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS fait_commande_ouverte (
+                        code_article  VARCHAR NOT NULL,
+                        site          VARCHAR NOT NULL,
+                        fournisseur   VARCHAR,
+                        commande      VARCHAR,
+                        poste         VARCHAR,
+                        quantite      DECIMAL(18, 3) NOT NULL,
+                        date_prevue   DATE NOT NULL,
+                        date_commande DATE)""");
         }
     }
 
@@ -141,6 +152,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             connexion.setAutoCommit(false);
             try (Statement st = connexion.createStatement()) {
                 st.execute("DELETE FROM fait_reception");
+                st.execute("DELETE FROM fait_commande_ouverte");
                 st.execute("DELETE FROM fait_mouvement");
                 st.execute("DELETE FROM dim_article");
             }
@@ -405,6 +417,59 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             return receptions;
         } catch (SQLException e) {
             throw new IllegalStateException("Lecture des réceptions impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized void remplacerCommandesOuvertes(List<CommandeOuverte> commandes) {
+        try {
+            connexion.setAutoCommit(false);
+            try (Statement st = connexion.createStatement()) {
+                st.execute("DELETE FROM fait_commande_ouverte");
+            }
+            try (DuckDBAppender appender = connexion.unwrap(DuckDBConnection.class)
+                    .createAppender(DuckDBConnection.DEFAULT_SCHEMA, "fait_commande_ouverte")) {
+                for (CommandeOuverte c : commandes) {
+                    appender.beginRow();
+                    appender.append(c.codeArticle());
+                    appender.append(c.site());
+                    texteOuNull(appender, c.fournisseur());
+                    texteOuNull(appender, c.commande());
+                    texteOuNull(appender, c.poste());
+                    appender.append(c.quantite().setScale(3, RoundingMode.HALF_UP));
+                    appender.append(c.datePrevue());
+                    if (c.dateCommande() == null) {
+                        appender.appendNull();
+                    } else {
+                        appender.append(c.dateCommande());
+                    }
+                    appender.endRow();
+                }
+            }
+            connexion.commit();
+        } catch (SQLException e) {
+            annuler();
+            throw new IllegalStateException("Chargement des commandes ouvertes impossible", e);
+        } finally {
+            retablirAutoCommit();
+        }
+    }
+
+    @Override
+    public synchronized List<CommandeOuverte> commandesOuvertes() {
+        String sql = """
+                SELECT code_article, site, fournisseur, commande, poste, quantite, CAST(date_prevue AS VARCHAR),
+                       CAST(date_commande AS VARCHAR)
+                FROM fait_commande_ouverte ORDER BY code_article, site, date_prevue, commande, poste""";
+        try (Statement st = connexion.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            List<CommandeOuverte> commandes = new ArrayList<>();
+            while (rs.next()) {
+                commandes.add(new CommandeOuverte(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getBigDecimal(6), date(rs.getString(7)), date(rs.getString(8))));
+            }
+            return commandes;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des commandes ouvertes impossible", e);
         }
     }
 

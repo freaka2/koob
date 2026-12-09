@@ -4,6 +4,7 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.appro.ReceptionAchat;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.RequeteCube;
@@ -120,6 +121,16 @@ final class EntrepotChiffre implements StockageCube {
     @Override
     public List<ReceptionAchat> toutes() {
         return base.toutes();
+    }
+
+    @Override
+    public void remplacerCommandesOuvertes(List<CommandeOuverte> commandes) {
+        base.remplacerCommandesOuvertes(commandes);
+    }
+
+    @Override
+    public List<CommandeOuverte> commandesOuvertes() {
+        return base.commandesOuvertes();
     }
 
     @Override

@@ -11,8 +11,10 @@ import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.domaine.port.sortant.DepotMappings;
+import com.koob.domaine.port.sortant.DepotCommandesOuvertes;
 import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.appro.ReceptionAchat;
 
 import com.koob.domaine.modele.CleArticle;
@@ -99,6 +101,20 @@ final class Doublures {
         @Override
         public List<ReceptionAchat> toutes() {
             return receptions;
+        }
+    }
+
+    static final class CommandesOuvertes implements DepotCommandesOuvertes {
+        List<CommandeOuverte> commandes = new ArrayList<>();
+
+        @Override
+        public void remplacerCommandesOuvertes(List<CommandeOuverte> commandes) {
+            this.commandes = List.copyOf(commandes);
+        }
+
+        @Override
+        public List<CommandeOuverte> commandesOuvertes() {
+            return commandes;
         }
     }
 

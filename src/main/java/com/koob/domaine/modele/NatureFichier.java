@@ -8,6 +8,8 @@ public enum NatureFichier {
     MOUVEMENTS,
     /** Réceptions de commandes d'achat, facultatives (SAP : EKKO / EKPO / EKET / EKBE). */
     RECEPTIONS,
+    /** Commandes d'achat ouvertes, facultatives (SAP : ME2M / EKPO / EKET). */
+    COMMANDES_OUVERTES,
     /** Référentiel de l'organisation : affectations des articles, postes de travail. */
     ORGANISATION
 }

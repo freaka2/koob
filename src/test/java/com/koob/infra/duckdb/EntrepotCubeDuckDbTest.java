@@ -4,6 +4,7 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.ExtractionInvalideException;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.cube.CelluleCube;
 import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.cube.RequeteCube;
@@ -113,6 +114,20 @@ class EntrepotCubeDuckDbTest {
         assertThat(entrepot.etat().nbMouvements()).isEqualTo(5);
         entrepot.remplacer(List.of(article("Z", "X", "1")), List.of());
         assertThat(entrepot.etat().nbArticles()).as("l'entrepôt reste utilisable").isEqualTo(1);
+    }
+
+    @Test
+    void garde_les_commandes_ouvertes_jusqu_au_prochain_import_d_articles() {
+        CommandeOuverte c1 = new CommandeOuverte("A", "1000", "ACME", "4500", "10", new BigDecimal("12.500"),
+                LocalDate.of(2026, 1, 20), LocalDate.of(2025, 12, 1));
+        CommandeOuverte c2 = new CommandeOuverte("B", "1000", null, null, null, new BigDecimal("3.000"),
+                LocalDate.of(2026, 1, 5), null);
+
+        entrepot.remplacerCommandesOuvertes(List.of(c1, c2));
+
+        assertThat(entrepot.commandesOuvertes()).containsExactly(c1, c2);
+        entrepot.remplacer(List.of(article("Z", "X", "1")), List.of());
+        assertThat(entrepot.commandesOuvertes()).isEmpty();
     }
 
     private static Article article(String code, String famille, String prix) {

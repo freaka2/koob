@@ -237,7 +237,8 @@ function vueAppro() {
     ${groupes.length ? groupes.map(([f, l]) => blocFournisseur(f, l, fait)).join("") : `<p class="vide">Rien à commander dans l'horizon.</p>`}
   </div>
   <div class="carte"><h2>Commandes en cours à décaler ou annuler</h2>
-    <p class="sous">Stock déjà au-delà du maximum cible : toute réception supplémentaire immobilise de la trésorerie.</p>
+    <p class="sous">Stock déjà au-delà du maximum cible : toute réception supplémentaire immobilise de la trésorerie.
+      <a href="/echelonnement.html">L'assistant d'échelonnement</a> propose, échéance par échéance, quoi décaler, réduire ou annuler.</p>
     ${tableSuggestions(reporter, fait, true)}
   </div>
   ${dormants.length ? `<div class="carte"><h2>Stocks dormants : ne plus commander</h2>${tableSuggestions(dormants, fait, true)}</div>` : ""}`;

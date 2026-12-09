@@ -4,6 +4,7 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.appro.ReceptionAchat;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.RequeteCube;
@@ -45,6 +46,8 @@ public final class DepotsRoutes {
         @Override public Map<CleArticle, String> magasinsDeConsommation() { return c().magasinsDeConsommation(); }
         @Override public void remplacer(List<ReceptionAchat> receptions) { c().remplacer(receptions); }
         @Override public List<ReceptionAchat> toutes() { return c().toutes(); }
+        @Override public void remplacerCommandesOuvertes(List<CommandeOuverte> commandes) { c().remplacerCommandesOuvertes(commandes); }
+        @Override public List<CommandeOuverte> commandesOuvertes() { return c().commandesOuvertes(); }
         /** Les cubes des espaces sont fermés par le coffre, pas par Spring. */
         @Override public void close() { }
     }

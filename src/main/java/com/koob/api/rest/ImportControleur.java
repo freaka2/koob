@@ -3,6 +3,7 @@ package com.koob.api.rest;
 import com.koob.domaine.modele.FichierExtraction;
 import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.ResumeImport;
+import com.koob.domaine.port.entrant.ImporterCommandesOuvertes;
 import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
@@ -27,16 +28,19 @@ public class ImportControleur {
     private static final String EXEMPLE_ARTICLES = "exemples/sap/articles.csv";
     private static final String EXEMPLE_MOUVEMENTS = "exemples/sap/mouvements-mb51.csv";
     private static final String EXEMPLE_RECEPTIONS = "exemples/sap/receptions-achats.csv";
+    private static final String EXEMPLE_COMMANDES = "exemples/sap/commandes-ouvertes.csv";
     private static final String EXEMPLE_AFFECTATIONS = "exemples/sap/affectations.csv";
     private static final String EXEMPLE_POSTES = "exemples/sap/postes.csv";
 
     private final ImporterExtraction importerExtraction;
     private final ImporterReceptions importerReceptions;
+    private final ImporterCommandesOuvertes importerCommandes;
     private final GererOrganisation organisation;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
-                            GererOrganisation organisation) {
+                            ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation) {
         this.organisation = organisation;
+        this.importerCommandes = importerCommandes;
         this.importerReceptions = importerReceptions;
         this.importerExtraction = importerExtraction;
     }
@@ -66,6 +70,11 @@ public class ImportControleur {
         // Réceptions de commandes d'achat de l'exemple : délais réels et ponctualité des fournisseurs
         try (InputStream r = new ClassPathResource(EXEMPLE_RECEPTIONS).getInputStream()) {
             importerReceptions.importer(new FichierExtraction(NatureFichier.RECEPTIONS, "receptions-achats.csv", r), null);
+        }
+        // Commandes ouvertes de l'exemple : de quoi essayer l'assistant de rééchelonnement
+        try (InputStream c = new ClassPathResource(EXEMPLE_COMMANDES).getInputStream()) {
+            importerCommandes.importerCommandes(
+                    new FichierExtraction(NatureFichier.COMMANDES_OUVERTES, "commandes-ouvertes.csv", c), null);
         }
         // Organisation de l'exemple : trois approvisionneurs, six postes de travail
         try (InputStream p = new ClassPathResource(EXEMPLE_POSTES).getInputStream();

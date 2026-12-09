@@ -326,6 +326,31 @@ d'application, au **prix figé**, et le compare à l'attendu. Il vérifie aussi 
 cible (à 10 % près). Un avertissement apparaît avec moins d'un mois de recul, ou si la période mesurée recouvre
 celle de l'analyse.
 
+### Rééchelonnement des commandes ouvertes
+
+Avec l'extraction des commandes d'achat non soldées (échéance, date de livraison prévue, quantité restant à
+livrer), koob projette le stock de chaque article **jour ouvré par jour ouvré** depuis la fin de la période
+analysée : `stock(j) = stock(j − 1) + livraisons(j) − d`, où `d` est la consommation moyenne par jour ouvré de
+l'analyse et le point de départ le stock final.
+
+1. Les échéances en retard et celles de la **zone figée** (5 jours ouvrés par défaut) ne bougent pas.
+2. Les autres sont replacées une à une, dans leur ordre actuel : chacune arrive le premier jour où, sans elle, le
+   stock projeté finirait sous le **stock de sécurité cible**. Un écart inférieur à la **tolérance** (2 jours
+   ouvrés) ne dérange pas le fournisseur.
+3. Sa quantité est ramenée à ce que le stock peut absorber ce jour-là sans dépasser le **stock maximum cible**
+   (sécurité + lot), arrondie à l'unité pour les articles comptés en unités entières.
+4. Une échéance dont le besoin n'apparaît pas sur l'**horizon** (260 jours ouvrés) est annulée, ou reportée en fin
+   d'horizon si l'annulation n'est pas permise.
+
+Avant et après sont comparés sur la période que le nouvel échelonnement couvre : stock moyen (et sa valeur, d'où
+la trésorerie libérée), pic, jours sous la sécurité, jours de rupture. Au-delà, le stock repasse sous la sécurité
+et koob indique la date à laquelle une nouvelle commande devra être arrivée. Les propositions peuvent être
+corrigées à la main (date, quantité) ; la courbe et les indicateurs sont alors recalculés.
+
+Limites : la consommation future est supposée égale à la moyenne passée (ni saisonnalité ni prévision) ; la
+réduction ignore le minimum de commande et le conditionnement du fournisseur ; avancer une livraison reste à
+négocier.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -387,6 +412,7 @@ solides et où ils demandent un regard d'expert.
 | Mutualisation, diagnostic multi-sites | `domaine/service/ServiceReseau.java` |
 | Surfaces | `domaine/service/Dimensionneur.java` |
 | Décisions, mesure des gains réalisés | `domaine/service/ServiceDecisions.java` |
+| Rééchelonnement des commandes ouvertes | `domaine/service/ServiceEchelonnement.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

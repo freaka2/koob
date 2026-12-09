@@ -24,7 +24,7 @@
     {
       id: "supply", titre: "Responsable supply chain", detail: "politique de stock, manager appro",
       question: "Où est le surstock, quelle politique appliquer, et qui doit agir ?", pilotage: "manager",
-      menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Décisions", "/decisions.html"],
+      menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Échelonnement", "/echelonnement.html"], ["Décisions", "/decisions.html"],
         ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Repérer le surstock", "/#matrice", "Matrice ABC/XYZ : cliquez un segment pour filtrer les références."],
@@ -37,10 +37,11 @@
     {
       id: "appro", titre: "Approvisionneur", detail: "commandes du jour, fournisseurs",
       question: "Que dois-je commander, décaler ou ne plus commander aujourd'hui ?", pilotage: "appro",
-      menu: [["Mes commandes", "/pilotage.html#appro"], ["Mes références", "/#sectionTout"],
+      menu: [["Mes commandes", "/pilotage.html#appro"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
         ["Fournisseurs", "/#fournisseurs"], ["Décisions", "/decisions.html"]],
       etapes: [
         ["Passer les commandes du jour", "/pilotage.html#appro", "Urgences, commandes groupées par fournisseur, réceptions à décaler."],
+        ["Rééchelonner les commandes en cours", "/echelonnement.html", "Échéances à décaler, réduire ou annuler sur les références en surstock."],
         ["Comprendre une référence", "/#corpsTop", "Ouvrez une référence : sa courbe de stock et le détail du calcul."],
         ["Recadrer les fournisseurs", "/#fournisseurs", "Retards et délais réels mesurés sur les réceptions."],
         ["Mettre à jour l'ERP", "/#sectionTout", "Filtrer ses références et exporter les paramètres cibles."],
@@ -75,11 +76,12 @@
     {
       id: "donnees", titre: "Référent données", detail: "extractions ERP, mappings, contrôles",
       question: "Comment alimenter koob avec les données de l'ERP, et les vérifier ?",
-      menu: [["Importer", "/import.html"], ["Réceptions", "/donnees.html#receptions"], ["Organisation", "/donnees.html#organisation"],
+      menu: [["Importer", "/import.html"], ["Réceptions", "/donnees.html#receptions"], ["Commandes ouvertes", "/donnees.html#commandes"], ["Organisation", "/donnees.html#organisation"],
         ["Mappings", "/donnees.html#mappings"], ["Cube", "/donnees.html#cube"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Importer articles et mouvements", "/import.html", "Déposez les extractions, associez les colonnes, importez."],
         ["Ajouter les réceptions d'achat", "/donnees.html#receptions", "Pour mesurer les délais réels des fournisseurs."],
+        ["Ajouter les commandes ouvertes", "/donnees.html#commandes", "Pour rééchelonner les commandes en cours."],
         ["Charger l'organisation", "/donnees.html#organisation", "Portefeuilles des approvisionneurs et postes de travail."],
         ["Contrôler dans le cube", "/donnees.html#cube", "Totaux par article, site, type et mois, à rapprocher de l'ERP."],
         ["Vérifier le résultat", "/", "Le tableau de bord sur vos données."],
