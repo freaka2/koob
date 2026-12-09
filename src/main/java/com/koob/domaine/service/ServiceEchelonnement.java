@@ -17,7 +17,6 @@ import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.entrant.EchelonnerCommandes;
 import com.koob.domaine.port.sortant.DepotCommandesOuvertes;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,7 +66,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
             if (commandes == null) {
                 continue;
             }
-            Echelonnement e = echelonner(a, au, commandes, o, List.of());
+            Echelonnement e = echelonner(a, au, commandes, o, List.of(), JoursOuvres.de(parametres.calendrier()));
             int[] nb = new int[ActionEcheance.values().length];
             int decalees = 0, avancees = 0;
             double valeur = 0;
@@ -116,13 +115,14 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
                 .orElseThrow(() -> new ExtractionInvalideException("Article inconnu : " + cle.code() + " / " + cle.site()));
         List<CommandeOuverte> commandes = depot.commandesOuvertes().stream()
                 .filter(c -> c.cleArticle().equals(cle)).toList();
-        return echelonner(a, r.synthese().au(), commandes, o, ajustements == null ? List.of() : ajustements);
+        return echelonner(a, r.synthese().au(), commandes, o, ajustements == null ? List.of() : ajustements,
+                JoursOuvres.de(parametres.calendrier()));
     }
 
     // ---------------------------------------------------------------- calcul
 
     static Echelonnement echelonner(AnalyseArticle a, LocalDate au, List<CommandeOuverte> commandes,
-                                    OptionsEchelonnement o, List<Ajustement> ajustements) {
+                                    OptionsEchelonnement o, List<Ajustement> ajustements, JoursOuvres calendrier) {
         int horizon = o.horizonJours();
         double d = a.sansConsommation() ? 0 : Math.max(0, a.consommationAnnuelle() / ServiceAnalyse.JOURS_OUVRES_AN);
         double s0 = Math.max(0, a.stockFinal());
@@ -139,7 +139,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
         int[] jourActuel = new int[n];
         double[] qActuelle = new double[n];
         for (int k = 0; k < n; k++) {
-            jourActuel[k] = indice(au, triees.get(k).datePrevue());
+            jourActuel[k] = indice(calendrier, au, triees.get(k).datePrevue());
             qActuelle[k] = triees.get(k).quantite().doubleValue();
         }
         // Les livraisons au-delà de l'horizon restent projetées : l'horizon est étendu pour les contenir.
@@ -230,7 +230,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
             if (aj == null || actions[k] == ActionEcheance.FIGEE || aj.date() == null) {
                 continue;
             }
-            int jour = Math.max(premierModifiable, indice(au, aj.date()));
+            int jour = Math.max(premierModifiable, indice(calendrier, au, aj.date()));
             double q = Math.max(0, aj.quantite());
             if (jour == jourPropose[k] && Math.abs(q - qProposee[k]) <= EPSILON) {
                 continue;
@@ -261,14 +261,14 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
         double[] apres = projeter(s0, d, apresArr, fin);
         List<Echelonnement.Point> courbe = new ArrayList<>();
         for (int i = 0; i <= fenetre; i++) {
-            courbe.add(new Echelonnement.Point(ServicePilotage.plusJoursOuvres(au, i), avant[i], apres[i]));
+            courbe.add(new Echelonnement.Point(calendrier.plus(au, i), avant[i], apres[i]));
         }
         int nonCouvert = d <= EPSILON ? -1 : premierSous(apres, ss, Math.max(1, finApres), horizon);
         // Comparaison sur la période que le nouvel échelonnement couvre : au-delà, il faudra de toute façon une
         // nouvelle commande, et la compter comme « sous la sécurité » pénaliserait à tort la proposition.
         int comparee = nonCouvert > 1 ? Math.min(fenetre, nonCouvert - 1) : fenetre;
-        IndicateursProjection iAvant = indicateurs(avant, comparee, ss, a.prix(), au);
-        IndicateursProjection iApres = indicateurs(apres, comparee, ss, a.prix(), au);
+        IndicateursProjection iAvant = indicateurs(avant, comparee, ss, a.prix(), au, calendrier);
+        IndicateursProjection iApres = indicateurs(apres, comparee, ss, a.prix(), au, calendrier);
 
         List<LigneEchelonnement> lignes = new ArrayList<>();
         double valeurAnnulee = 0, valeurReduite = 0;
@@ -277,7 +277,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
             CommandeOuverte c = triees.get(k);
             boolean dateChangee = jourPropose[k] != jourActuel[k];
             LocalDate nouvelle = qProposee[k] <= EPSILON ? null
-                    : dateChangee ? ServicePilotage.plusJoursOuvres(au, jourPropose[k]) : c.datePrevue();
+                    : dateChangee ? calendrier.plus(au, jourPropose[k]) : c.datePrevue();
             lignes.add(new LigneEchelonnement(k, c.commande(), c.poste(), c.fournisseur(), c.datePrevue(), qActuelle[k],
                     actions[k], nouvelle, qProposee[k], motifs[k], ajustee[k]));
             if (actions[k] != ActionEcheance.FIGEE && actions[k] != ActionEcheance.GARDER) {
@@ -289,7 +289,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
                 valeurReduite += (qActuelle[k] - qProposee[k]) * a.prix();
             }
         }
-        LocalDate besoinNonCouvert = nonCouvert < 0 ? null : ServicePilotage.plusJoursOuvres(au, nonCouvert);
+        LocalDate besoinNonCouvert = nonCouvert < 0 ? null : calendrier.plus(au, nonCouvert);
         double tresorerie = iAvant.valeurStockMoyen() - iApres.valeurStockMoyen();
         String fournisseur = fournisseur(triees, a);
         String conseil = conseil(n, modifiees, valeurAnnulee + valeurReduite, tresorerie, iAvant, iApres, d,
@@ -321,6 +321,10 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
 
     /** Rang du jour ouvré de livraison après {@code au} (1 = premier jour ouvré) ; un week-end compte pour le lundi. */
     static int indice(LocalDate au, LocalDate date) {
+        return indice(JoursOuvres.SEMAINE, au, date);
+    }
+
+    static int indice(JoursOuvres calendrier, LocalDate au, LocalDate date) {
         if (!date.isAfter(au)) {
             return 1;
         }
@@ -328,18 +332,15 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
         LocalDate j = au;
         while (j.isBefore(date)) {
             j = j.plusDays(1);
-            if (ouvre(j)) {
+            if (calendrier.ouvre(j)) {
                 i++;
             }
         }
-        return ouvre(date) ? Math.max(1, i) : i + 1;
+        return calendrier.ouvre(date) ? Math.max(1, i) : i + 1;
     }
 
-    private static boolean ouvre(LocalDate j) {
-        return j.getDayOfWeek() != DayOfWeek.SATURDAY && j.getDayOfWeek() != DayOfWeek.SUNDAY;
-    }
-
-    static IndicateursProjection indicateurs(double[] stock, int fenetre, double ss, double prix, LocalDate au) {
+    static IndicateursProjection indicateurs(double[] stock, int fenetre, double ss, double prix, LocalDate au,
+                                             JoursOuvres calendrier) {
         double somme = 0, pic = stock[0];
         int sous = 0, rupture = 0;
         LocalDate premiere = null;
@@ -353,7 +354,7 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
             if (stock[i] <= EPSILON) {
                 rupture++;
                 if (premiere == null) {
-                    premiere = ServicePilotage.plusJoursOuvres(au, i);
+                    premiere = calendrier.plus(au, i);
                 }
             }
         }

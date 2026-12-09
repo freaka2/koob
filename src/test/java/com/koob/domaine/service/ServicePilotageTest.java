@@ -7,6 +7,7 @@ import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.Tableau;
 import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.analyse.Calendrier;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.organisation.AffectationArticle;
 import com.koob.domaine.modele.organisation.Organisation;
@@ -68,7 +69,8 @@ class ServicePilotageTest {
 
     private ParametresAnalyse parametres() {
         entrepot.remplacer(articles, mouvements);
-        return ParametresAnalyse.parDefaut();
+        // Sans jours fériés : les dates attendues se comptent du lundi au vendredi.
+        return ParametresAnalyse.parDefaut().avecCalendrier(Calendrier.AUCUN);
     }
 
     private static Suggestion suggestion(PlanAppro plan, String code) {

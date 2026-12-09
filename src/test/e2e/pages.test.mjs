@@ -104,6 +104,33 @@ test("le tableau de bord affiche l'analyse de l'exemple", async () => {
   }
 });
 
+test("les jours fériés et les fermetures se règlent dans les paramètres", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    const avant = await onglet.evaluate("resultat.synthese.joursOuvres");
+    await onglet.click("#btnParametres");
+    assert.equal(await onglet.locator("#pPays").inputValue(), "FR");
+    await onglet.click("#btnFermeture");
+    const du = await onglet.evaluate("resultat.synthese.du");
+    const lundi = new Date(du + "T12:00:00Z");
+    lundi.setUTCDate(lundi.getUTCDate() + ((8 - lundi.getUTCDay()) % 7 || 7) + 7);   // un lundi de la période
+    const vendredi = new Date(lundi); vendredi.setUTCDate(lundi.getUTCDate() + 4);
+    await onglet.fill('[data-fermeture="du"]', lundi.toISOString().slice(0, 10));
+    await onglet.fill('[data-fermeture="au"]', vendredi.toISOString().slice(0, 10));
+    await onglet.fill('[data-fermeture="libelle"]', "Inventaire");
+    await onglet.click("#btnRecalculer");
+    await onglet.waitForFunction(n => resultat.synthese.joursOuvres !== n, avant);
+    const apres = await onglet.evaluate("resultat.synthese.joursOuvres");
+    assert.ok(apres <= avant - 4 && apres >= avant - 5, `${avant} → ${apres}`);
+    assert.equal(await onglet.evaluate("resultat.parametres.calendrier.fermetures[0].libelle"), "Inventaire");
+    await onglet.evaluate(() => localStorage.clear());
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la note de qualité de l'exemple s'affiche et s'exporte", async () => {
   const contexte = await navigateur.newContext({ acceptDownloads: true });
   const onglet = await contexte.newPage();
