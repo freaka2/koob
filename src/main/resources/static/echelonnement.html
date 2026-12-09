@@ -34,6 +34,10 @@ table.echeances .motif { color: var(--doux); font-size: 12px; max-width: 280px; 
 .compare div { background: var(--fond); border-radius: 10px; padding: 10px 12px; }
 .compare small { color: var(--doux); display: block; font-size: 11.5px; }
 .compare b { font-size: 16px; }
+.demande { border: 1px solid var(--trait); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.demande .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.demande textarea { width: 100%; min-height: 220px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; padding: 10px;
+  border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); resize: vertical; margin-top: 8px; }
 .barre-tiroir { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
 @media (max-width: 900px) { .compare { grid-template-columns: 1fr 1fr; } }
 </style>
@@ -62,6 +66,7 @@ table.echeances .motif { color: var(--doux); font-size: 12px; max-width: 280px; 
     <label class="coche"><input type="checkbox" id="annuler"> Annuler sans besoin</label>
     <button class="primaire" id="recalculer">Recalculer</button>
     <span class="espace"></span>
+    <button id="demandes">Préparer les demandes aux fournisseurs</button>
     <button id="exporter">Exporter les modifications (CSV)</button>
   </div>
   <div id="contenu"><div class="chargement">Projection des commandes ouvertes…</div></div>
@@ -69,6 +74,7 @@ table.echeances .motif { color: var(--doux); font-size: 12px; max-width: 280px; 
 
 <div class="voile" id="voile"></div>
 <aside class="tiroir" id="tiroir" aria-label="Détail de la référence"></aside>
+<aside class="tiroir" id="tiroirDemandes" aria-label="Demandes aux fournisseurs"></aside>
 
 <script src="/commun.js"></script>
 <script>
@@ -292,6 +298,73 @@ function exporterCsv(articles, nom, toutes) {
 
 $("recalculer").onclick = () => { lireFormulaire(); charger(); };
 $("exporter").onclick = () => plan && exporterCsv(plan.articles, "echelonnement-commandes.csv", false);
+$("demandes").onclick = () => plan && afficherDemandes();
+
+/* ---------- Demandes aux fournisseurs ----------
+   Un message par fournisseur, prêt à copier dans un courriel : les échéances à décaler, réduire, annuler ou avancer,
+   commande par commande. Rien n'est envoyé : l'approvisionneur relit, complète et envoie lui-même. */
+function demandesParFournisseur() {
+  const parFournisseur = new Map();
+  plan.articles.forEach(a => a.lignes.filter(l => l.action !== "FIGEE" && l.action !== "GARDER").forEach(l => {
+    const f = l.fournisseur || a.fournisseur || "Fournisseur non renseigné";
+    if (!parFournisseur.has(f)) parFournisseur.set(f, []);
+    parFournisseur.get(f).push({ a, l });
+  }));
+  return [...parFournisseur.entries()].sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0], "fr"));
+}
+
+function texteDemande(fournisseur, lignes) {
+  const tri = (x, y) => (x.l.commande || "").localeCompare(y.l.commande || "") || (x.l.poste || "").localeCompare(y.l.poste || "", "fr", { numeric: true });
+  const groupes = [["ANNULER", "À annuler"], ["REDUIRE", "Quantité à réduire"], ["DECALER", "À livrer plus tard"], ["AVANCER", "À livrer plus tôt, si possible"]];
+  const corps = groupes.map(([action, titre]) => {
+    const liste = lignes.filter(x => x.l.action === action).sort(tri);
+    if (!liste.length) return "";
+    return titre + " :\n" + liste.map(({ a, l }) => {
+      const ref = [l.commande && "commande " + l.commande, l.poste && "poste " + l.poste].filter(Boolean).join(", ");
+      const article = `${a.code}${a.designation ? " (" + a.designation + ")" : ""}`;
+      const avant = `${qte(l.quantiteActuelle)} prévus le ${jour(l.dateActuelle)}`;
+      const apres = action === "ANNULER" ? "à annuler"
+        : action === "REDUIRE" ? `ramener à ${qte(l.nouvelleQuantite)}${l.nouvelleDate !== l.dateActuelle ? ", livraison le " + jour(l.nouvelleDate) : ""}`
+        : `nouvelle date : ${jour(l.nouvelleDate)}`;
+      return `  - ${ref ? ref + " · " : ""}${article} : ${avant} → ${apres}`;
+    }).join("\n");
+  }).filter(Boolean).join("\n\n");
+  return `Objet : replanification de nos commandes en cours
+
+Bonjour,
+
+`
+    + `Nos besoins ont évolué. Pourriez-vous replanifier les livraisons suivantes et nous confirmer les nouvelles dates ?
+
+`
+    + corps + `
+
+Les autres livraisons sont maintenues telles que prévues.
+Merci de votre retour,
+
+Cordialement,`;
+}
+
+function afficherDemandes() {
+  const demandes = demandesParFournisseur();
+  $("tiroirDemandes").innerHTML = `<button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>Demandes aux fournisseurs</h3>
+    <p class="meta">${demandes.length} fournisseur(s) · un message par fournisseur, à relire et compléter avant envoi.
+      Les échéances figées ou à garder n'y figurent pas.${(parametres.fournisseurs || []).length ? " Périmètre fournisseurs du tableau de bord appliqué." : ""}</p>
+    ${demandes.length ? demandes.map(([f, lignes], i) => {
+      const enMoins = lignes.reduce((t, { a, l }) => t + (l.quantiteActuelle - l.nouvelleQuantite) * (a.valeurOuverte / Math.max(1e-9, a.lignes.reduce((s, x) => s + x.quantiteActuelle, 0))), 0);
+      return `<div class="demande"><div class="tete"><h2>${esc(f)}</h2>
+        <span class="petit-texte">${lignes.length} échéance(s)${enMoins > 0.5 ? " · " + euros(enMoins) + " de commandes en moins" : ""}</span>
+        <button class="petit" data-copier="${i}">Copier le message</button></div>
+        <textarea id="demande${i}" spellcheck="false">${esc(texteDemande(f, lignes))}</textarea></div>`;
+    }).join("") : `<p class="vide">Aucune échéance à renégocier avec ces réglages.</p>`}`;
+  $("tiroirDemandes").querySelectorAll("[data-copier]").forEach(b => b.onclick = async () => {
+    const zone = $("demande" + b.dataset.copier);
+    try { await navigator.clipboard.writeText(zone.value); } catch (_) { zone.select(); document.execCommand("copy"); }
+    b.textContent = "Copié ✓"; setTimeout(() => b.textContent = "Copier le message", 1800);
+  });
+  ouvrirTiroir("tiroirDemandes");
+}
 document.addEventListener("keydown", e => { if (e.key === "Escape") history.replaceState(null, "", location.pathname); });
 $("voile").addEventListener("click", () => history.replaceState(null, "", location.pathname));
 
