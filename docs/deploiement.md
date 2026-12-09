@@ -49,7 +49,7 @@ reconnues par leurs en-têtes (mêmes synonymes que le serveur) et par les mappi
   confiée au serveur (`/api/espace/correspondances`), qui la chiffre une seconde fois avec la clé de l'espace.
 - Le navigateur remet les vraies valeurs dans les réponses JSON et les exports CSV, et retraduit en
   pseudonymes les valeurs que la page renvoie (taux par article, affectations…). Tout se fait dans
-  [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test src/test/js/`).
+  [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test 'src/test/js/*.test.mjs'`).
 - Restent en clair pour le serveur : quantités, dates, prix, sites, magasins, types de mouvement, postes.
   Le tri alphabétique fait par le serveur suit les pseudonymes.
 - Un lien sans `&p=` ouvre l'espace mais affiche les pseudonymes, avec un message qui demande le lien complet.
