@@ -8,6 +8,7 @@ import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.Tableau;
 import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
+import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.organisation.AffectationArticle;
 import com.koob.domaine.modele.organisation.Organisation;
 import com.koob.domaine.modele.organisation.PosteTravail;
@@ -99,6 +100,31 @@ class ServicePilotageTest {
         assertThat(plan.portefeuilles()).extracting(Portefeuille::approvisionneur)
                 .containsExactly("Alice", "Bob", ServicePilotage.NON_AFFECTE);
         assertThat(plan.portefeuilles().getFirst().nbUrgent()).isEqualTo(1);
+    }
+
+    @Test
+    void compte_les_commandes_en_cours_dans_la_position_de_stock() {
+        article("P1", "0", 4);         // stock épuisé, mais une grosse livraison arrive
+        article("P2", "100000", 1);    // très au-delà du maximum, avec encore des commandes en route
+        article("P4", "0", 4);         // stock épuisé, rien en commande
+        Doublures.CommandesOuvertes commandes = new Doublures.CommandesOuvertes();
+        commandes.commandes = List.of(
+                new CommandeOuverte("P1", "1000", "ACME", "4500", "10", new BigDecimal("2000"), AU.plusDays(10), null),
+                new CommandeOuverte("P2", "1000", "ACME", "4501", "10", new BigDecimal("300"), AU.plusDays(5), null));
+        ServicePilotage avecCommandes = new ServicePilotage(new ServiceAnalyse(entrepot), depot, commandes);
+
+        PlanAppro plan = avecCommandes.planAppro(parametres(), 10);
+
+        assertThat(plan.commandesOuvertesChargees()).isTrue();
+        Suggestion p1 = suggestion(plan, "P1");
+        assertThat(p1.action()).isEqualTo(Action.RELANCER);
+        assertThat(p1.quantite()).isZero();
+        assertThat(p1.enCommande()).isEqualTo(2000);
+        assertThat(p1.prochaineLivraison()).isEqualTo(AU.plusDays(10));
+        Suggestion p2 = suggestion(plan, "P2");
+        assertThat(p2.action()).isEqualTo(Action.REPORTER);
+        assertThat(p2.quantiteAReporter()).as("on ne reporte que ce qui est en commande").isEqualTo(300);
+        assertThat(suggestion(plan, "P4").action()).isEqualTo(Action.URGENT);
     }
 
     @Test

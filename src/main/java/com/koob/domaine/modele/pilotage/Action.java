@@ -4,6 +4,8 @@ package com.koob.domaine.modele.pilotage;
 public enum Action {
     /** Stock sous le stock de sécurité : commander et relancer, la rupture est proche. */
     URGENT("Commander et relancer"),
+    /** Stock sous la sécurité mais assez déjà en commande : faire avancer la livraison, ne pas recommander. */
+    RELANCER("Faire avancer la livraison"),
     /** Point de commande atteint : commander maintenant. */
     COMMANDER("Commander"),
     /** Point de commande atteint dans l'horizon : à grouper avec les autres commandes du fournisseur. */

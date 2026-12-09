@@ -124,7 +124,7 @@ Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`)
 Page `/pilotage.html`, une vue par métier, à partir du référentiel d'organisation (`~/.koob/organisation.json`,
 conservé d'un import à l'autre, chargé depuis « Données & mappings » puis ajusté dans l'atelier) :
 
-- **Approvisionneur** : commandes du jour (urgentes, point de commande atteint) et à venir dans l'horizon,
+- **Approvisionneur** : commandes du jour (urgentes, point de commande atteint), livraisons à faire avancer et commandes à venir dans l'horizon,
   regroupées par fournisseur ; commandes en cours à reporter ou annuler (stock au-delà du maximum) ; stocks dormants.
   Quantités en lots entiers arrondis au conditionnement ; lignes cochées « traitées » ; export CSV.
 - **Manager appro** : tous les portefeuilles (stock, surstock, dormant, service obtenu / visé, charge d'actions),
@@ -144,7 +144,10 @@ soldées (SAP ME2M / ME2N, EKPO / EKET), chaque échéance est replacée au jour
 sécurité sans elle, et réduite à ce que le stock maximum cible peut absorber ; sans besoin sur l'horizon, elle est
 annulée. Zone figée, tolérance, horizon, réduction et annulation sont réglables (note de méthode, §7).
 
-Limite : les suggestions de commande du pilotage ne tiennent pas encore compte des commandes ouvertes.
+Avec les commandes ouvertes chargées, le pilotage raisonne en **position de stock** (stock + en commande, comme un
+MRP) : il ne propose de commander que ce qui manque une fois les commandes en cours livrées, signale les livraisons
+à **faire avancer** (stock sous la sécurité mais assez en route) et ne propose de reporter que ce qui est réellement
+en commande. Sans ce fichier, il raisonne sur le stock seul et le signale.
 
 ## API
 
