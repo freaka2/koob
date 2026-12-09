@@ -1,0 +1,33 @@
+name: Nouvel ERP
+description: Proposer ou demander un mapping pour un ERP non pris en charge
+labels: [erp]
+body:
+  - type: markdown
+    attributes:
+      value: "Voir « Ajouter un ERP » dans CONTRIBUTING.md. Ne joignez **aucune donnée réelle d'entreprise**."
+  - type: input
+    id: erp
+    attributes:
+      label: ERP et version
+      placeholder: "Odoo 17, Divalto Infinity, Cegid PMI…"
+    validations:
+      required: true
+  - type: textarea
+    id: extractions
+    attributes:
+      label: Extractions disponibles
+      description: Tables, vues ou transactions qui donnent les mouvements de stock et les articles, avec leurs colonnes.
+    validations:
+      required: true
+  - type: textarea
+    id: codes
+    attributes:
+      label: Codes mouvement
+      description: Codes ou types de mouvement et leur signification (réception, consommation, vente, transfert, ajustement…).
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: Je peux fournir un petit extrait anonymisé au format de l'ERP
+        - label: Je peux proposer le mapping (fichier JSON exporté depuis la page Données)
