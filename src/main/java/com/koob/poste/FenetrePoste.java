@@ -1,6 +1,7 @@
 package com.koob.poste;
 
 import javax.swing.BorderFactory;
+import javax.swing.ImageIcon;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -18,6 +19,7 @@ import java.awt.Font;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.net.URI;
+import java.net.URL;
 import java.nio.file.Path;
 
 /**
@@ -52,6 +54,10 @@ final class FenetrePoste {
         contenu.setBorder(BorderFactory.createEmptyBorder(18, 20, 16, 20));
         contenu.add(textes, BorderLayout.CENTER);
         contenu.add(boutons, BorderLayout.SOUTH);
+        URL icone = FenetrePoste.class.getResource("/static/icone.png");
+        if (icone != null) {
+            cadre.setIconImage(new ImageIcon(icone).getImage());
+        }
         cadre.setContentPane(contenu);
         cadre.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         cadre.addWindowListener(new WindowAdapter() {

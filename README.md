@@ -21,7 +21,7 @@ interrogé comme un cube OLAP.
 
 Une petite fenêtre « koob est lancé » s'ouvre, puis le navigateur affiche koob. Fermer la fenêtre arrête koob.
 Relancer koob quand il tourne déjà rouvre simplement le navigateur. Le journal est dans `~/.koob/koob.log`.
-Pour construire ces applications soi-même : `installateur/construire.sh` (sur le système visé).
+Pour construire ces applications soi-même : `installateur/construire.sh` (sur le système visé). L'icône (des cartons en cube sur une palette, la couche du dessus soulevée comme une coupe du cube OLAP) est dessinée par `installateur/icone/generer.py`, qui en tire aussi les formats de chaque système et l'icône des pages.
 
 **Avec Java 21 déjà installé** : télécharger `koob.jar` depuis la même Release, puis dans un terminal, dans le
 dossier du fichier :
