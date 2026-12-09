@@ -346,7 +346,7 @@ function afficherVide() {
   };
   $("btnExemple").onclick = e => charger(e.target, demarrer);
   $("btnDemo").onclick = e => charger(e.target, () => { location.href = "/presentation.html"; });
-  $("btnVisite").onclick = e => charger(e.target, () => { window.koobVisite?.lancer(1); demarrer(); });
+  $("btnVisite").onclick = e => charger(e.target, () => { window.koobVisite?.lancer("courte", 1); demarrer(); });
 }
 
 /* ---------- Rendu principal ---------- */
@@ -831,7 +831,7 @@ function installerGuide() {
     window.koobVisite?.boutonEntete();   // la visite reste accessible depuis l'en-tête
   };
   $("guide").onclick = e => {
-    if (e.target.closest("[data-visite]")) { window.koobVisite?.lancer(1); return; }
+    if (e.target.closest("[data-visite]")) { window.koobVisite?.lancer("courte"); return; }
     const a = e.target.closest("a[data-aller]"); if (!a) return;
     e.preventDefault();
     if (a.dataset.aller === "parametres") { ouvrirParametres(); return; }
