@@ -52,7 +52,9 @@ public final class ServiceAcces implements GererAcces {
 
     @Override
     public EtatHebergement etat() {
-        return new EtatHebergement(regles.actif(), regles.actif() && regles.demoLibre(), regles.actif() && regles.adminActif());
+        String contact = regles.actif() && !regles.contact().isEmpty() ? regles.contact() : null;
+        return new EtatHebergement(regles.actif(), regles.actif() && regles.demoLibre(), regles.actif() && regles.adminActif(),
+                contact);
     }
 
     // ---- Espaces ----

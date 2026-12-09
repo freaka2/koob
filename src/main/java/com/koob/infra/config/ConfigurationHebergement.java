@@ -35,7 +35,8 @@ public class ConfigurationHebergement {
             @Value("${koob.hebergement.demo-libre:true}") boolean demoLibre,
             @Value("${koob.hebergement.duree-demo-heures:24}") int dureeDemoHeures,
             @Value("${koob.hebergement.inactivite-max-jours:30}") int inactiviteJours,
-            @Value("${koob.hebergement.espaces-max:200}") int espacesMax) {
+            @Value("${koob.hebergement.espaces-max:200}") int espacesMax,
+            @Value("${koob.hebergement.contact:}") String contact) {
         if (!actif) {
             return ReglesHebergement.LOCAL;
         }
@@ -43,7 +44,7 @@ public class ConfigurationHebergement {
             throw new IllegalStateException("Le jeton d'administration doit faire au moins 24 caractères");
         }
         return new ReglesHebergement(true, jetonAdmin, demoLibre, Duration.ofHours(dureeDemoHeures),
-                Duration.ofDays(inactiviteJours), espacesMax);
+                Duration.ofDays(inactiviteJours), espacesMax, contact);
     }
 
     @Bean

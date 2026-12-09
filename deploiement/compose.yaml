@@ -9,6 +9,7 @@ services:
     environment:
       KOOB_ADMIN_JETON: ${KOOB_ADMIN_JETON:?à définir dans .env}
       KOOB_DEMO_LIBRE: ${KOOB_DEMO_LIBRE:-true}
+      KOOB_CONTACT: ${KOOB_CONTACT:-}
       KOOB_ESPACES_MAX: ${KOOB_ESPACES_MAX:-200}
     volumes:
       - koob-donnees:/data

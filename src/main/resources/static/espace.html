@@ -22,6 +22,7 @@ dl.infos { display: grid; grid-template-columns: 200px 1fr; gap: 6px 16px; margi
 dl.infos dt { color: var(--doux); }
 dl.infos dd { margin: 0; }
 .securite li { margin-bottom: 6px; }
+.demande-code { border-top: 1px solid var(--trait); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -48,6 +49,7 @@ dl.infos dd { margin: 0; }
       <input type="text" id="code" class="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false">
       <button class="primaire" id="btnCode">Ouvrir mon espace</button>
       <div class="erreur" id="erreurCode"></div>
+      <div id="demandeCode" class="demande-code" hidden><p>Pas encore de code ? Demandez-en un pour essayer koob sur vos propres extractions.</p></div>
     </div>
     <div class="carte" id="carteDemo" hidden>
       <h2>Découvrir avec l'exemple</h2>
@@ -227,10 +229,20 @@ $("btnSupprimer").onclick = async () => {
   if (!etat.actif) { montrer("vueLocale"); return; }
   $("securite").hidden = false;
   $("carteDemo").hidden = !etat.demoLibre;
+  if (etat.contact) {
+    $("demandeCode").append(koobEspace.lienContact(etat.contact));
+    $("demandeCode").hidden = false;
+  }
   if (!koobEspace.jeton()) { montrer("vueEntree"); return; }
   try {
     const espace = await appel("/api/espace");
     $("infosEspace").innerHTML = infos(espace);
+    if (espace.demonstration && etat.contact) {
+      const p = document.createElement("p");
+      p.className = "ligne-actions";
+      p.append("Pour analyser vos propres extractions, demandez un code d'essai : ", koobEspace.lienContact(etat.contact));
+      $("infosEspace").after(p);
+    }
     montrer("vueEspace");
   } catch (e) {
     if (e.statut === 401) {

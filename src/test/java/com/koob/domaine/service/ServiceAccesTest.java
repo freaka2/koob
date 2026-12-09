@@ -191,6 +191,23 @@ class ServiceAccesTest {
     }
 
     @Test
+    void contact_pour_un_code_d_essai() {
+        assertThat(service.etat().contact()).as("non configuré").isNull();
+        var avecMail = new ServiceAcces(registre, coffre, new ReglesHebergement(true, "", true, Duration.ofHours(1),
+                Duration.ofDays(1), 10, "  contact@exemple.fr "), horloge);
+        assertThat(avecMail.etat().contact()).isEqualTo("contact@exemple.fr");
+        var avecFormulaire = new ServiceAcces(registre, coffre, new ReglesHebergement(true, "", true, Duration.ofHours(1),
+                Duration.ofDays(1), 10, "https://exemple.fr/essai"), horloge);
+        assertThat(avecFormulaire.etat().contact()).isEqualTo("https://exemple.fr/essai");
+
+        for (String invalide : List.of("pas un contact", "javascript:alert(1)", "http://exemple.fr",
+                "a@b.fr?cc=autre@c.fr", "https://exemple.fr/\"><script>")) {
+            assertThatThrownBy(() -> new ReglesHebergement(true, "", true, Duration.ofHours(1), Duration.ofDays(1), 10,
+                    invalide)).as(invalide).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
     void capacite_du_serveur_plafonnee() {
         var petit = new ServiceAcces(registre, coffre,
                 new ReglesHebergement(true, "", true, Duration.ofHours(1), Duration.ofDays(1), 2), horloge);

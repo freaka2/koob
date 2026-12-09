@@ -58,8 +58,10 @@ public final class FiltreAcces extends OncePerRequestFilter {
             String type = requete.getContentType();
             if (type != null && type.toLowerCase().startsWith("multipart/")) {
                 if (espace.importMaxMo() <= 0) {
+                    String contact = acces.etat().contact();
                     Reponses.probleme(reponse, 403, "Action non autorisée", "Espace de démonstration : il travaille "
-                            + "sur l'exemple fourni. Pour charger vos fichiers, demandez un code d'accès.");
+                            + "sur l'exemple fourni. Pour charger vos fichiers, demandez un code d'essai"
+                            + (contact == null ? "." : " : " + contact));
                     return;
                 }
                 long taille = requete.getContentLengthLong();
