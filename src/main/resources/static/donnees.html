@@ -56,6 +56,7 @@
       <label>Mouvements <input type="file" name="mouvements" required></label>
       <button>Importer</button>
       <button type="button" class="secondaire" id="exemple">Charger l'exemple SAP</button>
+      <button type="button" class="secondaire" id="reinitialiser" title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</button>
     </form>
     <p id="reconnaissance" style="margin:6px 0"></p>
     <p id="aideMapping"style="color:var(--doux, #667);max-width:900px;margin:6px 0"></p>
@@ -216,6 +217,7 @@ function afficherBilan(b) {
   rafraichirEtat(); interroger();
 }
 const erreurBilan = e => { $("bilan").className = "erreur"; $("bilan").textContent = e.message; };
+$("reinitialiser").onclick = () => window.koobDemo?.reinitialiser();
 $("exemple").onclick = () => appel("/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
 $("import").onsubmit = ev => {
   ev.preventDefault();

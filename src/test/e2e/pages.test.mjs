@@ -122,6 +122,26 @@ test("la note de qualité de l'exemple s'affiche et s'exporte", async () => {
   }
 });
 
+test("la démo se remet à zéro depuis le menu des profils", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/decisions.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => { localStorage.setItem("koob.parametres", "{}"); localStorage.setItem("koob.acces", "garde"); });
+    const scenario = await (await fetch(BASE + "/api/scenarios", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ libelle: "À effacer" }) })).json();
+    assert.ok(scenario.id, "scénario non créé");
+    onglet.once("dialog", d => d.accept());
+    await onglet.click(".profil-bouton");
+    await Promise.all([onglet.waitForURL(BASE + "/"), onglet.click("[data-reinitialiser]")]);
+    assert.deepEqual(await (await fetch(BASE + "/api/scenarios")).json(), []);
+    assert.deepEqual(await onglet.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("koob."))), ["koob.acces"]);
+    await onglet.evaluate(() => localStorage.clear());
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

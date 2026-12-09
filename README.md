@@ -119,6 +119,9 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    l'ERP** (délai de livraison PLIFZ, stock de sécurité EISBE, taille de lot BSTFE), imprimer la synthèse en PDF,
    présenter le diagnostic à la direction (bouton *▶ Présenter*).
 
+Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
+*Données*) recharge l'exemple et efface scénarios, décisions et réglages du navigateur ; les mappings sont gardés.
+
 ## Architecture hexagonale
 
 | Couche | Package | Rôle |
@@ -222,6 +225,7 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 |---|---|---|
 | POST | `/api/imports` | multipart `mapping` + `articles` + `mouvements` ; remplace le jeu de données |
 | POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni |
+| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios et décisions, recharge l'exemple |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |

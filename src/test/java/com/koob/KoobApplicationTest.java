@@ -132,6 +132,20 @@ class KoobApplicationTest {
     }
 
     @Test
+    void remet_la_demonstration_a_zero() throws Exception {
+        imports.importerExemple();
+        Scenario scenario = scenarios.creer(new Scenario(null, "Essai", "À effacer", null));
+        decisions.proposer(new DemandeDecision("Essai", ProcessusDecisionnel.REVUE_PARAMETRAGE, "Supply", null,
+                scenario.id(), null, new DemandeDecision.Perimetre(List.of(), null, null, null, false, 5)));
+
+        ResumeImport resume = imports.reinitialiserDemonstration();
+
+        assertThat(resume.nbArticles()).isEqualTo(180);
+        assertThat(scenarios.lister()).isEmpty();
+        assertThat(decisions.lister()).isEmpty();
+    }
+
+    @Test
     void enregistre_un_scenario_propose_une_decision_et_l_exporte_au_format_sap() throws Exception {
         imports.importerExemple();
         Scenario scenario = scenarios.creer(new Scenario(null, "Référence", "Réglages par défaut", null));
