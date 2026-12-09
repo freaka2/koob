@@ -77,7 +77,12 @@ class HebergementTest {
         String cleA = json(a).get("jeton").asString();
         assertThat(appel("POST", "/api/espaces", "{\"code\":\"" + leCode + "\"}").statusCode())
                 .as("quota d'un espace atteint").isEqualTo(403);
-        String cleB = json(appel("POST", "/api/espaces", "{}")).get("jeton").asString();
+        assertThat(json(a).get("espace").get("demonstration").asBoolean()).isFalse();
+        var b = json(appel("POST", "/api/espaces", "{}"));
+        assertThat(b.get("espace").get("demonstration").asBoolean())
+                .as("la page charge l'exemple et affiche le bandeau d'essai d'après ce champ").isTrue();
+        String cleB = b.get("jeton").asString();
+        assertThat(json(appel("GET", "/api/espace", null, "X-Koob-Acces", cleB)).get("demonstration").asBoolean()).isTrue();
 
         // A charge l'exemple ; B ne voit rien de A
         assertThat(appel("POST", "/api/imports/exemple", null, "X-Koob-Acces", cleA).statusCode()).isEqualTo(200);
