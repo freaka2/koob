@@ -9,6 +9,13 @@ COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
 RUN mvn -q -B package -DskipTests && cp target/koob-*.jar /src/koob.jar
+# Extension httpfs de DuckDB : elle fournit le chiffrement en écriture des bases des espaces. DuckDB la
+# téléchargerait au premier usage dans ~/.duckdb, impossible dans un conteneur en lecture seule : on l'installe ici.
+RUN printf '%s\n' \
+      'try (var c = new org.duckdb.DuckDBDriver().connect("jdbc:duckdb:", new java.util.Properties()); var s = c.createStatement()) { s.execute("INSTALL httpfs"); }' \
+      '/exit' > /tmp/extensions.jsh \
+    && jshell --class-path "$(ls /root/.m2/repository/org/duckdb/duckdb_jdbc/*/duckdb_jdbc-*.jar | head -1)" /tmp/extensions.jsh \
+    && ls /root/.duckdb/extensions/*/*/httpfs.duckdb_extension
 
 # 2. Exécution : JRE seul, utilisateur sans privilèges, données dans un volume
 FROM eclipse-temurin:21-jre
@@ -16,10 +23,13 @@ RUN groupadd --system koob && useradd --system --gid koob --home-dir /app --shel
     && mkdir -p /app /data && chown koob:koob /data
 WORKDIR /app
 COPY --from=construction /src/koob.jar /app/koob.jar
+# Répertoire personnel de l'utilisateur koob : DuckDB y cherche ses extensions.
+COPY --from=construction --chown=koob:koob /root/.duckdb /app/.duckdb
 USER koob
 VOLUME /data
 EXPOSE 8080
 ENV SPRING_PROFILES_ACTIVE=heberge \
+    HOME=/app \
     KOOB_DONNEES=/data \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
 ENTRYPOINT ["java", "-jar", "/app/koob.jar"]
