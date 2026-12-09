@@ -1,0 +1,63 @@
+/*
+ * Petits écrans (téléphone, tablette en portrait) : chargé en dernier par chaque page, il l'emporte sur les styles
+ * de la page. En-tête compact et non collant, menu en bande qui défile, marges réduites, tableaux larges qui défilent
+ * dans leur carte au lieu d'élargir la page.
+ */
+@media screen and (max-width: 760px) {
+  header { position: static !important; flex-wrap: wrap !important; gap: 8px 10px !important; padding: 10px 14px !important; }
+  header .logo { font-size: 18px; }
+  header nav { order: 10; flex: 1 0 100%; display: flex; flex-wrap: nowrap !important; overflow-x: auto;
+    gap: 2px; margin: 0 -14px; padding: 0 10px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  header nav::-webkit-scrollbar { display: none; }
+  header nav a { white-space: nowrap; flex: none; padding: 6px 10px; }
+  header > button, header > a, header .droite button, header .droite a, .profil-bouton { font-size: 13px !important; padding: 5px 10px !important; }
+  header .periode { margin-left: 0 !important; flex-basis: 100%; font-size: 12.5px; white-space: normal !important; }
+  header .droite { margin-left: 0 !important; flex-wrap: wrap; }
+
+  main { padding: 14px 12px 48px !important; }
+  .parcours { padding: 8px 12px !important; }
+  .profils { padding: 14px 12px !important; }
+  .version-bandeau { margin: 10px 12px 0 !important; }
+  .carte, .card { padding: 14px !important; }
+
+  /* Tableaux larges : défilement horizontal dans leur bloc. */
+  table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* Grilles à colonnes fixes : une colonne. */
+  .grille2, .hero, .bas, .comparaison, .simulateur, .implantation, .duel, .vagues, .hypotheses,
+  .depots, .colonnes, .grille, .bilan, .compare, .formulaire { grid-template-columns: minmax(0, 1fr) !important; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+
+  input, select, textarea, button { max-width: 100%; }
+  label { flex-wrap: wrap; }
+  img, svg, canvas, video { max-width: 100%; }
+  pre, code { white-space: pre-wrap; word-break: break-word; }
+  h1 { font-size: 22px; }
+
+  /* Pilotage : rôles en bande qui défile. */
+  .roles { flex-wrap: nowrap !important; overflow-x: auto; margin-left: -12px; margin-right: -12px; padding: 0 12px 4px; scrollbar-width: none; }
+  .roles::-webkit-scrollbar { display: none; }
+  .roles a { flex: none; min-width: 0 !important; }
+
+  /* Rapport : la page A4 se lit à la largeur de l'écran (l'impression garde le format A4). */
+  .page { width: auto !important; min-height: 0 !important; margin: 12px !important; padding: 18px 16px !important; }
+
+  /* Tableau de bord : la matrice ABC/XYZ tient dans la largeur. */
+  .hero > *, .bas > * { min-width: 0; }
+  .matrice { grid-template-columns: 22px repeat(3, minmax(0, 1fr)) !important; gap: 4px !important; }
+  .matrice .cellule { padding: 6px !important; min-height: 72px !important; font-size: 12px; overflow-wrap: anywhere; }
+
+  /* Listes déroulantes aux libellés longs (mappings) : toute la largeur, sous leur libellé. */
+  label:has(> select):not(.form label) { display: flex !important; flex-wrap: wrap !important; max-width: 100%; }
+  label:not(.form label) > select { flex: 1 1 100%; min-width: 0; }
+  .form label > select { min-width: 0; width: 100%; }
+  .grille > *, .formulaire > *, .colonnes > *, .depots > * { min-width: 0; }
+
+  .outils { flex-wrap: wrap; padding: 8px 12px !important; }
+  .couverture dl { grid-template-columns: 1fr !important; margin-top: 12mm !important; }
+
+  /* Import : les quatre étapes sur deux lignes. */
+  .etapes { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .etapes div { padding: 8px 10px !important; }
+
+  dialog, .modale, .fenetre { max-width: calc(100vw - 24px) !important; }
+}
