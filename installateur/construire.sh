@@ -12,6 +12,7 @@
 set -euo pipefail
 
 jar=$1 version=$2 sortie=$3
+icones=$(cd "$(dirname "$0")/icone" && pwd)   # koob.ico, koob.icns, koob.png : installateur/icone/generer.py
 mkdir -p "$sortie"
 travail=$(mktemp -d)
 mkdir "$travail/entree"
@@ -31,7 +32,7 @@ commun=(--name koob --vendor koob --input "$travail/entree" --main-jar koob.jar 
 
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
-    jpackage --type app-image --app-version "$version" "${commun[@]}" --dest "$sortie"
+    jpackage --type app-image --app-version "$version" "${commun[@]}" --icon "$icones/koob.ico" --dest "$sortie"
     (cd "$sortie" && 7z a -tzip -bd koob-windows-x64.zip koob > /dev/null)
     ;;
   Darwin)
@@ -39,15 +40,16 @@ case "$(uname -s)" in
     # Sous macOS, le premier nombre de la version doit être positif : la version 0.x garde le numéro par défaut (1.0).
     # (bash 3.2 de macOS : un tableau vide se développe avec ${t[@]+"${t[@]}"}.)
     options=(); [ "${version%%.*}" != 0 ] && options=(--app-version "$version")
-    jpackage --type app-image ${options[@]+"${options[@]}"} "${commun[@]}" --mac-package-identifier com.koob --dest "$sortie"
+    jpackage --type app-image ${options[@]+"${options[@]}"} "${commun[@]}" --icon "$icones/koob.icns" \
+      --mac-package-identifier com.koob --dest "$sortie"
     jpackage --type dmg ${options[@]+"${options[@]}"} --name koob --description "$description" \
-      --app-image "$sortie/koob.app" --dest "$travail"
+      --icon "$icones/koob.icns" --app-image "$sortie/koob.app" --dest "$travail"
     mv "$travail"/koob*.dmg "$sortie/koob-macos-$arch.dmg"
     ;;
   Linux)
-    jpackage --type app-image --app-version "$version" "${commun[@]}" --dest "$sortie"
+    jpackage --type app-image --app-version "$version" "${commun[@]}" --icon "$icones/koob.png" --dest "$sortie"
     jpackage --type deb --app-version "$version" --name koob --description "$description" --app-image "$sortie/koob" \
-      --linux-shortcut --linux-menu-group Office --dest "$travail"
+      --icon "$icones/koob.png" --linux-shortcut --linux-menu-group Office --dest "$travail"
     mv "$travail"/koob*.deb "$sortie/koob-linux-x64.deb"
     tar -C "$sortie" -czf "$sortie/koob-linux-x64.tar.gz" koob
     ;;
