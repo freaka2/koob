@@ -53,6 +53,26 @@ class KoobApplicationTest {
     @Autowired
     DecisionControleur decisions;
 
+    @Autowired
+    com.koob.api.rest.QualiteControleur qualite;
+
+    @Test
+    void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
+        imports.importerExemple();
+
+        var rapport = qualite.rapport();
+        assertThat(rapport.nbArticles()).isEqualTo(180);
+        assertThat(rapport.niveau()).isEqualTo(com.koob.domaine.modele.qualite.RapportQualite.Niveau.FIABLE);
+        assertThat(rapport.score()).isBetween(90, 100);
+
+        String csv = new String(qualite.exporter().getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        List<String> lignes = csv.lines().toList();
+        assertThat(lignes.getFirst()).startsWith("\uFEFFGravité;Anomalie;Code;Site;");
+        int attendues = rapport.controles().stream()
+                .mapToInt(c -> c.global() ? 1 : c.nbArticles()).sum();
+        assertThat(lignes).hasSize(1 + attendues);
+    }
+
     @Test
     void livre_les_mappings_sap_predefinis() {
         assertThat(mappings.lister()).filteredOn(Mapping::predefini).extracting(Mapping::id)

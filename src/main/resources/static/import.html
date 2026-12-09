@@ -75,6 +75,10 @@ tr.manquant td.champ b { color: var(--perte); }
 .bilan b { display: block; font-size: 24px; }
 .cache { display: none !important; }
 @media (max-width: 900px) { .depots, .colonnes, .grille, .bilan { grid-template-columns: 1fr; } }
+.qualite { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; border-left: 4px solid var(--qualite); background: var(--fond); }
+.qualite > b { color: var(--qualite); }
+.qualite ul { margin: 6px 0; padding-left: 20px; }
+.qualite.FIABLE { --qualite: var(--gain, #0c8a5f); } .qualite.A_VERIFIER { --qualite: var(--alerte, #b7791f); } .qualite.INSUFFISANT { --qualite: var(--perte, #d9480f); }
 </style>
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
@@ -83,7 +87,7 @@ tr.manquant td.champ b { color: var(--perte); }
 <body>
 <header>
   <div class="logo">koob<span>.</span></div>
-  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html" class="actif">Importer</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html" class="actif">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
 </header>
 <main>
   <h1>Importer mes données</h1>
@@ -540,7 +544,9 @@ $("importer").onclick = async () => {
         <thead><tr><th>Fichier</th><th>Ligne</th><th>Motif</th></tr></thead><tbody>
         ${bilan.rejets.slice(0, 20).map(r => `<tr><td>${esc(r.fichier)}</td><td>${r.ligne}</td><td>${esc(r.motif)}</td></tr>`).join("")}
         </tbody></table><p class="aide">Beaucoup de rejets ? Revenez à l'étape 3 (format des dates, séparateur décimal) puis réimportez.</p></details>` : ""}
+      <div id="qualiteImport" class="qualite-import"></div>
       <p style="margin-top:14px"><a href="/"><b>Voir l'analyse ABC/XYZ →</b></a></p>`;
+    noteQualite();
     bouton.textContent = "Réimporter";
     etat.mappings = await api("/api/mappings");
   } catch (e) {
@@ -550,6 +556,21 @@ $("importer").onclick = async () => {
     bouton.disabled = false;
   }
 };
+
+/* ---------- Note de qualité, juste après l'import ---------- */
+
+const NIVEAUX_QUALITE = { FIABLE: "Données fiables", A_VERIFIER: "Données à vérifier", INSUFFISANT: "Données insuffisantes" };
+async function noteQualite() {
+  try {
+    const q = await api("/api/qualite");
+    if (q.niveau === "VIDE") return;
+    const graves = q.controles.filter(c => c.gravite !== "INFORMATION").slice(0, 3);
+    $("qualiteImport").innerHTML = `<div class="qualite ${q.niveau}">
+      <b>${NIVEAUX_QUALITE[q.niveau]} · ${q.score} %</b> des articles sans anomalie qui fausse leurs chiffres.
+      ${graves.length ? `<ul>${graves.map(c => `<li>${esc(c.titre)}${c.global ? "" : ` : ${c.nbArticles.toLocaleString("fr-FR")} article(s)`}</li>`).join("")}</ul>` : ""}
+      <a href="/qualite.html">Voir la note de qualité et la liste à corriger →</a></div>`;
+  } catch (_) { /* la note est un complément : l'import a réussi */ }
+}
 
 /* ---------- Démarrage ---------- */
 

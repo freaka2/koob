@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Qualité des données</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+.note { display: grid; grid-template-columns: 150px 1fr auto; gap: 26px; align-items: center; }
+.note .jauge { position: relative; width: 150px; height: 150px; }
+.note .jauge svg { width: 150px; height: 150px; transform: rotate(-90deg); }
+.note .jauge .chiffre { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.note .jauge .chiffre b { font-size: 38px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+.note .jauge .chiffre span { color: var(--doux); font-size: 12px; }
+.note h2 { font-size: 22px; margin-bottom: 6px; }
+.note p { margin: 0 0 6px; color: var(--doux); max-width: 720px; }
+.note .actions-note { display: flex; flex-direction: column; gap: 8px; }
+.FIABLE { --niveau: var(--gain); } .A_VERIFIER { --niveau: var(--alerte); } .INSUFFISANT { --niveau: var(--perte); }
+.note h2 { color: var(--niveau); }
+.badge.CRITIQUE { background: var(--perte-doux); color: var(--perte); }
+.badge.IMPORTANTE { background: var(--alerte-doux); color: var(--alerte); }
+.badge.INFORMATION { background: var(--accent-doux); color: var(--accent); }
+.controle { border-left: 4px solid var(--trait); }
+.controle.CRITIQUE { border-left-color: var(--perte); }
+.controle.IMPORTANTE { border-left-color: var(--alerte); }
+.controle.INFORMATION { border-left-color: var(--accent); }
+.controle .tete { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.controle .tete h3 { margin: 0; font-size: 16px; }
+.controle .tete .chiffres { margin-left: auto; color: var(--doux); }
+.controle .effet { margin: 8px 0 6px; }
+.controle .correction { margin: 0 0 4px; padding: 8px 12px; background: var(--fond); border-radius: 8px; }
+.controle details { margin-top: 10px; }
+.controle summary { cursor: pointer; color: var(--accent); }
+.controle table { margin-top: 8px; }
+.bravo { text-align: center; padding: 30px 20px; }
+.bravo b { font-size: 18px; color: var(--gain); }
+@media (max-width: 760px) { .note { grid-template-columns: 1fr; justify-items: start; } }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html" class="actif">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+</header>
+
+<main id="contenu"><div class="chargement">Contrôle des données…</div></main>
+
+<script src="/commun.js"></script>
+<script>
+const NIVEAUX = {
+  FIABLE: ["Données fiables", "Les chiffres de koob peuvent être présentés tels quels. Les points ci-dessous les rendraient encore plus justes."],
+  A_VERIFIER: ["Données à vérifier", "Les grandes masses tiennent, mais certains articles ont des chiffres approximatifs : corrigez les points ci-dessous avant de présenter le détail."],
+  INSUFFISANT: ["Données insuffisantes", "Des anomalies faussent les chiffres : corrigez l'extraction avant de les présenter."]
+};
+const GRAVITES = { CRITIQUE: "Critique", IMPORTANTE: "Importante", INFORMATION: "Information" };
+const VISIBLES = 10;
+
+function jauge(score, niveau) {
+  const r = 64, c = 2 * Math.PI * r;
+  return `<div class="jauge ${niveau}">
+    <svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--trait)" stroke-width="14"/>
+      <circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--niveau)" stroke-width="14" stroke-linecap="round"
+        stroke-dasharray="${(c * score / 100).toFixed(1)} ${c.toFixed(1)}"/></svg>
+    <div class="chiffre"><b class="num">${score} %</b><span>d'articles sains</span></div></div>`;
+}
+
+function lignes(articles) {
+  return articles.map(a => `<tr><td>${esc(a.code)}</td><td>${esc(a.site)}</td><td>${esc(a.designation)}</td>
+    <td>${esc(a.detail)}</td><td class="d num">${a.valeurStock ? euros(a.valeurStock) : "—"}</td></tr>`).join("");
+}
+
+function controle(c, total) {
+  const chiffres = c.global ? "Toute l'extraction"
+    : `<b class="num">${fmt0.format(c.nbArticles)}</b> article${c.nbArticles > 1 ? "s" : ""} (${pct.format(c.nbArticles / total)})`
+      + (c.valeurStock ? ` · <b class="num">${euros(c.valeurStock)}</b> de stock` : "");
+  const tableau = articles => `<div class="defile"><table><thead><tr><th>Code</th><th>Site</th><th>Désignation</th><th>Constat</th>
+    <th class="d">Stock</th></tr></thead><tbody>${lignes(articles)}</tbody></table></div>`;
+  let liste = "";
+  if (c.articles.length) {
+    const reste = c.articles.slice(VISIBLES);
+    liste = tableau(c.articles.slice(0, VISIBLES))
+      + (reste.length ? `<details><summary>Voir ${reste.length < c.nbArticles - VISIBLES ? `les ${reste.length} suivants (sur ${fmt0.format(c.nbArticles)}, liste complète dans l'export)` : `les ${reste.length} autres`}</summary>${tableau(reste)}</details>` : "");
+  }
+  return `<div class="carte controle ${c.gravite}" data-controle="${esc(c.code)}">
+    <div class="tete"><span class="badge ${c.gravite}">${GRAVITES[c.gravite]}</span><h3>${esc(c.titre)}</h3><span class="chiffres">${chiffres}</span></div>
+    <p class="effet">${esc(c.effet)}</p>
+    <p class="correction"><b>À corriger :</b> ${esc(c.correction)}</p>
+    ${liste}</div>`;
+}
+
+function afficher(r) {
+  if (r.niveau === "VIDE") {
+    $("contenu").innerHTML = `<div class="carte vide"><p><b>Aucune donnée chargée.</b></p>
+      <p>Importez vos extractions ou chargez le jeu d'exemple : koob contrôle alors les prix, les stocks, les délais et la cohérence des mouvements.</p>
+      <p><a class="bouton primaire" href="/import.html">Importer mes données</a></p></div>`;
+    return;
+  }
+  const [titre, phrase] = NIVEAUX[r.niveau];
+  const parGravite = g => r.controles.filter(c => c.gravite === g).length;
+  const periode = r.du ? `Mouvements du ${dateFr(r.du)} au ${dateFr(r.au)}.` : "Aucun mouvement chargé.";
+  $("contenu").innerHTML = `
+    <div class="carte note ${r.niveau}" id="note">
+      ${jauge(r.score, r.niveau)}
+      <div><h2>${titre}</h2><p>${phrase}</p>
+        <p><b class="num">${fmt0.format(r.nbArticlesSains)}</b> articles sur <b class="num">${fmt0.format(r.nbArticles)}</b> sans anomalie qui fausse leurs chiffres.
+          ${periode} ${r.nbControles} contrôles effectués.</p></div>
+      <div class="actions-note">
+        ${r.controles.some(c => !c.global) ? `<button class="primaire" id="exporter">Exporter la liste à corriger</button>` : ""}
+        <a class="bouton" href="/import.html">Réimporter</a></div>
+    </div>
+    <div class="kpis">
+      <div class="carte kpi rouge"><div class="libelle">Anomalies critiques</div><div class="valeur num">${parGravite("CRITIQUE")}</div><div class="detail">faussent les chiffres</div></div>
+      <div class="carte kpi"><div class="libelle">Anomalies importantes</div><div class="valeur num" style="color:var(--alerte)">${parGravite("IMPORTANTE")}</div><div class="detail">chiffres approximatifs</div></div>
+      <div class="carte kpi bleu"><div class="libelle">Informations</div><div class="valeur num">${parGravite("INFORMATION")}</div><div class="detail">limitent la portée de l'analyse</div></div>
+      <div class="carte kpi"><div class="libelle">Stock analysé</div><div class="valeur num">${euros(r.valeurStock)}</div><div class="detail">${fmt0.format(r.nbArticles)} articles</div></div>
+    </div>
+    ${r.controles.length ? r.controles.map(c => controle(c, r.nbArticles)).join("")
+      : `<div class="carte bravo"><b>Aucune anomalie.</b><p class="doux">Les ${r.nbControles} contrôles sont passés.</p></div>`}`;
+  const bouton = $("exporter");
+  if (bouton) bouton.onclick = async () => {
+    bouton.disabled = true;
+    try { await koobEspace.telecharger("/api/qualite/export", "koob-qualite-donnees.csv"); }
+    catch (e) { alert("Export impossible : " + e.message); }
+    finally { bouton.disabled = false; }
+  };
+}
+
+api("/api/qualite").then(afficher).catch(e => {
+  $("contenu").innerHTML = `<div class="carte vide erreur">Contrôle impossible : ${esc(e.message)}</div>`;
+});
+</script>
+</body>
+</html>

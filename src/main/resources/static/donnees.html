@@ -220,7 +220,7 @@ $("exemple").onclick = () => appel("/api/imports/exemple", { method: "POST" }).t
 $("import").onsubmit = ev => {
   ev.preventDefault();
   appel("/api/imports", { method: "POST", body: new FormData(ev.target) })
-    .then(b => { afficherBilan(b); $("bilan").insertAdjacentHTML("beforeend", ' <a href="/">Voir l\'analyse →</a>'); })
+    .then(b => { afficherBilan(b); $("bilan").insertAdjacentHTML("beforeend", ' <a href="/qualite.html">Note de qualité →</a> <a href="/">Voir l\'analyse →</a>'); })
     .catch(erreurBilan);
 };
 

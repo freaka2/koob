@@ -26,13 +26,19 @@
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
 a { color: var(--accent); }
 .num { font-variant-numeric: tabular-nums; }
-header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 14px 32px; border-bottom: 1px solid var(--trait); background: var(--carte); position: sticky; top: 0; z-index: 5; }
 header .logo { font-weight: 800; font-size: 20px; letter-spacing: -.5px; }
 header .logo span { color: var(--accent); }
-header nav { display: flex; gap: 4px; }
-header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+header nav { display: flex; flex-wrap: wrap; gap: 4px; }
+header nav a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
+header > button, header > a { white-space: nowrap; }
 header nav a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
-header .periode { margin-left: auto; color: var(--doux); }
+header .periode { margin-left: auto; color: var(--doux); white-space: nowrap; }
+.bandeau-qualite { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 0 0 16px; padding: 9px 14px; border-radius: 10px; text-decoration: none; color: var(--texte); background: var(--carte); border: 1px solid var(--trait); border-left: 4px solid var(--qualite); }
+.bandeau-qualite b { color: var(--qualite); }
+.bandeau-qualite span { margin-left: auto; color: var(--accent); }
+.bandeau-qualite.FIABLE { --qualite: var(--gain); } .bandeau-qualite.A_VERIFIER { --qualite: #b7791f; } .bandeau-qualite.INSUFFISANT { --qualite: var(--perte); }
+@media print { .bandeau-qualite { display: none; } }
 .bouton-presenter { text-decoration: none; background: var(--accent); color: #fff; font-weight: 650; padding: 7px 14px; border-radius: 8px; }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; }
 button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -226,7 +232,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
 <body>
 <header>
   <div class="logo">koob<span>.</span></div>
-  <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
   <div class="periode num" id="periode"></div>
   <a href="/presentation.html" id="btnPresenter" class="bouton-presenter">▶ Présenter</a>
   <button id="btnImprimer" title="Imprimer ou enregistrer en PDF">Imprimer / PDF</button>
@@ -317,6 +323,7 @@ async function demarrer() {
     }
     parametres = resultat.parametres;
     afficher();
+    api("/api/qualite").then(q => { qualite = q; bandeauQualite(); }).catch(() => {});
     if (location.hash === "#fournisseurs") $("fournisseurs")?.scrollIntoView({ behavior: "smooth" });
     if (location.hash === "#export") {
       $("sectionTout").scrollIntoView({ behavior: "smooth" });
@@ -325,6 +332,17 @@ async function demarrer() {
   } catch (e) {
     $("contenu").innerHTML = `<div class="chargement erreur">Impossible de charger l'analyse : ${esc(e.message)}</div>`;
   }
+}
+
+/** Rappel de la note de qualité des données, en tête du tableau de bord : les chiffres valent ce que valent les données. */
+let qualite = null;
+function bandeauQualite() {
+  if (!qualite || qualite.niveau === "VIDE" || $("bandeauQualite")) return;
+  const textes = { FIABLE: "Données fiables", A_VERIFIER: "Données à vérifier", INSUFFISANT: "Données insuffisantes" };
+  const graves = qualite.controles.filter(c => c.gravite === "CRITIQUE").length;
+  $("contenu").insertAdjacentHTML("afterbegin", `<a id="bandeauQualite" class="bandeau-qualite ${qualite.niveau}" href="/qualite.html">
+    <b>${textes[qualite.niveau]}</b> · ${qualite.score} % des articles sans anomalie qui fausse leurs chiffres${graves ? ` · ${graves} anomalie${graves > 1 ? "s" : ""} critique${graves > 1 ? "s" : ""}` : ""}
+    <span>Voir la note de qualité →</span></a>`);
 }
 
 function analyser(p) {
@@ -356,6 +374,7 @@ function afficherVide() {
 
 function afficher() {
   afficherAnalyse();
+  bandeauQualite();
   window.koobPerimetre?.monter($("contenu"), resultat.perimetre, resultat.parametres);
 }
 

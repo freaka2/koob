@@ -154,6 +154,19 @@ depuis la page Données pour l'ajuster. Chaque mapping est testé sur un extrait
 
 Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`), UTF-8 ou Windows-1252.
 
+### Note de qualité des données
+
+Après chaque import, la page **Qualité** (`/qualite.html`) note les données chargées : la part des articles sans
+anomalie qui fausse leurs chiffres, et un verdict (fiables, à vérifier, insuffisantes), rappelé en tête du tableau
+de bord. Chaque anomalie dit ce qu'elle fausse dans l'analyse, ce qu'il faut corriger dans l'ERP, et liste les
+articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste complète à corriger.
+
+| Gravité | Contrôles |
+|---|---|
+| Critique | prix à zéro, stock final négatif ; aucun mouvement, aucune consommation ni vente |
+| Importante | mouvements incohérents avec le stock final (stock reconstitué sous zéro), stock final absent, délai absent, délai nul ou de plus d'un an ; historique de moins de six mois, aucune réception |
+| Information | stock sans aucun mouvement, stock de sécurité et taille de lot absents, famille absente, désignation ou unité absente ; historique de moins d'un an |
+
 ## Analyse
 
 - **ABC** sur la valeur consommée (ou quantité, nombre de sorties), bornes par défaut 80 / 95 %.
@@ -210,6 +223,8 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | POST | `/api/imports` | multipart `mapping` + `articles` + `mouvements` ; remplace le jeu de données |
 | POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
+| GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
+| GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` |
 | GET | `/api/modele-interne` | champs cibles du modèle interne |
 | GET / PUT / DELETE | `/api/mappings[/{id}]` | lister, lire, enregistrer, supprimer un mapping (les prédéfinis sont protégés) |
