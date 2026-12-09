@@ -394,6 +394,7 @@ function afficherAnalyse() {
       <span>③ Ouvrez une référence du <a href="#" data-aller="corpsTop">top 10</a> pour voir sa courbe</span>
       <span>④ Changez une politique dans <a href="#" data-aller="parametres">Paramètres</a></span>
       <span>⑤ <a href="#" data-aller="btnExport">Exportez</a> les paramètres cibles vers Excel</span>
+      <a href="#" data-reinitialiser class="reinit" title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a>
       <button title="Masquer" id="guideFermer">×</button>
     </div>
     <div class="alerte" id="alerteEstime">Certains stocks finaux ne figurent pas dans l'extraction : ils ont été estimés à partir des mouvements.</div>
@@ -854,6 +855,7 @@ function installerGuide() {
   };
   $("guide").onclick = e => {
     if (e.target.closest("[data-visite]")) { window.koobVisite?.lancer("courte"); return; }
+    if (e.target.closest("[data-reinitialiser]")) { e.preventDefault(); window.koobDemo?.reinitialiser(); return; }
     const a = e.target.closest("a[data-aller]"); if (!a) return;
     e.preventDefault();
     if (a.dataset.aller === "parametres") { ouvrirParametres(); return; }

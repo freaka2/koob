@@ -7,6 +7,10 @@ import com.koob.domaine.port.entrant.ImporterCommandesOuvertes;
 import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
+import com.koob.domaine.port.entrant.GererScenarios;
+import com.koob.domaine.port.entrant.PiloterDecisions;
+import com.koob.domaine.modele.decision.Decision;
+import com.koob.domaine.modele.scenario.Scenario;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,9 +40,14 @@ public class ImportControleur {
     private final ImporterReceptions importerReceptions;
     private final ImporterCommandesOuvertes importerCommandes;
     private final GererOrganisation organisation;
+    private final GererScenarios scenarios;
+    private final PiloterDecisions decisions;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
-                            ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation) {
+                            ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
+                            GererScenarios scenarios, PiloterDecisions decisions) {
+        this.scenarios = scenarios;
+        this.decisions = decisions;
         this.organisation = organisation;
         this.importerCommandes = importerCommandes;
         this.importerReceptions = importerReceptions;
@@ -83,5 +92,20 @@ public class ImportControleur {
             organisation.importerAffectations(new FichierExtraction(NatureFichier.ORGANISATION, "affectations.csv", f));
         }
         return resume;
+    }
+
+    /**
+     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios et les décisions, puis recharge
+     * l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation). Les mappings sont gardés.
+     */
+    @PostMapping("/exemple/reinitialiser")
+    public ResumeImport reinitialiserDemonstration() throws IOException {
+        for (Decision decision : decisions.lister()) {
+            decisions.supprimer(decision.id());
+        }
+        for (Scenario scenario : scenarios.lister()) {
+            scenarios.supprimer(scenario.id());
+        }
+        return importerExemple();
     }
 }

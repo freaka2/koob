@@ -204,8 +204,10 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
       <div class="grille">${PROFILS.map(p => `<button type="button" data-profil="${p.id}" class="${p.id === actuel ? "actif" : ""}">
         <b>${esc(p.titre)}</b><span>${esc(p.detail)}</span><i>${esc(p.question)}</i></button>`).join("")}</div>
       <div class="bas"><a data-profil="${TOUT}">Voir tous les écrans, sans parcours</a>
-        ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}</div>`;
+        ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}
+        <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a></div>`;
     bloc.onclick = e => {
+      if (e.target.closest("[data-reinitialiser]")) { reinitialiserDemo(); return; }
       const cible = e.target.closest("[data-profil],[data-fermer]");
       if (!cible) return;
       if (cible.hasAttribute("data-fermer")) { ecrire(CLE_PROFIL, TOUT); bloc.remove(); installer(); return; }
@@ -219,6 +221,34 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     };
     (document.querySelector(".parcours") || header).after(bloc);
   }
+
+  /** Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration. */
+  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin"];
+
+  /**
+   * Remet la démonstration à zéro, entre deux rendez-vous : le serveur supprime scénarios et décisions et recharge
+   * l'exemple ; le navigateur oublie les réglages, le profil et la visite en cours. Retour au tableau de bord.
+   */
+  async function reinitialiserDemo() {
+    if (!confirm("Remettre la démo à zéro ?\n\nL'exemple est rechargé (articles, mouvements, réceptions, commandes, "
+      + "organisation) ; les scénarios et les décisions sont supprimés ; les réglages, le profil et les choix faits "
+      + "dans ce navigateur sont oubliés. Les mappings sont gardés.")) return false;
+    const r = await fetch("/api/imports/exemple/reinitialiser", { method: "POST" });
+    if (!r.ok) {
+      let msg = r.status + " " + r.statusText;
+      try { const j = await r.json(); msg = j.detail || msg; } catch (_) {}
+      alert("Remise à zéro impossible : " + msg);
+      return false;
+    }
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith("koob.") && !CLES_GARDEES.includes(k))
+        .forEach(k => localStorage.removeItem(k));
+      Object.keys(sessionStorage).filter(k => k.startsWith("koob.")).forEach(k => sessionStorage.removeItem(k));
+    } catch (_) {}
+    location.href = "/";
+    return true;
+  }
+  window.koobDemo = { reinitialiser: reinitialiserDemo };
 
   function bandeau(header) {
     const p = profil();
