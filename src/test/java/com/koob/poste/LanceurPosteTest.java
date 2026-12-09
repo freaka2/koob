@@ -24,6 +24,7 @@ class LanceurPosteTest {
     void respecte_le_port_demande_en_argument() {
         assertThat(LanceurPoste.portDemande(new String[]{})).isEqualTo(8080);
         assertThat(LanceurPoste.portDemande(new String[]{"--server.port=9000", "--debug"})).isEqualTo(9000);
+        assertThat(LanceurPoste.portDemande(new String[]{"--server.port=abc"})).isEqualTo(8080);
         assertThat(LanceurPoste.arguments(new String[]{"--server.port=9000", "--debug"}, 9000))
                 .startsWith("--debug", "--server.port=9000").hasSize(3);
     }

@@ -8,6 +8,7 @@ import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Locale;
@@ -22,6 +23,7 @@ public final class LanceurPoste {
 
     static final int PORT_HABITUEL = 8080;
     private static final String OPTION_PORT = "--server.port=";
+    private static final Path XDG_OPEN = Path.of("/usr/bin/xdg-open");
 
     private LanceurPoste() {
     }
@@ -51,10 +53,16 @@ public final class LanceurPoste {
         }
     }
 
-    /** Port demandé en argument (--server.port=…), sinon le port habituel. */
+    /** Port demandé en argument (--server.port=…), sinon (ou s'il n'est pas un nombre) le port habituel. */
     static int portDemande(String[] args) {
         return Arrays.stream(args).filter(a -> a.startsWith(OPTION_PORT)).reduce((a, b) -> b)
-                .map(a -> Integer.parseInt(a.substring(OPTION_PORT.length()))).orElse(PORT_HABITUEL);
+                .map(a -> {
+                    try {
+                        return Integer.parseInt(a.substring(OPTION_PORT.length()).trim());
+                    } catch (NumberFormatException e) {
+                        return PORT_HABITUEL;
+                    }
+                }).orElse(PORT_HABITUEL);
     }
 
     /** Arguments de l'utilisateur (sans son port, déjà pris en compte), puis ceux du poste : port et journal. */
@@ -78,8 +86,9 @@ public final class LanceurPoste {
                     && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 Desktop.getDesktop().browse(adresse);
             } else if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("linux")
-                    && !GraphicsEnvironment.isHeadless()) {
-                new ProcessBuilder("xdg-open", adresse.toString()).start();
+                    && !GraphicsEnvironment.isHeadless() && Files.isExecutable(XDG_OPEN)) {
+                // Chemin absolu : pas de programme homonyme pris dans le PATH.
+                new ProcessBuilder(XDG_OPEN.toString(), adresse.toString()).start();
             } else {
                 System.out.println("Ouvrez " + adresse + " dans votre navigateur.");
             }
