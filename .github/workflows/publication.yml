@@ -9,7 +9,9 @@ name: Publication
 #     nouvelle étiquette (ex. v0.3.0) dans « Choose a tag », puis « Publish release » ; les fichiers y sont ajoutés ;
 #   - en ligne de commande : git tag v0.3.0 && git push origin v0.3.0 ; la Release est alors créée ici.
 # Sur une pull request qui touche aux installateurs, tout est construit et testé sans rien publier : les fichiers sont
-# téléchargeables depuis l'exécution (onglet Actions, « Artifacts »), pour les essayer avant la fusion.
+# téléchargeables depuis l'exécution (onglet Actions, « Artifacts »), pour les essayer avant la fusion. Sauf macOS : les
+# machines Mac de GitHub sont rares (attente longue, parfois annulation), le dmg n'est donc construit que pour les
+# Releases ; s'il échoue, le JAR et les autres installateurs sont publiés quand même.
 
 on:
   push:
@@ -109,7 +111,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest", "windows-latest"]')
+          || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
