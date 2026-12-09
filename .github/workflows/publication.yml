@@ -1,0 +1,48 @@
+name: Publication
+
+# Publie une version prête à l'emploi de koob : à chaque étiquette « v* » poussée (ex. git tag v0.1.0 && git push
+# origin v0.1.0), le JAR exécutable est construit, testé, puis joint à une « Release » GitHub. Une personne qui
+# arrive sur le dépôt le télécharge et le lance avec « java -jar koob.jar », sans Maven ni code source.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Construction et tests
+        run: ./mvnw -B verify && cp target/koob-*.jar koob.jar
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" koob.jar --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "koob $GITHUB_REF_NAME" --notes "$(cat <<'NOTES'
+          ## Lancer koob
+
+          1. Installer Java 21 ou plus récent (par exemple Temurin : https://adoptium.net).
+          2. Télécharger `koob.jar` ci-dessous.
+          3. Dans un terminal, dans le dossier du fichier : `java -jar koob.jar`
+          4. Ouvrir http://127.0.0.1:8080 et cliquer sur « Charger l'exemple SAP ».
+
+          Les données restent sur le poste (`~/.koob`).
+          NOTES
+          )" --generate-notes

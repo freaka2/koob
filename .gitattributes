@@ -1,0 +1,3 @@
+# Scripts du Maven Wrapper : fins de ligne attendues par chaque système, quel que soit le poste qui les extrait.
+mvnw      text eol=lf
+*.cmd     text eol=crlf

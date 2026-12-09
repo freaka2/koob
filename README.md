@@ -8,8 +8,21 @@ interrogé comme un cube OLAP.
 
 ## Lancer
 
+Seul **Java 21** (ou plus récent) est nécessaire, par exemple [Temurin](https://adoptium.net) ; pas besoin
+d'installer Maven ni de savoir programmer.
+
+**Sans le code source** : télécharger `koob.jar` depuis la dernière
+[Release](https://github.com/freaka2/koob/releases/latest), puis dans un terminal, dans le dossier du fichier :
+
 ```
-mvn spring-boot:run
+java -jar koob.jar
+```
+
+**Depuis le dépôt cloné** : le Maven Wrapper télécharge lui-même la bonne version de Maven au premier lancement.
+
+```
+./mvnw spring-boot:run        # macOS, Linux
+mvnw.cmd spring-boot:run      # Windows
 ```
 
 Puis ouvrir http://127.0.0.1:8080 et cliquer sur « Charger l'exemple SAP ».
@@ -33,7 +46,7 @@ rien ne quitte le poste.
 La CI (GitHub Actions, gratuite pour ce dépôt public) joue les mêmes vérifications à chaque PR :
 
 ```
-mvn -B verify                                # compilation sans avertissement, tests Java, seuils de couverture
+./mvnw -B verify                             # compilation sans avertissement, tests Java, seuils de couverture
 node --test 'src/test/js/*.test.mjs'         # pseudonymisation dans le navigateur
 node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwright), sur l'exemple fourni
 ```
@@ -48,8 +61,10 @@ node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwr
 - **CodeQL** : analyse de sécurité du code Java et JavaScript (onglet « Security » du dépôt).
 - **Tests de mutation** (PIT, chaque lundi, ou à la main depuis l'onglet Actions) : PIT introduit des erreurs dans
   le code du domaine et vérifie que les tests les détectent ; au moins 60 % des mutants doivent l'être (65 % en
-  décembre 2026). En local : `mvn -B test-compile org.pitest:pitest-maven:mutationCoverage`, rapport dans
+  décembre 2026). En local : `./mvnw -B test-compile org.pitest:pitest-maven:mutationCoverage`, rapport dans
   `target/pit-reports/index.html`.
+- **Publication** : pousser une étiquette (`git tag v0.1.0 && git push origin v0.1.0`) construit et teste le JAR,
+  puis le joint à une Release GitHub, prête à télécharger.
 - **Dependabot** : mises à jour hebdomadaires des dépendances Maven, de l'image et des actions.
 
 ## Version hébergée
