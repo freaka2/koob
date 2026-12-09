@@ -1,0 +1,61 @@
+name: Tests de mutation
+
+# PIT modifie le code du domaine (conditions inversées, calculs changés, valeurs de retour…) et vérifie que les
+# tests échouent à chaque fois. Un mutant qui « survit » montre un comportement que les tests ne vérifient pas.
+# Trop lent pour chaque PR (quelques minutes) : chaque lundi, ou à la main (onglet Actions, « Run workflow »).
+# Échoue si moins de 60 % des mutants sont détectés ; GitHub prévient alors par e-mail.
+
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+  # Pour vérifier une modification de ce workflow avant de la fusionner.
+  pull_request:
+    paths: ['.github/workflows/mutation.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Tests de mutation du domaine
+        run: mvn -B test-compile org.pitest:pitest-maven:mutationCoverage
+      - name: Résumé
+        if: always()
+        run: |
+          f=target/pit-reports/mutations.xml
+          [ -f "$f" ] || exit 0
+          total=$(grep -c '<mutation ' "$f")
+          tues=$(grep -c "status='KILLED'\|status='TIMED_OUT'" "$f")
+          survivants=$(grep -c "status='SURVIVED'" "$f")
+          sans=$(grep -c "status='NO_COVERAGE'" "$f")
+          {
+            echo "## Tests de mutation"
+            echo "| Mutants | Détectés | Survivants | Non couverts | Score |"
+            echo "|---|---|---|---|---|"
+            echo "| $total | $tues | $survivants | $sans | $(( 100 * tues / total )) % |"
+            echo
+            echo "Détail : artefact « rapport-mutation » (ouvrir index.html)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-mutation
+          path: target/pit-reports/
+          if-no-files-found: ignore
