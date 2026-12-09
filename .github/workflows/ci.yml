@@ -69,9 +69,10 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Image Docker
         run: docker build -t koob:ci .
+      # Mêmes contraintes que deploiement/compose.yaml : système de fichiers en lecture seule, /tmp en tmpfs.
       - name: Démarrage de l'image et parcours de démonstration
         run: |
-          docker run -d --name koob -p 8080:8080 --read-only --tmpfs /tmp \
+          docker run -d --name koob -p 8080:8080 --read-only --tmpfs /tmp:exec,size=256m \
             -e KOOB_ADMIN_JETON="$(openssl rand -hex 24)" -e KOOB_CONTACT=essai@exemple.fr koob:ci
           for i in $(seq 60); do curl -sf localhost:8080/api/hebergement > /dev/null && break; sleep 2; done
           curl -sf localhost:8080/api/hebergement | jq -e '.actif and .demoLibre and .contact == "essai@exemple.fr"'

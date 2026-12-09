@@ -17,8 +17,10 @@ services:
       - "8080"
     mem_limit: ${KOOB_MEMOIRE:-4g}
     read_only: true
+    # DuckDB extrait sa bibliothèque native (~60 Mo) dans /tmp puis la charge : le tmpfs doit être exécutable
+    # (Docker le monte en noexec par défaut) et assez grand.
     tmpfs:
-      - /tmp
+      - /tmp:exec,size=256m
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
