@@ -1,19 +1,28 @@
 name: Publication
 
-# Publie une version prête à l'emploi de koob : le JAR exécutable est construit, testé, puis joint à une « Release »
-# GitHub. Une personne qui arrive sur le dépôt le télécharge et le lance avec « java -jar koob.jar », sans Maven ni
-# code source. Deux façons de déclencher une publication :
+# Publie une version prête à l'emploi de koob, jointe à une « Release » GitHub :
+#   - les applications de bureau, avec leur propre Java (rien à installer) : Windows (zip), macOS (dmg), Linux (deb,
+#     tar.gz) ; double-clic, une petite fenêtre de contrôle s'ouvre et le navigateur affiche koob ;
+#   - le JAR exécutable, pour qui a déjà Java 21 : « java -jar koob.jar ».
+# Deux façons de déclencher une publication :
 #   - depuis github.com (aussi sur téléphone, dans le navigateur) : Releases › « Draft a new release », saisir une
-#     nouvelle étiquette (ex. v0.1.0) dans « Choose a tag », puis « Publish release » ; koob.jar y est ajouté ;
-#   - en ligne de commande : git tag v0.1.0 && git push origin v0.1.0 ; la Release est alors créée ici.
+#     nouvelle étiquette (ex. v0.3.0) dans « Choose a tag », puis « Publish release » ; les fichiers y sont ajoutés ;
+#   - en ligne de commande : git tag v0.3.0 && git push origin v0.3.0 ; la Release est alors créée ici.
+# Sur une pull request qui touche aux installateurs, tout est construit et testé sans rien publier : les fichiers sont
+# téléchargeables depuis l'exécution (onglet Actions, « Artifacts »), pour les essayer avant la fusion.
 
 on:
   push:
     tags: ['v*']
   release:
     types: [published]
+  pull_request:
+    paths:
+      - 'installateur/**'
+      - 'src/main/java/com/koob/poste/**'
+      - '.github/workflows/publication.yml'
 
-# Une Release créée sur github.com peut aussi déclencher l'envoi de son étiquette : une seule publication à la fois.
+# Une Release créée sur github.com déclenche aussi l'envoi de son étiquette : une seule publication à la fois.
 concurrency:
   group: publication-${{ github.ref_name }}
 
@@ -21,25 +30,55 @@ permissions:
   contents: write
 
 jobs:
-  publier:
+  jar:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      publier: ${{ steps.utile.outputs.publier }}
+      version: ${{ steps.utile.outputs.version }}
     steps:
+      # Étiquette envoyée par la création d'une Release sur github.com : l'événement « release » s'en occupe déjà.
+      - name: Publication à faire ?
+        id: utile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publier=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            publier=false
+          elif [ "$GITHUB_EVENT_NAME" = push ] && gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release déjà publiée sur github.com : publication faite par l'événement « release »."
+            echo "publier=false" >> "$GITHUB_OUTPUT"; echo "ignorer=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "publier=$publier" >> "$GITHUB_OUTPUT"
+          # Version des applications : celle de l'étiquette (v0.3.0 → 0.3.0), chiffres seulement.
+          version=""
+          [ "$publier" = true ] && version=$(echo "${GITHUB_REF_NAME#v}" | grep -Eo '^[0-9]+(\.[0-9]+){0,2}' || true)
+          echo "version=${version:-0.0.1}" >> "$GITHUB_OUTPUT"
       # Le dépôt est au format SHA-256, que actions/checkout ne sait pas récupérer : simple git fetch.
       - name: Récupération du code
+        if: steps.utile.outputs.ignorer != 'true'
         run: |
           git init --object-format=sha256 .
           git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
           git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
       - uses: actions/setup-java@v4
+        if: steps.utile.outputs.ignorer != 'true'
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
       - name: Construction et tests
+        if: steps.utile.outputs.ignorer != 'true'
         run: ./mvnw -B verify && cp target/koob-*.jar koob.jar
+      - uses: actions/upload-artifact@v4
+        if: steps.utile.outputs.ignorer != 'true'
+        with:
+          name: koob-jar
+          path: koob.jar
       - name: Release GitHub
+        if: steps.utile.outputs.publier == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -50,13 +89,73 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" koob.jar --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "koob $GITHUB_REF_NAME" --notes "$(cat <<'NOTES'
-          ## Lancer koob
+          ## Installer koob
 
-          1. Installer Java 21 ou plus récent (par exemple Temurin : https://adoptium.net).
-          2. Télécharger `koob.jar` ci-dessous.
-          3. Dans un terminal, dans le dossier du fichier : `java -jar koob.jar`
-          4. Ouvrir http://127.0.0.1:8080 et cliquer sur « Charger l'exemple SAP ».
+          Téléchargez le fichier de votre système ci-dessous (Java est inclus, rien d'autre à installer) :
 
-          Les données restent sur le poste (`~/.koob`).
+          - **Windows** : `koob-windows-x64.zip`. Décompressez-le, puis double-cliquez sur `koob.exe` dans le dossier `koob`. Pas besoin de droits d'administrateur.
+          - **macOS** (Apple Silicon) : `koob-macos-arm64.dmg`. Glissez koob dans Applications. Au premier lancement, macOS bloque l'application (elle n'est pas signée) : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+          - **Linux** : `koob-linux-x64.deb` (Ubuntu 24.04 et plus récent, Debian 13) ou `koob-linux-x64.tar.gz` (décompresser, puis lancer `koob/bin/koob`).
+
+          Une petite fenêtre « koob est lancé » s'ouvre, puis le navigateur affiche koob : cliquez sur « Visite guidée (2 min) ». Fermer la fenêtre arrête koob. Les données restent sur le poste (`~/.koob`).
+
+          **Avec Java 21 déjà installé** : `java -jar koob.jar`, puis ouvrir http://127.0.0.1:8080.
           NOTES
           )" --generate-notes
+
+  installateurs:
+    needs: jar
+    if: needs.jar.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: koob-jar
+      - name: Application avec son propre Java
+        run: installateur/construire.sh koob.jar "${{ needs.jar.outputs.version }}" sortie
+      # Sous Linux : toutes les pages et toutes les visites guidées, sur l'application construite et son Java embarqué
+      # (un module Java oublié se verrait ici).
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: '22'
+      - name: Tests de bout en bout sur l'application
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          KOOB_APPLICATION="$PWD/sortie/koob/bin/koob" node --test 'src/test/e2e/*.test.mjs'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koob-${{ runner.os }}
+          path: |
+            sortie/*.zip
+            sortie/*.dmg
+            sortie/*.deb
+            sortie/*.tar.gz
+      - name: Ajout à la Release
+        if: needs.jar.outputs.publier == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" sortie/*.zip sortie/*.dmg sortie/*.deb sortie/*.tar.gz \
+            --repo "$GITHUB_REPOSITORY" --clobber
