@@ -191,6 +191,22 @@ test("le rapport de diagnostic tient sur ses pages A4", async () => {
   }
 });
 
+test("la vue direction montre l'évolution d'un import à l'autre", async () => {
+  const historique = await (await fetch(BASE + "/api/historique")).json();
+  assert.ok(historique.length >= 1, "l'import de l'exemple ajoute un point à l'historique");
+  assert.equal(historique.at(-1).nbArticles, 180);
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/pilotage.html#direction", { waitUntil: "networkidle" });
+    await onglet.locator("#evolution").waitFor();
+    assert.equal(await onglet.locator("#evolution .evolution").count(), 5);
+    assert.match(await onglet.locator("#evolution").innerText(), /Valeur du stock[\s\S]*Qualité des données/);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();
