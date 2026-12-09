@@ -103,6 +103,7 @@
         ["Chiffrer les leviers", "/#sTaux", "« Et si… ? » et scénarios : trésorerie libérée et gain annuel par politique."],
         ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
+        ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
       ],
     },
   ];
@@ -263,7 +264,7 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     } else {
       const suivante = p.etapes[i + 1];
       bloc.innerHTML = `<span class="titre">Parcours ${esc(p.titre)}</span>
-        ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}">${"①②③④⑤⑥⑦⑧"[k]} ${esc(titre)}</a>`).join("")}
+        ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}">${"①②③④⑤⑥⑦⑧⑨⑩"[k]} ${esc(titre)}</a>`).join("")}
         ${suivante ? `<a class="suivant" href="${suivante[1]}">Étape suivante : ${esc(suivante[0])} →</a>`
           : i >= 0 ? `<span class="suivant">Parcours terminé ✓</span>` : ""}
         <button type="button" class="visite" title="Démonstration pas à pas des écrans de ce parcours">▶ Visite guidée</button>

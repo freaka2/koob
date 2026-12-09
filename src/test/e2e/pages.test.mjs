@@ -142,6 +142,55 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
   }
 });
 
+test("les pastilles « ? » expliquent les indicateurs et renvoient à la méthode", async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    await onglet.locator(".aide-pastille").first().waitFor();
+    assert.ok(await onglet.locator(".aide-pastille").count() >= 10, "pastilles manquantes");
+    await onglet.locator("[data-aide=surstock] .aide-pastille").first().click();
+    const bulle = onglet.locator(".aide-bulle");
+    assert.match(await bulle.innerText(), /^Surstock\n/);
+    const lien = await bulle.locator("a").getAttribute("href");
+    await onglet.keyboard.press("Escape");
+    assert.equal(await bulle.count(), 0, "la bulle devait se fermer");
+    // Chaque ancre citée existe dans la note de méthode.
+    const ancres = await onglet.evaluate(() => [...new Set(Object.values(window.koobAide.AIDE).map(t => t[2]).filter(Boolean))]);
+    await onglet.goto(BASE + lien, { waitUntil: "networkidle" });
+    await onglet.locator("#doc h2").first().waitFor();
+    const absentes = await onglet.evaluate(ids => ids.filter(id => !document.getElementById(id)), ancres);
+    assert.deepEqual(absentes, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("le rapport de diagnostic tient sur ses pages A4", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/rapport.html", { waitUntil: "networkidle" });
+    await onglet.locator(".page").first().waitFor();
+    assert.equal(await onglet.locator(".page").count(), 8);
+    assert.match(await onglet.locator(".page").nth(1).innerText(), /Synthèse pour la direction[\s\S]*Messages clés/i);
+    // À l'impression, chaque section tient sur une page A4 : pas de page de débordement.
+    await onglet.emulateMedia({ media: "print" });
+    const debordes = await onglet.evaluate(() => {
+      const a4 = 297 * 96 / 25.4;   // 297 mm en pixels CSS
+      return [...document.querySelectorAll(".page")].filter(p => p.offsetHeight > a4 + 1)
+        .map(p => p.querySelector("h2, h1")?.textContent);
+    });
+    assert.deepEqual(debordes, []);
+    // Les champs modifiables sont gardés dans le navigateur.
+    await onglet.locator("[data-champ=client]").first().evaluate(e => { e.textContent = "ACME"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.rapport")).client), "ACME");
+    assert.equal(await onglet.locator("[data-champ=client]").last().innerText(), "ACME");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

@@ -40,6 +40,7 @@ header .periode { margin-left: auto; color: var(--doux); white-space: nowrap; }
 .bandeau-qualite.FIABLE { --qualite: var(--gain); } .bandeau-qualite.A_VERIFIER { --qualite: #b7791f; } .bandeau-qualite.INSUFFISANT { --qualite: var(--perte); }
 @media print { .bandeau-qualite { display: none; } }
 .bouton-presenter { text-decoration: none; background: var(--accent); color: #fff; font-weight: 650; padding: 7px 14px; border-radius: 8px; }
+.bouton-rapport { text-decoration: none; color: var(--texte); border: 1px solid var(--trait); padding: 7px 14px; border-radius: 8px; white-space: nowrap; }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; }
 button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button:disabled { opacity: .5; cursor: wait; }
@@ -206,7 +207,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   :root { --fond: #fff; --carte: #fff; --texte: #111; --doux: #555; --trait: #ddd; --ombre: none; }
   body { background: #fff; font-size: 12px; }
   header { position: static; padding: 8px 0; }
-  header nav, header button, .bouton-presenter, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
+  header nav, header button, .bouton-presenter, .bouton-rapport, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
   #corpsScenarios button, #labelBdl, .voile, .tiroir, #sectionTout { display: none !important; }
   main { padding: 0; max-width: none; }
   .carte { break-inside: avoid; box-shadow: none; }
@@ -226,6 +227,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
+<script src="/aide.js"></script>
 <script src="/perimetre.js"></script>
 <script src="/visite.js"></script>
 </head>
@@ -235,6 +237,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
   <div class="periode num" id="periode"></div>
   <a href="/presentation.html" id="btnPresenter" class="bouton-presenter">▶ Présenter</a>
+  <a href="/rapport.html" class="bouton-rapport" title="Rapport de diagnostic à remettre au client (PDF)">Rapport de diagnostic</a>
   <button id="btnImprimer" title="Imprimer ou enregistrer en PDF">Imprimer / PDF</button>
   <button id="btnParametres">Paramètres de l'analyse</button>
 </header>
@@ -401,7 +404,7 @@ function afficherAnalyse() {
     <div class="alerte" id="alerteCourt">Historique court (${s.joursOuvres} jours ouvrés) : les consommations annuelles sont extrapolées et la régularité (XYZ) est peu fiable. Pour des résultats solides, importez au moins 6 à 12 mois de mouvements.</div>
     <section class="hero">
       <div class="carte principal">
-        <div class="etiquette">Surstock identifié</div>
+        <div class="etiquette" data-aide="surstock">Surstock identifié</div>
         <div class="montant num" id="heroMontant">0 €</div>
         <div class="phrase">soit <b>${pct.format(part)}</b> de la valeur de votre stock, immobilisés au-delà du stock maximum cible
           sur <b>${s.nbArticlesEnSurstock}</b> références. Ce surstock vous coûte
@@ -421,29 +424,29 @@ function afficherAnalyse() {
         </div>
       </div>
       <div class="kpis">
-        <div class="carte kpi vert"><div class="libelle">Gain annuel total</div>
+        <div class="carte kpi vert"><div class="libelle" data-aide="gainAnnuel">Gain annuel total</div>
           <div class="valeur num" id="kGain">0 €</div>
           <div class="detail">possession ${euros(s.economiePossession)} · passation ${euros(s.economiePassation)}</div></div>
-        <div class="carte kpi vert"><div class="libelle">Trésorerie libérée</div>
+        <div class="carte kpi vert"><div class="libelle" data-aide="tresorerie">Trésorerie libérée</div>
           <div class="valeur num" id="kTreso">0 €</div>
           <div class="detail">baisse du stock moyen, en une fois</div></div>
-        <div class="carte kpi violet"><div class="libelle">Stock dormant</div>
+        <div class="carte kpi violet"><div class="libelle" data-aide="dormant">Stock dormant</div>
           <div class="valeur num" id="kDormant">0 €</div>
           <div class="detail">${s.nbArticlesDormants} références sans consommation</div></div>
-        <div class="carte kpi"><div class="libelle">Références à reparamétrer</div>
+        <div class="carte kpi"><div class="libelle" data-aide="reparametrer">Références à reparamétrer</div>
           <div class="valeur num">${s.nbAModifier} <span style="font-size:16px;color:var(--doux)">/ ${s.nbArticles}</span></div>
           <div class="detail">surstock ≥ 500 € ou gain ≥ 100 €/an</div></div>
         <div class="carte kpi large service">
-          <div><div class="libelle">Service obtenu sur l'historique (α observé)</div>
+          <div><div class="libelle" data-aide="serviceObserve">Service obtenu sur l'historique (α observé)</div>
             <div class="valeur num observe">${s.tauxServiceObserveGlobal == null ? "—" : pct1.format(s.tauxServiceObserveGlobal)}</div>
             <div class="detail">${s.tauxServiceObserveGlobal == null
               ? "non mesurable : stock actuel absent de l'extraction"
               : `avec les paramètres actuels de l'ERP · <a href="#" id="voirRuptures">${nbEnRupture()} réf. en rupture</a>
                  · stock disponible ${pct1.format(s.disponibiliteObserveeGlobale)} des jours`}</div></div>
-          <div><div class="libelle">Taux de service visé (α, par cycle)</div>
+          <div><div class="libelle" data-aide="serviceVise">Taux de service visé (α, par cycle)</div>
             <div class="valeur num">${pct1.format(s.tauxServiceGlobal)}</div>
             <div class="detail">consigne, pondérée par la valeur consommée</div></div>
-          <div><div class="libelle">Taux de remplissage attendu (β)</div>
+          <div><div class="libelle" data-aide="remplissage">Taux de remplissage attendu (β)</div>
             <div class="valeur num">${pct1.format(s.tauxRemplissageGlobal)}</div>
             <div class="detail">part de la demande servie depuis le stock</div></div>
           <div class="detail" style="align-self:center">
@@ -457,7 +460,7 @@ function afficherAnalyse() {
     </section>
 
     <div class="note-methode">
-      <b>Comment ces gains sont calculés.</b> Les paramètres cibles ont été rejoués jour par jour sur votre consommation réelle
+      <b data-aide="simulation">Comment ces gains sont calculés.</b> Les paramètres cibles ont été rejoués jour par jour sur votre consommation réelle
       du ${dateFr(s.du)} au ${dateFr(s.au)} : le stock moyen cible est celui de cette simulation
       (<b class="v">${fmt0.format(s.valeurStockMoyenCible / 1e3)} k€</b>), pas celui de la formule SS + lot / 2
       (${fmt0.format(s.valeurStockMoyenCibleTheorique / 1e3)} k€).
@@ -470,13 +473,13 @@ function afficherAnalyse() {
     <section class="carte simulateur">
       <div><h2>Et si… ?</h2><p class="sous" style="margin:4px 0 0">Bougez un curseur : toute l'analyse est recalculée.</p>
         <div class="etat-calcul" id="etatCalcul"></div></div>
-      <div class="curseur"><label>Taux de possession annuel <b class="num" id="vTaux"></b></label>
+      <div class="curseur"><label data-aide="coutPossession">Taux de possession annuel <b class="num" id="vTaux"></b></label>
         <input type="range" id="sTaux" min="5" max="40" step="1">
         <small>coût du capital, stockage, assurance, obsolescence</small></div>
-      <div class="curseur"><label>Coût de passation d'une commande <b class="num" id="vCout"></b></label>
+      <div class="curseur"><label data-aide="coutPassation">Coût de passation d'une commande <b class="num" id="vCout"></b></label>
         <input type="range" id="sCout" min="10" max="300" step="5">
         <small>temps acheteur, réception, contrôle, facture</small></div>
-      <div class="curseur"><label>Taux de service, tous segments <b class="num" id="vService"></b></label>
+      <div class="curseur"><label data-aide="serviceVise">Taux de service, tous segments <b class="num" id="vService"></b></label>
         <input type="range" id="sService" min="-8" max="2" step="0.5">
         <small>décalage appliqué aux taux de chaque politique (pas aux taux choisis article par article)</small></div>
     </section>
@@ -534,7 +537,7 @@ function afficherAnalyse() {
       <div style="overflow-x:auto"><table>
         <thead><tr>
           <th>#</th><th>Référence</th><th>Segment</th>
-          <th>Taille de lot</th><th>Commandes / an</th><th>Stock de sécurité</th><th>Couverture (j)</th>
+          <th data-aide="lot">Taille de lot</th><th data-aide="commandesAn">Commandes / an</th><th data-aide="stockSecurite">Stock de sécurité</th><th data-aide="couverture">Couverture (j)</th>
           <th class="d">Surstock</th><th class="d">Gain / an</th><th></th>
         </tr></thead>
         <tbody id="corpsTop"></tbody>
@@ -544,12 +547,12 @@ function afficherAnalyse() {
 
     <section class="bas">
       <div class="carte">
-        <h2>Matrice ABC / XYZ</h2>
+        <h2 data-aide="matrice">Matrice ABC / XYZ</h2>
         <p class="sous">Intensité = surstock. Cliquez un segment pour filtrer le top 10.</p>
         <div class="matrice" id="matrice"></div>
       </div>
       <div class="carte">
-        <h2>Courbe de Pareto</h2>
+        <h2 data-aide="pareto">Courbe de Pareto</h2>
         <p class="sous" id="sousPareto"></p>
         <div id="pareto"></div>
       </div>
@@ -577,9 +580,9 @@ function afficherAnalyse() {
         <span class="compte num" id="compteTout"></span>
       </div>
       <div style="overflow-x:auto"><table>
-        <thead><tr><th>Référence</th><th>Seg.</th><th>Politique cible</th><th>Emplacement</th>
-          <th>Lot</th><th>Cdes / an</th><th>Stock sécu.</th><th>Couv. (j)</th>
-          <th class="d">Surstock</th><th class="d">Gain / an</th><th class="d">Trésorerie</th></tr></thead>
+        <thead><tr><th>Référence</th><th data-aide="matrice">Seg.</th><th>Politique cible</th><th>Emplacement</th>
+          <th>Lot</th><th>Cdes / an</th><th data-aide="stockSecurite">Stock sécu.</th><th>Couv. (j)</th>
+          <th class="d" data-aide="surstock">Surstock</th><th class="d">Gain / an</th><th class="d">Trésorerie</th></tr></thead>
         <tbody id="corpsTout"></tbody>
       </table></div>
       <div class="pager"><button id="pPrec">‹ Précédent</button><span id="pInfo" class="num"></span><button id="pSuiv">Suivant ›</button></div>

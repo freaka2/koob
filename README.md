@@ -118,6 +118,10 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 8. **Agir** : exporter les paramètres cibles vers Excel, ou directement la liste des **corrections à saisir dans
    l'ERP** (délai de livraison PLIFZ, stock de sécurité EISBE, taille de lot BSTFE), imprimer la synthèse en PDF,
    présenter le diagnostic à la direction (bouton *▶ Présenter*).
+9. **Remettre le rapport de diagnostic** (`/rapport.html`, bouton *Rapport de diagnostic*) : huit pages A4 à
+   enregistrer en PDF et à laisser au client (synthèse et messages clés, fiabilité des données, matrice ABC/XYZ,
+   références prioritaires avec les paramètres à saisir, stock dormant et fournisseurs, plan d'actions, méthode).
+   Le nom du client, l'auteur et les notes se modifient directement dans la page.
 
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
 *Données*) recharge l'exemple et efface scénarios, décisions et réglages du navigateur ; les mappings sont gardés.
@@ -191,6 +195,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
 - Formules et hypothèses détaillées dans l'application (« Comment koob calcule-t-il ces chiffres ? »).
 - **Vérifiabilité** : détail du calcul de chaque article (formule et application numérique) et export CSV pour
   Excel avec toutes les grandeurs intermédiaires. Formules et limites : [`docs/methodologie.md`](docs/methodologie.md).
+- **Pastilles « ? »** à côté des indicateurs (surstock, gain annuel, trésorerie, dormant, α, β, matrice, stock de
+  sécurité, couverture…) : la définition en une phrase et un lien vers la section de la note de méthode
+  (`aide.js`, glossaire unique pour toutes les pages).
 
 ## Pilotage par métier
 
