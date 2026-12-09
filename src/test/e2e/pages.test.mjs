@@ -207,6 +207,35 @@ test("la vue direction montre l'évolution d'un import à l'autre", async () => 
   }
 });
 
+test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  let verifications = 0;
+  // Application de bureau en 0.3.0 ; la 0.4.0 est publiée (réponses du serveur simulées).
+  await onglet.route("**/api/version", r => r.fulfill({ json: { actuelle: "0.3.0", verifiable: true, derniere: null, adresse: null, nouvelle: false } }));
+  await onglet.route("**/api/version/verifier", r => { verifications++; r.fulfill({ json: {
+    actuelle: "0.3.0", verifiable: true, derniere: "0.4.0", adresse: "https://github.com/freaka2/koob/releases/tag/v0.4.0", nouvelle: true } }); });
+  try {
+    await onglet.goto(BASE + "/qualite.html", { waitUntil: "networkidle" });
+    assert.equal(verifications, 0, "rien n'est demandé sans l'accord de l'utilisateur");
+    assert.equal(await onglet.locator(".version-bandeau").count(), 0);
+    await onglet.locator(".profil-bouton").click();
+    await onglet.locator("[data-version-auto]").check();
+    await onglet.locator(".version-bandeau").waitFor();
+    assert.match(await onglet.locator(".version-bandeau").innerText(), /0\.4\.0[\s\S]*0\.3\.0/);
+    assert.match(await onglet.locator("[data-version-message]").innerText(), /0\.4\.0 disponible/);
+    // Page suivante : la réponse du jour est gardée, pas de nouvelle demande ; « Masquer » vaut pour cette version.
+    await onglet.goto(BASE + "/qualite.html", { waitUntil: "networkidle" });
+    await onglet.locator(".version-bandeau").waitFor();
+    assert.equal(verifications, 1);
+    await onglet.locator(".version-bandeau button").click();
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.equal(await onglet.locator(".version-bandeau").count(), 0);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

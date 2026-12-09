@@ -27,6 +27,8 @@ description="Politiques de gestion des stocks ABC/XYZ"
 commun=(--name koob --vendor koob --input "$travail/entree" --main-jar koob.jar --description "$description"
   # Lancement « poste » : fenêtre de contrôle, navigateur ouvert tout seul, journal dans ~/.koob/koob.log.
   --java-options -Dkoob.poste=true --java-options -XX:MaxRAMPercentage=50
+  # Version installée, comparée à la dernière publiée si l'utilisateur active « Prévenir des nouvelles versions ».
+  --java-options "-Dkoob.version=$version"
   --add-modules "$modules"
   --jlink-options "--strip-debug --no-man-pages --no-header-files --strip-native-commands --include-locales=fr,en")
 

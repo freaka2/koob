@@ -26,6 +26,7 @@ import com.koob.infra.organisation.DepotOrganisationJson;
 import com.koob.domaine.service.ServiceReceptions;
 import com.koob.domaine.service.ServiceReseau;
 import com.koob.domaine.service.ServiceScenarios;
+import com.koob.domaine.service.ServiceVersion;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
 import com.koob.infra.duckdb.StockageCube;
 import com.koob.infra.hebergement.DepotsRoutes;
@@ -34,6 +35,7 @@ import com.koob.infra.json.DepotDecisionsJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
+import com.koob.infra.version.SourceVersionsGitHub;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,9 +46,12 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -195,6 +200,19 @@ public class ConfigurationKoob {
     public ServiceHistorique serviceHistorique(DepotHistorique depot, EntrepotCube entrepot, AnalyserStocks analyse,
                                                ServiceQualite qualite, Clock horloge) {
         return new ServiceHistorique(depot, entrepot, analyse, qualite, horloge);
+    }
+
+    /**
+     * Version installée : connue seulement dans l'application de bureau (jpackage passe {@code -Dkoob.version}). Le
+     * jar lancé à la main et la version hébergée ne proposent pas la vérification.
+     */
+    @Bean
+    public ServiceVersion serviceVersion(JsonMapper json, @Value("${koob.version:}") String version,
+                                         @Value("${koob.poste:false}") boolean poste,
+                                         @Value("${koob.version.source}") URI source) {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NORMAL).build();
+        return new ServiceVersion(poste ? version : null, new SourceVersionsGitHub(client, json, source));
     }
 
     private static void creerRepertoireSiFichier(String url) {
