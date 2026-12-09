@@ -166,6 +166,31 @@ test("les pastilles « ? » expliquent les indicateurs et renvoient à la métho
   }
 });
 
+test("le rapport de diagnostic tient sur ses pages A4", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/rapport.html", { waitUntil: "networkidle" });
+    await onglet.locator(".page").first().waitFor();
+    assert.equal(await onglet.locator(".page").count(), 8);
+    assert.match(await onglet.locator(".page").nth(1).innerText(), /Synthèse pour la direction[\s\S]*Messages clés/i);
+    // À l'impression, chaque section tient sur une page A4 : pas de page de débordement.
+    await onglet.emulateMedia({ media: "print" });
+    const debordes = await onglet.evaluate(() => {
+      const a4 = 297 * 96 / 25.4;   // 297 mm en pixels CSS
+      return [...document.querySelectorAll(".page")].filter(p => p.offsetHeight > a4 + 1)
+        .map(p => p.querySelector("h2, h1")?.textContent);
+    });
+    assert.deepEqual(debordes, []);
+    // Les champs modifiables sont gardés dans le navigateur.
+    await onglet.locator("[data-champ=client]").first().evaluate(e => { e.textContent = "ACME"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.rapport")).client), "ACME");
+    assert.equal(await onglet.locator("[data-champ=client]").last().innerText(), "ACME");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

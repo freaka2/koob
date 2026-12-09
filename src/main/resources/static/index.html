@@ -40,6 +40,7 @@ header .periode { margin-left: auto; color: var(--doux); white-space: nowrap; }
 .bandeau-qualite.FIABLE { --qualite: var(--gain); } .bandeau-qualite.A_VERIFIER { --qualite: #b7791f; } .bandeau-qualite.INSUFFISANT { --qualite: var(--perte); }
 @media print { .bandeau-qualite { display: none; } }
 .bouton-presenter { text-decoration: none; background: var(--accent); color: #fff; font-weight: 650; padding: 7px 14px; border-radius: 8px; }
+.bouton-rapport { text-decoration: none; color: var(--texte); border: 1px solid var(--trait); padding: 7px 14px; border-radius: 8px; white-space: nowrap; }
 button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); padding: 7px 14px; }
 button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button:disabled { opacity: .5; cursor: wait; }
@@ -206,7 +207,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   :root { --fond: #fff; --carte: #fff; --texte: #111; --doux: #555; --trait: #ddd; --ombre: none; }
   body { background: #fff; font-size: 12px; }
   header { position: static; padding: 8px 0; }
-  header nav, header button, .bouton-presenter, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
+  header nav, header button, .bouton-presenter, .bouton-rapport, .guide, .simulateur, .outils, .pager, .onglets, .filtre, #motsBdl, .lien-impl, #btnScenario, #nomScenario,
   #corpsScenarios button, #labelBdl, .voile, .tiroir, #sectionTout { display: none !important; }
   main { padding: 0; max-width: none; }
   .carte { break-inside: avoid; box-shadow: none; }
@@ -236,6 +237,7 @@ details.methode code { background: var(--fond); padding: 1px 6px; border-radius:
   <nav><a href="/" class="actif">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
   <div class="periode num" id="periode"></div>
   <a href="/presentation.html" id="btnPresenter" class="bouton-presenter">▶ Présenter</a>
+  <a href="/rapport.html" class="bouton-rapport" title="Rapport de diagnostic à remettre au client (PDF)">Rapport de diagnostic</a>
   <button id="btnImprimer" title="Imprimer ou enregistrer en PDF">Imprimer / PDF</button>
   <button id="btnParametres">Paramètres de l'analyse</button>
 </header>
