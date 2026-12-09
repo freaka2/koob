@@ -254,6 +254,44 @@ test("sur un téléphone, aucune page ne déborde en largeur", async () => {
   }
 });
 
+test("la version anglaise traduit les écrans et garde les visites guidées", async () => {
+  const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
+  await contexte.addInitScript(() => { localStorage.setItem("koob.profil", "tout"); if (!sessionStorage.getItem("fr")) localStorage.setItem("koob.langue", "en"); });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    for (const page of PAGES) {
+      await onglet.goto(BASE + "/" + page, { waitUntil: "networkidle" });
+      assert.equal(await onglet.evaluate(() => document.documentElement.lang), "en", page);
+    }
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    await onglet.locator("text=Overstock identified").first().waitFor();
+    assert.match(await onglet.locator("header nav").innerText(), /Dashboard[\s\S]*Operations[\s\S]*Decisions/);
+    // Les visites repèrent les blocs par leur titre français : elles marchent aussi en anglais.
+    await onglet.goto(BASE + "/?visite", { waitUntil: "networkidle" });
+    await onglet.locator(".visite-bulle h3").waitFor();
+    for (let i = 0; i < 3; i++) {
+      await onglet.locator(".visite-halo:not(.sans-cible)").first().waitFor({ timeout: 5000 });
+      const titre = await onglet.locator(".visite-bulle h3").innerText();
+      await onglet.click(".visite-bulle [data-action=suivant]");
+      await onglet.waitForFunction(t => document.querySelector(".visite-bulle h3")?.textContent !== t, titre);
+    }
+    // Retour au français depuis le menu des profils.
+    await onglet.goto(BASE + "/qualite.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => { sessionStorage.setItem("fr", "1"); sessionStorage.removeItem("koob.visite"); });
+    await onglet.locator(".profil-bouton").click();
+    await Promise.all([onglet.waitForEvent("load"), onglet.locator("[data-langue]").click()]);
+    await onglet.waitForLoadState("networkidle");
+    assert.equal(await onglet.evaluate(() => document.documentElement.lang), "fr");
+    assert.match(await onglet.locator("header nav").innerText(), /Tableau de bord/);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la visite guidée se déroule de bout en bout", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 } });
   const onglet = await contexte.newPage();

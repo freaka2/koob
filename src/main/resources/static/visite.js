@@ -36,12 +36,15 @@
 
   /** Bloc (carte ou section) dont le titre commence par ce texte. */
   const carte = debut => () => {
-    const t = [...document.querySelectorAll("h2, h3")].find(h => h.textContent.trim().startsWith(debut));
+    // Titre d'origine, en français même quand la page est affichée en anglais (i18n.js).
+    const texte = e => (window.koobI18n ? window.koobI18n.original(e) : e.textContent).trim();
+    const t = [...document.querySelectorAll("h2, h3")].find(h => texte(h).startsWith(debut));
     return t ? t.closest(".carte, section, .poste") || t : null;
   };
   /** Valeur affichée d'un indicateur dont le libellé commence par ce texte (toutes les pages ont leurs .kpi). */
   function kpi(debut) {
-    const k = [...document.querySelectorAll(".kpi")].find(e => (e.querySelector(".l, .libelle")?.textContent || "").trim().startsWith(debut));
+    const libelle = e => e ? (window.koobI18n ? window.koobI18n.original(e) : e.textContent) : "";
+    const k = [...document.querySelectorAll(".kpi")].find(e => libelle(e.querySelector(".l, .libelle")).trim().startsWith(debut));
     const v = k?.querySelector(".v, .valeur")?.textContent.replace(/\s+/g, " ").trim();
     return v ? `<b>${esc(v)}</b>` : "…";
   }
