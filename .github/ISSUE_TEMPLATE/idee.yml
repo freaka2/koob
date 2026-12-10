@@ -1,0 +1,16 @@
+name: Idée
+description: Une fonction ou une amélioration
+labels: [idée]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Qui en a besoin (direction, supply chain, approvisionneur, logistique…) et pour quelle décision.
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+      description: Ce que koob pourrait faire, et le calcul s'il y en a un.

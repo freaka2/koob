@@ -1,0 +1,16 @@
+name: Traduction
+description: Un libellé mal traduit ou non traduit, ou une nouvelle langue
+labels: [traduction]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: "/reseau.html"
+  - type: textarea
+    id: texte
+    attributes:
+      label: Texte
+      description: Texte affiché, et traduction proposée.
+    validations:
+      required: true

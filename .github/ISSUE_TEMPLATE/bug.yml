@@ -1,0 +1,37 @@
+name: Bug
+description: Un calcul faux, un écran qui ne marche pas, une erreur
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Ne joignez **aucune donnée réelle d'entreprise** : utilisez l'exemple fourni ou un extrait anonymisé."
+  - type: textarea
+    id: constat
+    attributes:
+      label: Ce qui se passe
+      description: Écran, chiffre ou message d'erreur constaté.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Ce qui était attendu
+      description: Pour un calcul, la valeur attendue et comment vous l'obtenez (voir la note de méthode).
+    validations:
+      required: true
+  - type: textarea
+    id: reproduire
+    attributes:
+      label: Pour reproduire
+      description: Étapes, mapping utilisé, paramètres de l'analyse.
+  - type: input
+    id: version
+    attributes:
+      label: Version et installation
+      placeholder: "0.3.0, application de bureau Windows / JAR / Docker / version hébergée"
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal
+      description: Extrait de ~/.koob/koob.log, s'il y a une erreur.
+      render: text

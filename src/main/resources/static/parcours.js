@@ -208,6 +208,7 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
         ${choisi() ? "" : `<a data-fermer>Plus tard</a>`}
         <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a>
         <a data-langue title="${window.koobI18n?.langue === "en" ? "Afficher koob en français" : "Show koob in English"}">${window.koobI18n?.langue === "en" ? "🌐 Français" : "🌐 English"}</a>
+        <a href="https://github.com/freaka2/koob" target="_blank" rel="noopener" title="koob est un logiciel libre (licence AGPL-3.0) : code source, signalement de problèmes, contributions">Code source (AGPL)</a>
         ${window.koobVersion?.reglage() ?? ""}</div>`;
     bloc.onclick = e => {
       if (e.target.closest("[data-reinitialiser]")) { reinitialiserDemo(); return; }

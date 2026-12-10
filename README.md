@@ -325,3 +325,10 @@ d'optimisation de réseau de transport.
 | GET | `/api/decisions/{id}/mesure` | gains réalisés et conformité ERP |
 | POST | `/api/reseau/diagnostic` | indicateurs par site et mutualisation |
 | POST | `/api/reseau/surfaces` | emplacements et surfaces par site |
+
+## Licence et contributions
+
+koob est un logiciel libre sous licence [GNU AGPL v3.0](LICENSE) : vous pouvez l'utiliser, l'étudier, le modifier
+et le redistribuer ; une version modifiée proposée en service (version hébergée) doit publier son code source pour
+ses utilisateurs. Pour signaler un problème, brancher un nouvel ERP ou traduire l'interface : voir
+[CONTRIBUTING.md](CONTRIBUTING.md).
