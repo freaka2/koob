@@ -95,6 +95,39 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void protege_une_demande_intermittente_par_le_quantile_de_la_demande_observee() {
+        // 600 pièces un mois sur deux : demande intermittente (ADI ≈ 2), mal décrite par une loi normale.
+        article("INT", "1", "0", 14);
+        for (LocalDate d : List.of(LocalDate.of(2025, 1, 15), LocalDate.of(2025, 3, 14), LocalDate.of(2025, 5, 15))) {
+            mvt("INT", d, TypeMouvement.CONSOMMATION, -600);
+        }
+        ParametresAnalyse sans = parametres(MailleTemps.MOIS, Map.of());
+        ParametresAnalyse avec = sans.avecSecuriteEmpirique(true);
+
+        AnalyseArticle normale = article(analyser(sans), "INT");
+        AnalyseArticle empirique = article(analyser(avec), "INT");
+
+        assertThat(normale.demandeIrreguliere()).isTrue();
+        assertThat(normale.intermediaires().securiteEmpirique()).isNull();
+        assertThat(normale.cible().stockSecurite()).isEqualTo(Math.ceil(normale.intermediaires().securiteBrute()));
+        // Sur 14 jours, la demande observée vaut 0 ou 600 : le quantile α est 600, la moyenne ≈ 3 × 600 × 14 / 182.
+        double attendu = 600 - 3 * 600 * 14.0 / 182;
+        assertThat(empirique.intermediaires().securiteEmpirique()).isCloseTo(attendu, within(15.0));
+        assertThat(empirique.cible().stockSecurite()).isGreaterThan(normale.cible().stockSecurite())
+                .isGreaterThanOrEqualTo(empirique.intermediaires().securiteEmpirique());
+        assertThat(ParametresAnalyse.parDefaut().securiteEmpirique()).isTrue();
+    }
+
+    @Test
+    void calcule_un_quantile_empirique_par_interpolation() {
+        double[] v = {5, 1, 4, 2, 3};
+        assertThat(ServiceAnalyse.quantileEmpirique(v, 0.5)).isEqualTo(3);
+        assertThat(ServiceAnalyse.quantileEmpirique(v, 0.9)).isCloseTo(4.6, within(1e-9));
+        assertThat(ServiceAnalyse.quantileEmpirique(v, 1.0)).isEqualTo(5);
+        assertThat(v).containsExactly(5, 1, 4, 2, 3);   // tableau d'origine intact
+    }
+
+    @Test
     void respecte_le_minimum_et_le_multiple_de_commande_du_fournisseur() {
         // 10 par jour ouvré, couverture 5 jours : lot de 50 selon la méthode.
         Map<String, PolitiqueCible> couverture = Map.of("AX",

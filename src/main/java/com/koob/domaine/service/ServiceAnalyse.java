@@ -41,6 +41,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
 
     /** Jours ouvrés par an pour annualiser consommations et fréquences. */
     static final int JOURS_OUVRES_AN = 250;
+    /** Fenêtres de délai observées au minimum pour calculer un stock de sécurité empirique. */
+    static final int MIN_FENETRES_EMPIRIQUES = 30;
     private static final double EPSILON = 1e-9;
     private static final int MAX_POINTS_PARETO = 200;
     /** Unités continues : les autres (pièces, cartons...) sont arrondies à l'entier supérieur. */
@@ -330,6 +332,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
         double lot = 0;
         double sigmaDelai = 0;
         double securiteAlea = 0;
+        Double securiteEmpirique = null;
         if (!sansConso) {
             // σ par maille ramené au jour ouvré en supposant des jours indépendants : σ jour = σ maille / √(jours par maille).
             sigmaJour = h.nbMailles > 1 ? h.ecartTypeMaille / Math.sqrt((double) joursOuvres / h.nbMailles) : 0;
@@ -340,6 +343,18 @@ public final class ServiceAnalyse implements AnalyserStocks {
             securiteBrute = z * sigmaDelai;
             securite = securiteBrute;
             securiteAlea = z * (sigmaDelai - sigmaDemandeSeule);
+            // Demande irrégulière : la loi normale sous-estime en général le risque. Le stock de sécurité est alors au
+            // moins l'écart entre le quantile α et la moyenne de la demande réellement observée sur un délai
+            // (fenêtres glissantes de la période), plus la part due à l'irrégularité du fournisseur.
+            if (p.securiteEmpirique()
+                    && AnalyseArticle.irreguliere(h.intervalleMoyenDemande(), h.coefficientVariation())) {
+                double[] demandes = h.demandesGlissantes(Math.max(1, (int) Math.round(delai)));
+                if (demandes.length >= MIN_FENETRES_EMPIRIQUES) {
+                    securiteEmpirique = Math.max(0, quantileEmpirique(demandes, tauxService) - moyenne(demandes))
+                            + securiteAlea;
+                    securite = Math.max(securite, securiteEmpirique);
+                }
+            }
             quantiteEconomique = prix > EPSILON && coutCommande > 0
                     ? Math.sqrt(2 * demandeAn * coutCommande / (tauxPossession * prix))
                     : null;
@@ -383,7 +398,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 sigmaJour, delaiJours, !delaiObserve && article.delaiJours() == null, delaiOuvres, z, quantiteEconomique, securiteBrute,
                 lotBrut, h.intervalleMoyenDemande(),
                 article.minimumCommande() == null ? null : article.minimumCommande().doubleValue(),
-                article.multipleCommande() == null ? null : article.multipleCommande().doubleValue());
+                article.multipleCommande() == null ? null : article.multipleCommande().doubleValue(),
+                securiteEmpirique);
         Parametres cible = new Parametres(sansConso ? null : lot, frequenceCible, securite, stockMoyenCible,
                 couverture(stockMoyenCible, demandeJour), stockMoyenCible * prix * tauxPossession,
                 frequenceCible * coutCommande);
@@ -541,6 +557,24 @@ public final class ServiceAnalyse implements AnalyserStocks {
             }
         }
         return cellules;
+    }
+
+    /** Quantile empirique (interpolation linéaire entre les valeurs triées encadrantes). */
+    static double quantileEmpirique(double[] valeurs, double probabilite) {
+        double[] tries = valeurs.clone();
+        java.util.Arrays.sort(tries);
+        double position = probabilite * (tries.length - 1);
+        int bas = (int) Math.floor(position);
+        int haut = Math.min(tries.length - 1, bas + 1);
+        return tries[bas] + (position - bas) * (tries[haut] - tries[bas]);
+    }
+
+    private static double moyenne(double[] valeurs) {
+        double s = 0;
+        for (double v : valeurs) {
+            s += v;
+        }
+        return s / valeurs.length;
     }
 
     /** Jours du lundi au vendredi de du à au, bornes comprises (sans calendrier). */

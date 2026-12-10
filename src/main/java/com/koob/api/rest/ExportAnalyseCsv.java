@@ -76,6 +76,8 @@ final class ExportAnalyseCsv {
         c.add(new Colonne("Délai (jours ouvrés)", a -> i(a).delaiOuvres()));
         c.add(new Colonne("z", a -> i(a).z()));
         c.add(new Colonne("Stock de sécurité avant arrondi", a -> i(a).securiteBrute()));
+        c.add(new Colonne("Stock de sécurité sur la demande observée (demande irrégulière)",
+                a -> i(a).securiteEmpirique()));
         c.add(new Colonne("Stock de sécurité cible", a -> a.cible().stockSecurite()));
         // Lot
         c.add(new Colonne("Quantité économique (Wilson)", a -> i(a).quantiteEconomique()));

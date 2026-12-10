@@ -33,6 +33,8 @@ final class HistoriqueArticle {
     private final LocalDate[] dates;
     private final double[] niveaux;
     private final double niveauInitial;
+    private final LocalDate du;
+    private final LocalDate au;
 
     final Map<LocalDate, Double> consoParJour = new HashMap<>();
     double consoTotale;
@@ -61,6 +63,8 @@ final class HistoriqueArticle {
                       JoursOuvres calendrier) {
         this.article = article;
         this.prix = article.prixUnitaire().doubleValue();
+        this.du = du;
+        this.au = au;
         int n = flux.size();
         dates = new LocalDate[n];
         niveaux = new double[n];
@@ -212,5 +216,33 @@ final class HistoriqueArticle {
     Double disponibiliteObservee() {
         return stockEstime || joursOuvresPeriode == 0 || sansConsommation() ? null
                 : (double) joursOuvresAvecStock / joursOuvresPeriode;
+    }
+
+    /**
+     * Consommation de chaque fenêtre de {@code jours} jours calendaires consécutifs de la période (fenêtres
+     * glissantes) : la demande réellement observée sur un délai d'approvisionnement, sans hypothèse de loi.
+     * Vide si la période est plus courte qu'une fenêtre.
+     */
+    double[] demandesGlissantes(int jours) {
+        int n = (int) java.time.temporal.ChronoUnit.DAYS.between(du, au) + 1;
+        if (jours < 1 || n < jours) {
+            return new double[0];
+        }
+        double[] parJour = new double[n];
+        for (int i = 0; i < n; i++) {
+            parJour[i] = Math.max(0, consoParJour.getOrDefault(du.plusDays(i), 0.0));
+        }
+        double[] sommes = new double[n - jours + 1];
+        double s = 0;
+        for (int i = 0; i < n; i++) {
+            s += parJour[i];
+            if (i >= jours) {
+                s -= parJour[i - jours];
+            }
+            if (i >= jours - 1) {
+                sommes[i - jours + 1] = s;
+            }
+        }
+        return sommes;
     }
 }

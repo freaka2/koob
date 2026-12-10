@@ -1466,6 +1466,9 @@ function detailCalcul(a) {
   } else {
     L("Stock de sécurité SS", "z × σj × √L, arrondi", `${n(i.z)} × ${n(i.ecartTypeJour)} × √${n(i.delaiOuvres)} = ${n(i.securiteBrute)}`, n(ci.stockSecurite));
   }
+  if (i.securiteEmpirique != null) {
+    L("SS sur la demande observée", "quantile α − moyenne de la demande sur un délai (fenêtres glissantes)", `demande irrégulière : SS = max(${n(i.securiteBrute)}, ${n(i.securiteEmpirique)})`, n(ci.stockSecurite));
+  }
 
   sect("Taille de lot");
   if (i.quantiteEconomique != null) {
@@ -1571,6 +1574,7 @@ function ouvrirParametres() {
         <label>Coût de passation d'une commande (€) <input id="pCout" type="number" step="any" value="${p.coutCommande}"></label>
         <label>Délai par défaut (jours) <input id="pDelai" type="number" value="${p.delaiDefautJours}"></label>
         <label class="coche"><input id="pPlancher" type="checkbox" ${p.plancherEconomique ? "checked" : ""}> Jamais sous la quantité économique</label>
+        <label class="coche" title="Pour les articles à demande intermittente ou erratique, la loi normale sous-estime le risque : le stock de sécurité couvre alors au moins la demande réellement observée sur un délai, au taux de service visé."><input id="pEmpirique" type="checkbox" ${p.securiteEmpirique ? "checked" : ""}> Demandes irrégulières : sécurité sur la demande observée</label>
         <label>Du <input id="pDu" type="date" value="${p.du || ""}"></label>
         <label>Au <input id="pAu" type="date" value="${p.au || ""}"></label>
       </div>
@@ -1643,6 +1647,7 @@ function lireFormulaire() {
     tauxServiceArticles: parametres.tauxServiceArticles || {},
     aleaFournisseur: parametres.aleaFournisseur,
     fournisseurs: parametres.fournisseurs || [],
+    securiteEmpirique: $("pEmpirique").checked,
     calendrier: {
       pays: $("pPays").value,
       fermetures: [...f.querySelectorAll(".fermeture")].map(l => ({
