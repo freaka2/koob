@@ -31,8 +31,8 @@
       + "suivants, C le reste.", "abc"],
     xyz: ["Classe XYZ", "Régularité de la demande, mesurée par le coefficient de variation de la consommation mensuelle : "
       + "X régulière (≤ 0,5), Y variable (≤ 1), Z erratique ou intermittente.", "xyz"],
-    matrice: ["Matrice ABC / XYZ", "Chaque case croise l'importance (ABC) et la régularité (XYZ) des références ; chaque "
-      + "segment reçoit sa politique de gestion (kanban, quantité économique, MRP…), modifiable dans les paramètres.",
+    matrice: ["Matrice ABC / XYZ", "Chaque case croise l'importance (ABC, sur la valeur, la quantité ou le nombre de "
+      + "mouvements) et la régularité de la demande ou la tranche de prix (XYZ) des références ; chaque segment reçoit sa politique de gestion (kanban, quantité économique, MRP…), modifiable dans les paramètres.",
       "politique-cible-par-segment"],
     pareto: ["Courbe de Pareto", "Part cumulée de la valeur consommée en fonction de la part des références, triées de la "
       + "plus à la moins consommée : elle fixe les bornes des classes A, B et C.", "abc"],

@@ -163,6 +163,7 @@ svg text { fill: var(--doux); font-size: 11px; }
 .form-params label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--doux); }
 .form-params input, .form-params select { font: inherit; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 7px; background: var(--fond); color: var(--texte); }
 .form-params table input, .form-params table select { width: 100%; }
+.form-params input.curseur { padding: 0; border: 0; background: none; accent-color: var(--accent, #2f5bea); }
 .form-params .coche { flex-direction: row; align-items: center; gap: 8px; color: var(--texte); }
 .actions { display: flex; gap: 10px; margin-top: 22px; position: sticky; bottom: -40px; background: var(--carte); padding: 12px 0; }
 
@@ -550,7 +551,7 @@ function afficherAnalyse() {
     <section class="bas">
       <div class="carte">
         <h2 data-aide="matrice">Matrice ABC / XYZ</h2>
-        <p class="sous">Intensité = surstock. Cliquez un segment pour filtrer le top 10.</p>
+        <p class="sous"><span id="axesMatrice"></span>Intensité = surstock. Cliquez un segment pour filtrer le top 10.</p>
         <div class="matrice" id="matrice"></div>
       </div>
       <div class="carte">
@@ -595,7 +596,10 @@ function afficherAnalyse() {
       <dl>
         <dt>Classe ABC</dt><dd>Références triées par valeur consommée décroissante ; une référence est en A tant que le cumul,
           elle comprise, reste sous ${resultat.parametres.classesAbc[0].borne} % de la valeur totale, en B jusqu'à ${resultat.parametres.classesAbc[1]?.borne ?? 100} %, en C au-delà.</dd>
-        <dt>Classe XYZ</dt><dd>Coefficient de variation (écart-type / moyenne) de la demande par ${resultat.parametres.maille === "SEMAINE" ? "semaine" : "mois"} :
+        ${resultat.parametres.critereXyz === "PRIX_UNITAIRE" ? `<dt>Classe XYZ</dt><dd>Tranche de prix unitaire :
+          ${esc(resultat.parametres.classesXyz[0].classe)} jusqu'à ${e2(resultat.parametres.classesXyz[0].borne)}${resultat.parametres.classesXyz[1]?.borne != null ? `, ${esc(resultat.parametres.classesXyz[1].classe)} jusqu'à ${e2(resultat.parametres.classesXyz[1].borne)}` : ""}, ${esc(resultat.parametres.classesXyz.at(-1).classe)} au-delà.
+          Le prix reflète souvent la taille, le poids ou la criticité de la pièce. La régularité de la demande reste mesurée pour signaler les demandes irrégulières.</dd>` : ""}
+        <dt ${resultat.parametres.critereXyz === "PRIX_UNITAIRE" ? "hidden" : ""}>Classe XYZ</dt><dd ${resultat.parametres.critereXyz === "PRIX_UNITAIRE" ? "hidden" : ""}>Coefficient de variation (écart-type / moyenne) de la demande par ${resultat.parametres.maille === "SEMAINE" ? "semaine" : "mois"} :
           X ≤ ${fmt1.format(resultat.parametres.classesXyz[0].borne)}, Y ≤ ${resultat.parametres.classesXyz[1]?.borne != null ? fmt1.format(resultat.parametres.classesXyz[1].borne) : "∞"}, Z au-delà. X = demande régulière, Z = erratique.</dd>
         <dt>Taux de service visé (α)</dt><dd>Probabilité de ne pas rompre pendant le délai d'appro d'un cycle (taux de service « par cycle »).
           C'est une <b>consigne</b> : celle de la politique du segment, ou celle choisie pour l'article dans sa fiche.</dd>
@@ -1219,6 +1223,12 @@ function afficherMatrice() {
     }
   }
   $("matrice").innerHTML = html;
+  const p = resultat.parametres;
+  const axeAbc = { VALEUR: "la valeur consommée", QUANTITE: "la quantité consommée", NB_SORTIES: "le nombre de mouvements" }[p.critere] || "la valeur consommée";
+  const prix = p.critereXyz === "PRIX_UNITAIRE";
+  $("axesMatrice").textContent = `Lignes : ABC sur ${axeAbc}. Colonnes : ${prix
+    ? "tranches de prix unitaire (" + p.classesXyz.map((c, i) => c.borne != null ? `${c.classe} ≤ ${e2(c.borne)}` : `${c.classe} au-delà`).join(", ") + ")"
+    : "régularité de la demande (XYZ)"}. `;
   $("matrice").onclick = e => {
     const c = e.target.closest(".cellule"); if (!c) return;
     filtreSegment = filtreSegment === c.dataset.seg ? null : c.dataset.seg;
@@ -1549,7 +1559,8 @@ function ouvrirParametres() {
   const opt = (valeurs, courant) => Object.entries(valeurs).map(([k, v]) => `<option value="${k}" ${k === courant ? "selected" : ""}>${v}</option>`).join("");
   const classes = (liste, nom, unite) => liste.map((c, i) => `
       <label>Classe <input data-${nom}-classe="${i}" value="${esc(c.classe)}" maxlength="3">
-      ${i < liste.length - 1 ? `jusqu'à <input data-${nom}-borne="${i}" type="number" step="any" value="${c.borne}"> ${unite}` : `<span style="padding:6px 0">le reste</span>`}</label>`).join("");
+      ${i < liste.length - 1 ? `jusqu'à <input data-${nom}-borne="${i}" type="number" step="any" value="${c.borne}"> <span data-${nom}-unite>${unite}</span>
+        <input type="range" class="curseur" data-curseur="${nom}" data-indice="${i}" aria-label="Borne de la classe ${esc(c.classe)}">` : `<span style="padding:6px 0">le reste</span>`}</label>`).join("");
   const segments = [];
   p.classesAbc.forEach(a => p.classesXyz.forEach(x => segments.push(a.classe + x.classe)));
   const defaut = { libelle: "", methode: "EOQ", couvertureJours: null, tauxService: 0.95, emplacement: "MAGASIN" };
@@ -1560,13 +1571,14 @@ function ouvrirParametres() {
     <form class="form-params" id="formParams" onsubmit="return false">
       <h4>Segmentation ABC</h4>
       <div class="grille">
-        <label>Critère <select id="pCritere">${opt({ VALEUR: "Valeur consommée", QUANTITE: "Quantité consommée", NB_SORTIES: "Nombre de sorties" }, p.critere)}</select></label>
+        <label>Critère <select id="pCritere">${opt({ VALEUR: "Valeur consommée", QUANTITE: "Quantité consommée", NB_SORTIES: "Nombre de mouvements (sorties)" }, p.critere)}</select></label>
         ${classes(p.classesAbc, "abc", "% cumulés")}
       </div>
-      <h4>Segmentation XYZ (régularité de la demande)</h4>
+      <h4>Second axe de la matrice (XYZ)</h4>
       <div class="grille">
+        <label>Critère <select id="pCritereXyz">${opt(CRITERES_XYZ, p.critereXyz || "REGULARITE")}</select></label>
         <label>Maille de calcul <select id="pMaille">${opt({ SEMAINE: "Semaine", MOIS: "Mois" }, p.maille)}</select></label>
-        ${classes(p.classesXyz, "xyz", "de coef. de variation")}
+        ${classes(p.classesXyz, "xyz", uniteXyz(p.critereXyz))}
       </div>
       <h4>Coûts et délais</h4>
       <div class="grille">
@@ -1604,11 +1616,43 @@ function ouvrirParametres() {
         <button id="btnDefaut">Revenir aux valeurs par défaut</button>
       </div>
     </form>`;
+  brancherCurseurs();
+  $("pCritereXyz").onchange = () => {
+    // Bornes par défaut du nouveau critère : 0,5 / 1 de coefficient de variation, ou 5 € / 50 €.
+    const defauts = $("pCritereXyz").value === "PRIX_UNITAIRE" ? [5, 50] : [0.5, 1];
+    document.querySelectorAll("[data-xyz-borne]").forEach((e, i) => { e.value = defauts[i] ?? defauts.at(-1) * 10 ** (i - 1); });
+    document.querySelectorAll("[data-xyz-unite]").forEach(e => { e.textContent = uniteXyz($("pCritereXyz").value); });
+    brancherCurseurs();
+  };
   $("btnFermeture").onclick = () => $("pFermetures").insertAdjacentHTML("beforeend", ligneFermeture({}));
   $("pFermetures").onclick = e => e.target.closest("[data-retirer]")?.closest(".fermeture").remove();
   $("btnRecalculer").onclick = () => recalculer(lireFormulaire());
   $("btnDefaut").onclick = async () => recalculer(await api("/api/analyse/parametres"), true);
   ouvrirTiroir("tiroirParametres");
+}
+
+const CRITERES_XYZ = { REGULARITE: "Régularité de la demande (coef. de variation)", PRIX_UNITAIRE: "Tranches de prix unitaire (€)" };
+const uniteXyz = c => c === "PRIX_UNITAIRE" ? "€ de prix unitaire" : "de coef. de variation";
+
+// Curseurs des bornes : % cumulés pour l'ABC (0 à 100), coefficient de variation (0 à 3) ou prix sur une échelle
+// logarithmique (0,10 € à 10 000 €) pour l'axe XYZ. Le curseur et la case de saisie restent synchronisés.
+const ECHELLES = {
+  abc: { min: 1, max: 100, pas: 1, versCurseur: v => v, depuisCurseur: c => c },
+  REGULARITE: { min: 0, max: 3, pas: 0.05, versCurseur: v => v, depuisCurseur: c => +(+c).toFixed(2) },
+  PRIX_UNITAIRE: { min: 0, max: 1000, pas: 1, versCurseur: v => Math.round((Math.log10(Math.max(v, 0.1)) + 1) * 200),
+    depuisCurseur: c => { const v = 10 ** (c / 200 - 1); return +v.toPrecision(v < 10 ? 2 : 3); } },
+};
+
+function brancherCurseurs() {
+  document.querySelectorAll("[data-curseur]").forEach(r => {
+    const nom = r.dataset.curseur, i = r.dataset.indice;
+    const e = nom === "abc" ? ECHELLES.abc : ECHELLES[$("pCritereXyz").value] || ECHELLES.REGULARITE;
+    const champ = document.querySelector(`[data-${nom}-borne="${i}"]`);
+    r.min = e.min; r.max = e.max; r.step = e.pas;
+    r.value = e.versCurseur(Number(champ.value) || 0);
+    r.oninput = () => { champ.value = e.depuisCurseur(Number(r.value)); };
+    champ.oninput = () => { r.value = e.versCurseur(Number(champ.value) || 0); };
+  });
 }
 
 const PAYS_FERIES = { "": "Aucun (samedis et dimanches seulement)", FR: "France", BE: "Belgique", LU: "Luxembourg",
@@ -1641,7 +1685,7 @@ function lireFormulaire() {
   abc[abc.length - 1].borne = 100;
   return {
     critere: $("pCritere").value, classesAbc: abc, classesXyz: classes("xyz", parametres.classesXyz.length),
-    maille: $("pMaille").value, du: $("pDu").value || null, au: $("pAu").value || null,
+    maille: $("pMaille").value, critereXyz: $("pCritereXyz").value, du: $("pDu").value || null, au: $("pAu").value || null,
     tauxPossession: (nombre($("pTaux").value) ?? 20) / 100, coutCommande: nombre($("pCout").value) ?? 60,
     delaiDefautJours: nombre($("pDelai").value) ?? 14, politiques, plancherEconomique: $("pPlancher").checked,
     tauxServiceArticles: parametres.tauxServiceArticles || {},

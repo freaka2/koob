@@ -7,6 +7,7 @@ import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.analyse.AnalyseArticle;
 import com.koob.domaine.modele.analyse.CourbeStock;
 import com.koob.domaine.modele.analyse.Parametrage.CritereAbc;
+import com.koob.domaine.modele.analyse.Parametrage.CritereXyz;
 import com.koob.domaine.modele.analyse.Parametrage.Emplacement;
 import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
 import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
@@ -116,6 +117,36 @@ class ServiceAnalyseTest {
         assertThat(empirique.cible().stockSecurite()).isGreaterThan(normale.cible().stockSecurite())
                 .isGreaterThanOrEqualTo(empirique.intermediaires().securiteEmpirique());
         assertThat(ParametresAnalyse.parDefaut().securiteEmpirique()).isTrue();
+    }
+
+    @Test
+    void croise_l_abc_des_mouvements_avec_des_tranches_de_prix() {
+        // Prix 0,50 / 8 / 120 € ; nombre de sorties 10 / 5 / 1.
+        article("VIS", "0.5", null, null);
+        article("MOTEUR", "120", null, null);
+        article("CAPOT", "8", null, null);
+        for (int i = 0; i < 10; i++) {
+            mvt("VIS", LocalDate.of(2025, 1, 6).plusDays(i), TypeMouvement.CONSOMMATION, -1);
+        }
+        for (int i = 0; i < 5; i++) {
+            mvt("CAPOT", LocalDate.of(2025, 2, 3).plusDays(i), TypeMouvement.CONSOMMATION, -1);
+        }
+        mvt("MOTEUR", LocalDate.of(2025, 3, 3), TypeMouvement.CONSOMMATION, -1);
+        ParametresAnalyse d = parametres(MailleTemps.MOIS, Map.of());
+        ParametresAnalyse p = new ParametresAnalyse(CritereAbc.NB_SORTIES,
+                List.of(new Seuil("A", 60.0), new Seuil("B", 95.0), new Seuil("C", null)),
+                List.of(new Seuil("P", 1.0), new Seuil("M", 50.0), new Seuil("G", null)), d.maille(), d.du(), d.au(),
+                d.tauxPossession(), d.coutCommande(), d.delaiDefautJours(), d.politiques(), false, Map.of(), null,
+                List.of(), Calendrier.AUCUN, false, CritereXyz.PRIX_UNITAIRE);
+
+        ResultatAnalyse r = analyser(p);
+
+        // 10 sorties sur 16 = 62,5 % > 60 % : VIS reste en A (premier article) ; CAPOT 15/16 = 93,75 % → B.
+        assertThat(r.articles()).extracting(AnalyseArticle::code, AnalyseArticle::segment).contains(
+                org.assertj.core.groups.Tuple.tuple("VIS", "AP"), org.assertj.core.groups.Tuple.tuple("CAPOT", "BM"),
+                org.assertj.core.groups.Tuple.tuple("MOTEUR", "CG"));
+        assertThat(r.parametres().critereXyz()).isEqualTo(CritereXyz.PRIX_UNITAIRE);
+        assertThat(parametres(MailleTemps.MOIS, Map.of()).critereXyz()).isEqualTo(CritereXyz.REGULARITE);
     }
 
     @Test

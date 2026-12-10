@@ -181,7 +181,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
 ## Analyse
 
 - **ABC** sur la valeur consommée (ou quantité, nombre de sorties), bornes par défaut 80 / 95 %.
-- **XYZ** sur le coefficient de variation de la demande mensuelle (ou hebdomadaire), bornes 0,5 / 1.
+- **XYZ** sur le coefficient de variation de la demande mensuelle (ou hebdomadaire), bornes 0,5 / 1 ; ou, au choix,
+  sur des **tranches de prix unitaire** (reflet de la taille, du poids ou de la criticité des pièces), par exemple
+  croisées avec l'ABC du nombre de mouvements. Toutes les bornes se règlent au curseur dans les paramètres.
 - **Politique cible par segment** : quantité économique (Wilson), couverture en jours ou lot pour lot,
   taux de service → stock de sécurité, emplacement magasin / bord de ligne.
 - **Contraintes fournisseur** : si l'extraction des articles donne le minimum de commande (MOQ, SAP `BSTMI`) et le

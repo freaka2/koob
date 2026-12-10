@@ -1,6 +1,7 @@
 package com.koob.domaine.modele.analyse;
 
 import com.koob.domaine.modele.analyse.Parametrage.CritereAbc;
+import com.koob.domaine.modele.analyse.Parametrage.CritereXyz;
 import com.koob.domaine.modele.analyse.Parametrage.Emplacement;
 import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
 import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
@@ -32,6 +33,8 @@ import java.util.Map;
  *                           réception. Vide ou nul = tous les articles. Les classes ABC et XYZ restent celles de
  *                           l'ensemble du portefeuille : un périmètre ne reclasse pas ses articles.
  * @param calendrier        jours fériés et fermetures retirés des jours ouvrés (nul = samedis et dimanches seulement)
+ * @param critereXyz        second axe de la matrice : régularité de la demande (défaut) ou tranches de prix unitaire ;
+ *                          les bornes de {@link #classesXyz()} sont alors des coefficients de variation ou des euros
  * @param securiteEmpirique pour les articles à demande irrégulière, stock de sécurité au moins égal à celui que donne
  *                          la demande réellement observée sur un délai (quantile empirique) ; nul = non
  */
@@ -40,7 +43,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
                                 int delaiDefautJours, Map<String, PolitiqueCible> politiques,
                                 boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
                                 Boolean aleaFournisseur, List<String> fournisseurs, Calendrier calendrier,
-                                Boolean securiteEmpirique) {
+                                Boolean securiteEmpirique, CritereXyz critereXyz) {
 
     /** Dans {@link #fournisseurs()} : les articles sans réception chargée, donc sans fournisseur connu. */
     public static final String SANS_FOURNISSEUR = "";
@@ -70,6 +73,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
         aleaFournisseur = aleaFournisseur == null || aleaFournisseur;
         calendrier = calendrier == null ? Calendrier.AUCUN : calendrier;
         securiteEmpirique = securiteEmpirique != null && securiteEmpirique;
+        critereXyz = critereXyz == null ? CritereXyz.REGULARITE : critereXyz;
         tauxServiceArticles = tauxServiceArticles == null ? Map.of() : Map.copyOf(tauxServiceArticles);
         fournisseurs = fournisseurs == null ? List.of() : fournisseurs.stream().filter(java.util.Objects::nonNull)
                 .distinct().toList();
@@ -88,7 +92,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
                              boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
                              Boolean aleaFournisseur) {
         this(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande, delaiDefautJours, politiques,
-                plancherEconomique, tauxServiceArticles, aleaFournisseur, List.of(), Calendrier.AUCUN, false);
+                plancherEconomique, tauxServiceArticles, aleaFournisseur, List.of(), Calendrier.AUCUN, false, null);
     }
 
     /** Réglages sans calendrier : seuls les samedis et dimanches sont chômés. */
@@ -98,7 +102,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
                              boolean plancherEconomique, Map<String, Double> tauxServiceArticles,
                              Boolean aleaFournisseur, List<String> fournisseurs) {
         this(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande, delaiDefautJours, politiques,
-                plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs, Calendrier.AUCUN, false);
+                plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs, Calendrier.AUCUN, false, null);
     }
 
     /** Vrai si l'article dont c'est le fournisseur principal (nul = aucune réception) est dans le périmètre. */
@@ -110,7 +114,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     public ParametresAnalyse sansPerimetre() {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
                 delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, List.of(),
-                calendrier, securiteEmpirique);
+                calendrier, securiteEmpirique, critereXyz);
     }
 
     /** Clé d'un article dans {@link #tauxServiceArticles()} : « code@site ». */
@@ -127,7 +131,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     public ParametresAnalyse avecTauxServiceArticles(Map<String, Double> taux) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
                 delaiDefautJours, politiques, plancherEconomique, taux, aleaFournisseur, fournisseurs,
-                calendrier, securiteEmpirique);
+                calendrier, securiteEmpirique, critereXyz);
     }
 
     public PolitiqueCible politique(String segment) {
@@ -138,21 +142,21 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
     public ParametresAnalyse avecPeriode(LocalDate debut, LocalDate fin) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, debut, fin, tauxPossession, coutCommande,
                 delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs,
-                calendrier, securiteEmpirique);
+                calendrier, securiteEmpirique, critereXyz);
     }
 
     /** Mêmes réglages, avec ou sans stock de sécurité empirique pour les demandes irrégulières. */
     public ParametresAnalyse avecSecuriteEmpirique(boolean active) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
                 delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs,
-                calendrier, active);
+                calendrier, active, critereXyz);
     }
 
     /** Mêmes réglages avec un autre calendrier. */
     public ParametresAnalyse avecCalendrier(Calendrier autre) {
         return new ParametresAnalyse(critere, classesAbc, classesXyz, maille, du, au, tauxPossession, coutCommande,
                 delaiDefautJours, politiques, plancherEconomique, tauxServiceArticles, aleaFournisseur, fournisseurs,
-                autre, securiteEmpirique);
+                autre, securiteEmpirique, critereXyz);
     }
 
     /**
@@ -175,7 +179,7 @@ public record ParametresAnalyse(CritereAbc critere, List<Seuil> classesAbc, List
                 List.of(new Seuil("A", 80.0), new Seuil("B", 95.0), new Seuil("C", null)),
                 List.of(new Seuil("X", 0.5), new Seuil("Y", 1.0), new Seuil("Z", null)),
                 MailleTemps.MOIS, null, null, 0.20, 60, 14, p, true, Map.of(), true, List.of(),
-                new Calendrier("FR", List.of()), true);
+                new Calendrier("FR", List.of()), true, CritereXyz.REGULARITE);
     }
 
     /** Classes non vides, noms uniques, bornes croissantes ; la dernière prend tout le reste. */

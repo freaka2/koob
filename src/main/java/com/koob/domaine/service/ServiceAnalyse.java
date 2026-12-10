@@ -9,6 +9,7 @@ import com.koob.domaine.modele.analyse.AnalyseArticle.Simulation;
 import com.koob.domaine.modele.analyse.AnalyseArticle.Parametres;
 import com.koob.domaine.modele.analyse.CourbeStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
+import com.koob.domaine.modele.analyse.Parametrage.CritereXyz;
 import com.koob.domaine.modele.analyse.Parametrage.PolitiqueCible;
 import com.koob.domaine.modele.analyse.Parametrage.Seuil;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
@@ -231,7 +232,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
         Map<CleArticle, DelaisObserves.Stats> delais = DelaisObserves.parArticle(achats);
         Map<HistoriqueArticle, AnalyseArticle> analyses = new IdentityHashMap<>();
         for (HistoriqueArticle h : historiques) {
-            String xyz = classeXyz(h.coefficientVariation(), p.classesXyz());
+            String xyz = classeXyz(p.critereXyz() == CritereXyz.PRIX_UNITAIRE ? Double.valueOf(h.prix)
+                    : h.coefficientVariation(), p.classesXyz());
             analyses.put(h, analyserArticle(h, abc.get(h), xyz, partCumulee.get(h), p, du, au, joursOuvres,
                     magasins.get(h.article.cle()), delais.get(h.article.cle())));
         }

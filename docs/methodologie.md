@@ -106,6 +106,12 @@ koob calcule aussi l'**intervalle moyen entre demandes** (ADI, Syntetos et Boyla
 ADI = n / nombre de mailles avec consommation
 ```
 
+**Autre second axe : tranches de prix.** Dans les paramètres, l'axe XYZ peut classer les articles par **prix
+unitaire** au lieu de la régularité : X jusqu'à la première borne (5 € par défaut), Y jusqu'à la seconde (50 €), Z
+au-delà. Croisé avec l'ABC du nombre de sorties, il rapproche la fréquence de manutention de la taille ou du poids
+des pièces. Les politiques par segment restent à adapter à ce nouveau sens des colonnes ; la régularité de la demande
+reste mesurée pour signaler les demandes irrégulières.
+
 Un article est signalé **« demande irrégulière »** si `ADI > 1,32` (demande intermittente) ou `CV > 1`
 (demande erratique). Pour ces articles, l'hypothèse de loi normale du §3 est fragile : voir §4 et §8.
 
