@@ -280,6 +280,38 @@ test("le cube détaille une ligne, filtre, croise, compare et se partage par un 
   }
 });
 
+test("la proposition de commandes se corrige et s'exporte au format du mapping", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/commandes.html", { waitUntil: "networkidle" });
+    await onglet.locator("table.lignes tr[data-cle]").first().waitFor();
+    assert.match(await onglet.locator(".kpis").innerText(), /Lignes à commander[\s\S]*Urgentes[\s\S]*Valeur à commander/);
+    assert.match(await onglet.locator("#contenu").innerText(), /commandes d'achat ouvertes chargées sont comptées/);
+    // Retirer la première ligne et corriger la deuxième
+    const lignes = onglet.locator("table.lignes tr[data-cle]");
+    const avant = await lignes.count();
+    const retiree = await lignes.nth(0).getAttribute("data-cle");
+    await lignes.nth(0).locator(".garder").uncheck();
+    await onglet.locator(`tr[data-cle="${retiree}"].retiree`).waitFor();
+    const corrigee = await lignes.nth(1).getAttribute("data-cle");
+    await lignes.nth(1).locator(".quantite").fill("7");
+    await lignes.nth(1).locator(".quantite").dispatchEvent("change");
+    await onglet.locator(`tr[data-cle="${corrigee}"].modifiee`).waitFor();
+    assert.match(await onglet.locator(".kpis").innerText(), new RegExp(`Lignes à commander\\s*${avant - 1}\\b`));
+    await onglet.selectOption("#mapping", "sap-mb51");
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    assert.match(telechargement.suggestedFilename(), /^koob-commandes-\d{4}-\d{2}-\d{2}-sap-mb51\.csv$/);
+    const csv = (await import("node:fs")).readFileSync(await telechargement.path(), "utf8").replace(/^\uFEFF/, "").split("\r\n");
+    assert.match(csv[0], /^Article;Division;Fournisseur;Quantité;/);
+    assert.equal(csv.filter(l => l).length - 1, avant - 1);
+    assert.ok(!csv.some(l => l.startsWith(retiree.split("|")[0] + ";" + retiree.split("|")[1] + ";")), "ligne retirée exportée");
+    assert.ok(csv.some(l => l.startsWith(corrigee.split("|").join(";") + ";") && l.split(";")[3] === "7"), "quantité corrigée absente");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la fiche article s'ouvre par lien, avec ses sorties par mois et ses derniers mouvements", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

@@ -54,6 +54,8 @@ rien ne quitte le poste.
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
   courbe de stock simulée par référence, simulateur « Et si… ? », liste complète filtrable exportable vers
   Excel, paramétrage des classes et des politiques).
+- `/commandes.html` : proposition de commandes du jour (position = stock + commandes ouvertes sous le point de
+  commande, quantités au minimum, au multiple et à la palette, corrections à la main, export au format du mapping ERP).
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
   gains réalisés) et scénarios de réglages comparés.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
@@ -258,7 +260,14 @@ soldées (SAP ME2M / ME2N, EKPO / EKET), chaque échéance est replacée au jour
 sécurité sans elle, et réduite à ce que le stock maximum cible peut absorber ; sans besoin sur l'horizon, elle est
 annulée. Zone figée, tolérance, horizon, réduction et annulation sont réglables (note de méthode, §7).
 
-Limite : les suggestions de commande du pilotage ne tiennent pas encore compte des commandes ouvertes.
+Les suggestions de commande du pilotage raisonnent sur la position de stock (stock physique + commandes ouvertes
+chargées) : ce qui est déjà en route n'est pas recommandé une seconde fois.
+
+**Proposition de commandes** (`/commandes.html`) : les références passées sous leur point de commande, avec la
+quantité à commander en lots cibles entiers, remontée au minimum de commande, arrondie au multiple, complétée à la
+palette si l'ajout reste sous une tolérance (10 % par défaut) ; horizon d'anticipation pour grouper les envois d'un
+fournisseur ; quantités corrigibles ligne par ligne ; export CSV avec les noms de colonnes, le séparateur décimal et le
+format de date du mapping ERP choisi (note de méthode, §7).
 
 ## API
 
@@ -296,6 +305,8 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | POST | `/api/organisation/affectations` · `/postes` | multipart `fichier` : remplace les affectations ou les postes |
 | PUT | `/api/organisation/poste` · `/affectation` | ajuste un poste ou l'affectation d'un article |
 | POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
+| POST | `/api/commandes/proposition` | corps `{parametres, options}` : articles sous leur point de commande et quantités proposées |
+| POST | `/api/commandes/proposition/export?mapping=` | corps `{parametres, options, ajustements}` : fichier de chargement ERP (CSV) |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |
 | POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |
 | GET | `/api/hebergement` | version hébergée active ?, démonstration libre ?, administration active ?, contact pour un code d'essai |

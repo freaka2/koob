@@ -372,6 +372,43 @@ and indicators are then recalculated.
 Limits: future consumption is assumed equal to the past average (no seasonality or forecast); the reduction ignores
 the supplier's minimum order and multiple only if they are in the items extract; bringing a delivery forward still has to be negotiated.
 
+### Order proposal {#proposition-de-commandes}
+
+The proposal (`/commandes.html`) lists the items whose **stock position** has fallen below the target reorder point
+`R`, at the data date:
+
+```
+position = on-hand stock + quantities still to be delivered on open purchase orders
+```
+
+Open orders only count if they are loaded (and the option is on); a schedule line whose planned date has passed is
+flagged “late” but still counted. With a **look-ahead horizon** of `H` working days (0 by default), an item still
+above `R` is also proposed if it reaches it within the horizon at the average rate: `(position − R) / d ≤ H`, to be
+ordered on that day, so that a supplier's shipments can be grouped.
+
+The quantity starts from the **need** in whole target lots `Q` (the smallest number of lots that brings the position
+back above `R`):
+
+```
+need = Q × (⌊(R − position) / Q⌋ + 1)       (one lot Q for an item ordered ahead)
+```
+
+then the supplier's constraints apply, in this order:
+
+1. **minimum order quantity**: `q = max(need, MOQ)`;
+2. **order multiple**: `q` rounded up to the multiple;
+3. **full pallet** (on by default): if the quantity per pallet `P` is known, `q` becomes `⌈q / P⌉ × P` when the extra
+   stays below the **tolerance** (10 % of `q` by default) and the full pallet is still an order multiple;
+4. **rounding** up to the unit for items counted in whole units, to the thousandth for the others (kg, m, l...).
+
+Example: need 130, minimum 200, multiple 48 → 200 → 240; with pallets of 288 (6 × 48) and a 25 % tolerance, 48 added
+for 60 allowed → 288. The line is **urgent** if the position is below the target safety stock. The delivery date to
+request is the order date plus the lead time used by the analysis, in working days.
+
+The buyer can correct a quantity or remove a line; the exported file uses the column names (item, site, unit, price),
+decimal separator and date format of the chosen **mapping**, so it loads into the ERP like the extract. The
+operations view's suggestions (buyer view) reason on the same position.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -400,7 +437,8 @@ where they need an expert's eye.
    the safety stock, but the simulation replays the average lead time. Lead times missing from the extract take the
    default value, flagged item by item.
 5. **Partial lot constraints**: the minimum order quantity and order multiple are applied if they are in the items
-   extract; production capacity, quantity discounts and grouping orders by supplier are not. Without these two
+   extract (and the pallet in the order proposal); production capacity, quantity discounts and supplier free-shipping
+   thresholds are not. Without these two
    columns, the target lot size may not be usable as is.
 6. **Single costs**: one holding rate and one ordering cost for every item, with no specific obsolescence cost or
    stock-out cost.
@@ -434,6 +472,7 @@ where they need an expert's eye.
 | Areas | `domaine/service/Dimensionneur.java` |
 | Decisions, measuring realised gains | `domaine/service/ServiceDecisions.java` |
 | Rescheduling open orders | `domaine/service/ServiceEchelonnement.java` |
+| Order proposal | `domaine/service/ServicePropositionCommandes.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

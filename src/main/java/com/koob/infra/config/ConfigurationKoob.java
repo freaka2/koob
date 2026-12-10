@@ -22,6 +22,7 @@ import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
 import com.koob.domaine.service.ServiceOrganisation;
 import com.koob.domaine.service.ServicePilotage;
+import com.koob.domaine.service.ServicePropositionCommandes;
 import com.koob.infra.organisation.DepotOrganisationJson;
 import com.koob.domaine.service.ServiceReceptions;
 import com.koob.domaine.service.ServiceReseau;
@@ -153,8 +154,17 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public ServicePilotage servicePilotage(AnalyserStocks analyse, DepotOrganisation depot) {
-        return new ServicePilotage(analyse, depot);
+    public ServicePilotage servicePilotage(AnalyserStocks analyse, DepotOrganisation depot,
+                                           DepotCommandesOuvertes commandes) {
+        return new ServicePilotage(analyse, depot, commandes);
+    }
+
+    @Bean
+    public ServicePropositionCommandes servicePropositionCommandes(AnalyserStocks analyse, EntrepotCube entrepot,
+                                                                   DepotCommandesOuvertes commandes,
+                                                                   DepotOrganisation organisation,
+                                                                   DepotMappings mappings) {
+        return new ServicePropositionCommandes(analyse, entrepot, commandes, organisation, mappings);
     }
 
     @Bean

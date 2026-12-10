@@ -196,8 +196,8 @@
     etat: etatHebergement,
     lienContact,
     /** Télécharge une réponse de l'API (les liens simples ne porteraient pas la clé). */
-    async telecharger(url, nomParDefaut) {
-      const r = await fetch(url);
+    async telecharger(url, nomParDefaut, options) {
+      const r = await fetch(url, options);
       if (!r.ok) { let msg = r.status + " " + r.statusText; try { const j = await r.json(); msg = j.detail || msg; } catch (_) {} throw new Error(msg); }
       const dispo = r.headers.get("Content-Disposition") || "";
       const nom = (dispo.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i) || [])[1];

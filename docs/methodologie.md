@@ -381,6 +381,45 @@ Limites : la consommation future est supposée égale à la moyenne passée (ni 
 réduction respecte le minimum et le multiple de commande seulement s'ils figurent dans l'extraction des articles ;
 avancer une livraison reste à négocier.
 
+### Proposition de commandes
+
+La proposition (`/commandes.html`) liste les articles dont la **position de stock** est passée sous le point de
+commande cible `R`, à la date des données :
+
+```
+position = stock physique + quantités restant à livrer des commandes d'achat ouvertes
+```
+
+Les commandes ouvertes ne comptent que si elles sont chargées (et l'option active) ; une échéance dont la date
+prévue est passée est signalée « en retard » mais reste comptée. Avec un **horizon d'anticipation** de `H` jours
+ouvrés (0 par défaut), un article encore au-dessus de `R` est proposé aussi s'il l'atteint dans l'horizon au rythme
+moyen : `(position − R) / d ≤ H`, à commander ce jour-là, pour grouper les envois d'un fournisseur.
+
+La quantité part du **besoin** en lots cibles `Q` entiers (le plus petit nombre de lots qui ramène la position
+au-dessus de `R`) :
+
+```
+besoin = Q × (⌊(R − position) / Q⌋ + 1)       (un lot Q pour un article anticipé)
+```
+
+puis les contraintes du fournisseur s'appliquent, dans cet ordre :
+
+1. **minimum de commande** : `q = max(besoin, MOQ)` ;
+2. **multiple de commande** : `q` arrondi au multiple supérieur ;
+3. **palette complète** (option active par défaut) : si la quantité par palette `P` est connue, `q` passe à
+   `⌈q / P⌉ × P` quand l'ajout reste sous la **tolérance** (10 % de `q` par défaut) et que la palette complète
+   reste un multiple de commande ;
+4. **arrondi** à l'unité supérieure pour les articles comptés en unités entières, au millième supérieur pour les
+   autres (kg, m, l...).
+
+Exemple : besoin 130, minimum 200, multiple 48 → 200 → 240 ; avec des palettes de 288 (6 × 48) et 25 % de
+tolérance, 48 ajoutés pour 60 tolérés → 288. La ligne est **urgente** si la position est sous le stock de sécurité
+cible. La date de livraison à demander est la date de commande plus le délai retenu par l'analyse, en jours ouvrés.
+
+L'approvisionneur peut corriger une quantité ou retirer une ligne ; le fichier exporté reprend les noms de colonnes
+(article, site, unité, prix), le séparateur décimal et le format de date du **mapping** choisi, pour se recharger
+dans l'ERP comme l'extraction. Les suggestions du pilotage (§ approvisionneur) raisonnent sur la même position.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -410,8 +449,8 @@ solides et où ils demandent un regard d'expert.
    variabilité du délai entre dans le stock de sécurité, mais la simulation rejoue le délai moyen. Les délais
    absents de l'extraction prennent la valeur par défaut, signalée article par article.
 5. **Contraintes de lot partielles** : le minimum et le multiple de commande sont appliqués s'ils figurent dans
-   l'extraction des articles ; la capacité de production, les remises sur quantité et la mutualisation des commandes
-   par fournisseur ne le sont pas. Sans ces deux colonnes, la taille de lot cible peut être inapplicable telle quelle.
+   l'extraction des articles (et la palette dans la proposition de commandes) ; la capacité de production, les remises
+   sur quantité et le franco de port par fournisseur ne le sont pas. Sans ces deux colonnes, la taille de lot cible peut être inapplicable telle quelle.
 6. **Coûts uniques** : un taux de possession et un coût de passation pour tous les articles, sans coût
    d'obsolescence propre ni coût de rupture.
 
@@ -445,6 +484,7 @@ solides et où ils demandent un regard d'expert.
 | Surfaces | `domaine/service/Dimensionneur.java` |
 | Décisions, mesure des gains réalisés | `domaine/service/ServiceDecisions.java` |
 | Rééchelonnement des commandes ouvertes | `domaine/service/ServiceEchelonnement.java` |
+| Proposition de commandes | `domaine/service/ServicePropositionCommandes.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la
