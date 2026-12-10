@@ -56,6 +56,8 @@ rien ne quitte le poste.
   Excel, paramétrage des classes et des politiques).
 - `/commandes.html` : proposition de commandes du jour (position = stock + commandes ouvertes sous le point de
   commande, quantités au minimum, au multiple et à la palette, corrections à la main, export au format du mapping ERP).
+- `/fournisseurs.html` : fiabilité fournisseurs (délai réel des réceptions face au délai ERP, ponctualité,
+  stock de sécurité dû aux écarts, article par article ; export des délais à corriger au format du mapping ERP).
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
   gains réalisés), scénarios de réglages comparés et **arbitrage taux de service / stock** (courbe par classe ABC du
   stock de sécurité qu'exige chaque taux, coût d'un point de service, taux cible à essayer sur le tableau de bord).
@@ -272,6 +274,12 @@ palette si l'ajout reste sous une tolérance (10 % par défaut) ; horizon d'anti
 fournisseur ; quantités corrigibles ligne par ligne ; export CSV avec les noms de colonnes, le séparateur décimal et le
 format de date du mapping ERP choisi (note de méthode, §7).
 
+**Fiabilité fournisseurs** (`/fournisseurs.html`) : avec les réceptions de commandes d'achat, le délai réel moyen
+et son écart-type, par fournisseur et par article, face au délai de l'ERP ; le stock de sécurité qu'impose l'écart
+(délai réel et irrégularité, au taux de service visé) ; dès trois livraisons et deux jours d'écart, le délai réel
+arrondi est proposé pour l'ERP et s'exporte au format du mapping. L'analyse utilise déjà ce délai réel quand
+l'option « aléa fournisseur » est active (note de méthode, §7).
+
 ## API
 
 | Méthode | Chemin | Description |
@@ -311,6 +319,8 @@ format de date du mapping ERP choisi (note de méthode, §7).
 | POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
 | POST | `/api/commandes/proposition` | corps `{parametres, options}` : articles sous leur point de commande et quantités proposées |
 | POST | `/api/commandes/proposition/export?mapping=` | corps `{parametres, options, ajustements}` : fichier de chargement ERP (CSV) |
+| POST | `/api/fournisseurs/fiabilite` | corps = paramètres : délai réel face au délai ERP, par fournisseur et par article |
+| POST | `/api/fournisseurs/fiabilite/export?mapping=` | corps = paramètres : délais à corriger dans l'ERP (CSV) |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |
 | POST | `/api/analyse/arbitrage` | corps : paramètres d'analyse ; stock de sécurité, stock moyen et remplissage β pour chaque taux de service, par classe ABC |
 | POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |

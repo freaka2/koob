@@ -440,6 +440,22 @@ L'approvisionneur peut corriger une quantité ou retirer une ligne ; le fichier 
 (article, site, unité, prix), le séparateur décimal et le format de date du **mapping** choisi, pour se recharger
 dans l'ERP comme l'extraction. Les suggestions du pilotage (§ approvisionneur) raisonnent sur la même position.
 
+### Fiabilité fournisseurs
+
+Sur les réceptions de commandes d'achat, chaque article a un délai réel moyen L_réel et un écart-type σ_L (jours
+calendaires), comparés au délai de l'ERP L_ERP. Au taux de service visé (quantile z), avec σ_j l'écart-type
+journalier de la demande et d la demande par jour ouvré, délais ramenés en jours ouvrés (× 5/7) :
+
+- stock de sécurité si l'ERP était tenu sans écart : SS_ERP = z × σ_j × √L_ERP ;
+- stock de sécurité avec le délai réel : SS_réel = z × √(L_réel × σ_j² + d² × σ_L²) ;
+- surcoût de l'écart : (SS_réel − SS_ERP) × prix.
+
+C'est l'approximation normale de l'analyse (§3) ; pour une demande irrégulière, le stock de sécurité retenu peut être
+plus haut (plancher empirique). Dès trois livraisons, un délai ERP qui s'écarte d'au moins deux jours du délai réel
+(ou un délai absent) est à corriger : le délai réel arrondi au jour s'exporte au format du mapping choisi. Par
+fournisseur : ponctualité (part des livraisons reçues au plus tard à la date prévue), retard moyen et écart moyen
+délai réel − délai ERP, pondéré par les livraisons.
+
 ### Évolution d'une analyse à l'autre
 
 Chaque import enregistre, à côté de ses indicateurs clés, l'état de chaque article vu par l'analyse **avec les
@@ -528,6 +544,7 @@ solides et où ils demandent un regard d'expert.
 | Proposition de commandes | `domaine/service/ServicePropositionCommandes.java` |
 | Arbitrage taux de service / stock | `domaine/service/ServiceArbitrage.java` |
 | Évolution d'une analyse à l'autre | `domaine/service/ComparaisonAnalyses.java` |
+| Fiabilité fournisseurs | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

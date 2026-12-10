@@ -479,6 +479,31 @@ test("la vue direction compare deux imports article par article", async () => {
   }
 });
 
+test("la fiabilité fournisseurs compare délai réel et délai ERP, puis exporte les délais à corriger", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/fournisseurs.html", { waitUntil: "networkidle" });
+    await onglet.locator(".kpis").waitFor();
+    const f = await (await fetch(BASE + "/api/fournisseurs/fiabilite", { method: "POST" })).json();
+    assert.ok(f.receptionsChargees && f.fournisseurs.length > 0, "l'exemple contient des réceptions");
+    assert.ok(f.nbACorriger > 0, "l'exemple a des délais ERP à corriger");
+    assert.equal(await onglet.locator("tr[data-fournisseur]").count(), f.fournisseurs.length);
+    assert.ok(await onglet.locator("#graphiqueDelais circle").count() >= 2);
+    // Un fournisseur choisi ne montre que ses articles.
+    const premier = f.fournisseurs[0].mesure.fournisseur;
+    await onglet.locator(`tr[data-fournisseur="${premier}"]`).click();
+    const lignes = await onglet.locator("#tableArticles tbody tr").count();
+    assert.equal(lignes, Math.min(300, f.articles.filter(a => a.fournisseur === premier).length));
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.locator("#exporter").click()]);
+    const csv = readFileSync(await telechargement.path(), "utf8").replace(/^\uFEFF/, "").split("\r\n").filter(Boolean);
+    assert.equal(csv.length, f.nbACorriger + 1, "une ligne par délai à corriger");
+    assert.match(csv[0], /;Fournisseur;Livraisons;/);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

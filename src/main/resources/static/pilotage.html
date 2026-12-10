@@ -355,8 +355,8 @@ function vueManager() {
       <td class="n">${t.ru}</td><td class="n">${t.u}</td><td class="n">${t.c}</td><td class="n">${t.pl}</td><td class="n">${t.r}</td><td class="n">${t.ch}</td><td class="n">${keur(t.g)}</td></tr>
   </tbody></table></div></div>
   <div class="carte"><h2>Fournisseurs à recadrer</h2><p class="sous">Fiabilité mesurée sur les réceptions : un fournisseur en retard oblige tous les portefeuilles à surstocker.</p>
-  ${analyse.fournisseurs.length ? `<table><thead><tr><th>Fournisseur</th><th class="n">Livraisons</th><th class="n">À l'heure</th><th class="n">Retard moyen</th><th class="n">Délai réel</th><th class="n">Délai ERP</th><th class="n">Stock de sécurité dû à l'aléa</th></tr></thead><tbody>
-    ${analyse.fournisseurs.slice(0, 8).map(f => `<tr><td>${esc(f.fournisseur)}</td><td class="n">${f.nbLivraisons}</td><td class="n">${pct(f.tauxALHeure)}</td><td class="n">${f.retardMoyenJours == null ? "—" : f1.format(f.retardMoyenJours) + " j"}</td>
+  ${analyse.fournisseurs.length ? `<p><a href="/fournisseurs.html">Délai réel face au délai ERP, article par article, et délais à corriger dans l'ERP</a></p><table><thead><tr><th>Fournisseur</th><th class="n">Livraisons</th><th class="n">À l'heure</th><th class="n">Retard moyen</th><th class="n">Délai réel</th><th class="n">Délai ERP</th><th class="n">Stock de sécurité dû à l'aléa</th></tr></thead><tbody>
+    ${analyse.fournisseurs.slice(0, 8).map(f => `<tr><td data-sans-traduction>${esc(f.fournisseur)}</td><td class="n">${f.nbLivraisons}</td><td class="n">${pct(f.tauxALHeure)}</td><td class="n">${f.retardMoyenJours == null ? "—" : f1.format(f.retardMoyenJours) + " j"}</td>
       <td class="n">${f1.format(f.delaiObserveJours)} j</td><td class="n">${f.delaiErpJours == null ? "—" : f1.format(f.delaiErpJours) + " j"}</td><td class="n">${keur(f.valeurStockSecuriteAlea)}</td></tr>`).join("")}
   </tbody></table>` : `<p class="vide">Chargez les réceptions de commandes d'achat pour mesurer la ponctualité.</p>`}</div>`;
 }
