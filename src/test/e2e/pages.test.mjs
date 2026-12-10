@@ -198,6 +198,45 @@ test("le cube répond à une question toute prête et se recompose axe par axe",
   }
 });
 
+test("le cube comprend une question en français", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/donnees.html#cube", { waitUntil: "networkidle" });
+    await onglet.fill("#question", "consommation par famille et par mois");
+    await onglet.click("#formComprendre button");
+    await onglet.waitForFunction(() => /Famille › Mois/.test(document.querySelector("#ordreAxes")?.innerText || ""));
+    assert.match(await onglet.locator("#compris").innerText(), /Compris :.*Famille/);
+    await onglet.fill("#question", "bonjour");
+    await onglet.click("#formComprendre button");
+    await onglet.waitForFunction(() => /pas compris/.test(document.querySelector("#compris")?.innerText || ""));
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("la console SQL exécute une requête de lecture et refuse le reste", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/donnees.html", { waitUntil: "networkidle" });
+    await onglet.click("#sql summary");
+    await onglet.click("#exemplesSql button >> nth=0");
+    await onglet.waitForFunction(() => document.querySelectorAll("#resultatSql tbody tr").length > 0);
+    assert.match(await onglet.locator("#bilanSql").innerText(), /ligne\(s\)/);
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporterSql")]);
+    assert.equal(telechargement.suggestedFilename(), "koob-requete.csv");
+    await onglet.fill("#requeteSql", "SELECT * FROM read_csv('/etc/passwd')");
+    await onglet.click("#executerSql");
+    await onglet.waitForFunction(() => /interdites/.test(document.querySelector("#bilanSql")?.innerText || ""));
+    await onglet.fill("#requeteSql", "DELETE FROM articles");
+    await onglet.click("#executerSql");
+    await onglet.waitForFunction(() => /lecture/.test(document.querySelector("#bilanSql")?.innerText || ""));
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("le cube détaille une ligne, filtre, croise, compare et se partage par un lien", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

@@ -7,6 +7,7 @@ import com.koob.domaine.modele.analyse.FluxJournalier;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.modele.cube.ResultatCube;
 
 import java.util.List;
@@ -30,6 +31,15 @@ public interface EntrepotCube {
      * du plus récent au plus ancien.
      */
     PageMouvements mouvements(RequeteCube requete, int debut, int limite);
+
+    /**
+     * Requête SQL libre, en lecture seule, sur les tables publiées (articles, mouvements, réceptions, commandes
+     * ouvertes) : une seule instruction SELECT, sans accès aux fichiers ni aux réglages. Refusée par
+     * {@link IllegalArgumentException} sinon.
+     */
+    default ResultatRequete requeteLibre(String sql, int limite) {
+        throw new UnsupportedOperationException("Requêtes SQL indisponibles sur cet entrepôt");
+    }
 
     EtatEntrepot etat();
 

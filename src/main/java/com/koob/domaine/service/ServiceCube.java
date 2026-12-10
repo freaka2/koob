@@ -8,6 +8,7 @@ import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.domaine.port.entrant.ConsulterCube;
 import com.koob.domaine.port.sortant.EntrepotCube;
@@ -59,6 +60,17 @@ public final class ServiceCube implements ConsulterCube {
     public PageMouvements mouvements(RequeteCube requete, ParametresAnalyse parametres, int debut, int limite) {
         return entrepot.mouvements(classer(requete, parametres), Math.max(0, debut),
                 Math.clamp(limite, 1, LIMITE_MOUVEMENTS));
+    }
+
+    @Override
+    public ResultatRequete requeteLibre(String sql) {
+        if (sql == null || sql.isBlank()) {
+            throw new IllegalArgumentException("Requête vide");
+        }
+        if (sql.length() > 20_000) {
+            throw new IllegalArgumentException("Requête trop longue (20 000 caractères au plus)");
+        }
+        return entrepot.requeteLibre(sql.strip(), LIMITE_SQL);
     }
 
     @Override

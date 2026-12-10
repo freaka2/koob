@@ -57,6 +57,10 @@
   table.cube .barre { display:inline-block; height:8px; border-radius:2px; background:var(--accent); opacity:.35; margin-right:6px; vertical-align:middle; }
   table.cube .neg { color:var(--doux); }
   [hidden] { display:none !important; }
+  #requeteSql { width:100%; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; padding:8px; background:var(--carte); color:var(--texte); border:1px solid var(--trait); border-radius:6px; }
+  #sql summary { cursor:pointer; } .tables-sql { padding-left:18px; } .tables-sql li { margin:2px 0; }
+  .question-cube { display:flex; gap:8px; margin:6px 0 10px; } .question-cube input { flex:1; padding:7px 10px; }
+  #compris { margin:-4px 0 10px; }
   table.cube tbody tr[data-ligne] { cursor:pointer; }
   table.cube tbody tr[data-ligne]:hover td { background:var(--total); }
   table.cube td .actions { visibility:hidden; margin-left:6px; }
@@ -221,6 +225,12 @@
     <p class="aide">Tous les mouvements importés, additionnés comme vous le voulez : partez d'une question toute prête, ou
       composez la vôtre en trois choix. Le tableau se met à jour tout seul. Cliquez une ligne pour voir les mouvements
       qui la composent : utile pour rapprocher les totaux de l'ERP.</p>
+    <form class="question-cube" id="formComprendre" role="search">
+      <input id="question" aria-label="Votre question" autocomplete="off"
+        placeholder="Posez votre question, par exemple : quelles familles ont le plus consommé ces 3 derniers mois ?">
+      <button type="submit">Répondre</button>
+    </form>
+    <p class="aide" id="compris" aria-live="polite"></p>
     <div class="questions" id="questions" role="group" aria-label="Questions toutes prêtes"></div>
     <div class="cube-reglages">
       <div>
@@ -272,6 +282,31 @@
     <div class="cube-resume"><span id="resume"></span></div>
     <div class="tableau"><table id="resultat" class="cube"></table></div>
     <div id="suiteCube"></div>
+  </section>
+  <section id="sql">
+    <details>
+      <summary><h2 style="display:inline">Requêtes SQL (utilisateurs avancés)</h2></summary>
+      <p class="aide">Pour aller au-delà du cube : une requête SELECT, en lecture seule, sur quatre tables. Rien ne peut être
+        modifié, et ni les fichiers ni les réglages ne sont accessibles. 1 000 lignes au plus, 15 secondes au plus.
+        Ctrl + Entrée pour exécuter.</p>
+      <ul class="aide tables-sql">
+        <li><code data-sans-traduction>articles</code> : code, site, designation, unite, famille, prix_unitaire, stock_actuel, delai_jours,
+          stock_securite, taille_lot, qte_palette, volume_unitaire, minimum_commande, multiple_commande</li>
+        <li><code data-sans-traduction>mouvements</code> : code_article, site, magasin, date_mvt, type, code_origine, quantite
+          (entrées en +, sorties en −)</li>
+        <li><code data-sans-traduction>receptions</code> : code_article, site, fournisseur, commande, date_commande, date_prevue, date_reception, quantite</li>
+        <li><code data-sans-traduction>commandes_ouvertes</code> : code_article, site, fournisseur, commande, poste, quantite, date_prevue, date_commande</li>
+      </ul>
+      <div class="questions" id="exemplesSql" role="group" aria-label="Exemples de requêtes"></div>
+      <textarea id="requeteSql" data-sans-traduction rows="7" spellcheck="false" aria-label="Requête SQL"
+        placeholder="SELECT famille, count(*) FROM articles GROUP BY famille"></textarea>
+      <div class="ligne" style="margin-top:8px">
+        <button type="button" id="executerSql">Exécuter</button>
+        <button type="button" class="secondaire" id="exporterSql" disabled>Exporter (Excel)</button>
+        <span id="bilanSql" aria-live="polite"></span>
+      </div>
+      <div class="tableau" style="margin-top:10px;max-height:520px;overflow:auto"><table id="resultatSql" class="cube"></table></div>
+    </details>
   </section>
   <div class="voile-cube" id="voileCube"></div>
   <aside class="tiroir-cube" id="tiroirDetail" tabindex="-1" aria-labelledby="detailTitre">
@@ -621,5 +656,6 @@ for (const [fichier, bouton, url] of [["fichierAffectations", "importerAffectati
 })();
 </script>
 <script src="/cube.js"></script>
+<script src="/sql.js"></script>
 </body>
 </html>

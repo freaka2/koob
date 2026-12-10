@@ -10,6 +10,7 @@ import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.modele.decision.Decision;
 import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.modele.organisation.Organisation;
@@ -44,6 +45,7 @@ public final class DepotsRoutes {
         @Override public void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) { c().remplacer(articles, mouvements); }
         @Override public ResultatCube interroger(RequeteCube requete) { return c().interroger(requete); }
         @Override public PageMouvements mouvements(RequeteCube requete, int debut, int limite) { return c().mouvements(requete, debut, limite); }
+        @Override public ResultatRequete requeteLibre(String sql, int limite) { return c().requeteLibre(sql, limite); }
         @Override public EtatEntrepot etat() { return c().etat(); }
         @Override public List<Article> articles() { return c().articles(); }
         @Override public void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) { c().parcourirFluxJournaliers(consommateur); }

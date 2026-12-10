@@ -64,7 +64,12 @@ rien ne quitte le poste.
   - filtres « ne garder que » / « exclure » posés depuis le tableau ;
   - axes issus de l'analyse : classe ABC, classe XYZ, segment, situation du stock ;
   - tableau croisé (un axe en colonnes), graphique, comparaison avec la période précédente ou l'année d'avant ;
-  - questions enregistrées et lien qui rouvre la même vue.
+  - questions enregistrées et lien qui rouvre la même vue ;
+  - question posée en français (« consommation par famille et par mois en 2025 »), comprise sur place, sans
+    service extérieur, par des règles simples ;
+  - console SQL en lecture seule pour les utilisateurs avancés : une requête SELECT sur `articles`, `mouvements`,
+    `receptions` et `commandes_ouvertes`, 1 000 lignes et 15 secondes au plus ; fonctions de fichier, réglages et
+    tables internes refusés.
 - `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
   [`docs/methodologie.md`](docs/methodologie.md).
 
@@ -272,6 +277,7 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` ; la réponse donne aussi `libellesArticles` (code → désignation) quand l'axe article est demandé |
 | POST | `/api/cube` | même interrogation en JSON, avec `filtres` et `exclusions` (valeurs par axe) et `parametres` de l'analyse pour les axes `CLASSE_ABC`, `CLASSE_XYZ`, `SEGMENT`, `ETAT_STOCK` |
 | POST | `/api/cube/mouvements?debut=&limite=` | mouvements qui composent une case (mêmes critères), du plus récent au plus ancien, par pages de 500 au plus |
+| POST | `/api/sql` | `{"sql": "SELECT …"}` : une requête de lecture sur les tables publiées ; réponse `colonnes`, `lignes`, `tronque`, `dureeMs` |
 | GET | `/api/modele-interne` | champs cibles du modèle interne |
 | GET / PUT / DELETE | `/api/mappings[/{id}]` | lister, lire, enregistrer, supprimer un mapping (les prédéfinis sont protégés) |
 | POST | `/api/mappings/apercu` | multipart `nature` + `fichier` : en-têtes, premières lignes, mapping proposé |

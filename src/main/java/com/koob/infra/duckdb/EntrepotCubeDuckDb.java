@@ -13,6 +13,7 @@ import com.koob.domaine.modele.cube.LigneMouvement;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.modele.appro.CommandeOuverte;
@@ -310,6 +311,11 @@ public final class EntrepotCubeDuckDb implements StockageCube {
         } catch (SQLException e) {
             throw new IllegalStateException("Lecture des mouvements impossible", e);
         }
+    }
+
+    @Override
+    public synchronized ResultatRequete requeteLibre(String sql, int limite) {
+        return RequetesLibres.executer(connexion, sql, limite);
     }
 
     /**

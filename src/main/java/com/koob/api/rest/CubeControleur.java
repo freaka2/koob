@@ -7,6 +7,7 @@ import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.port.entrant.ConsulterCube;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,6 +57,15 @@ public class CubeControleur {
                                      @RequestParam(defaultValue = "0") int debut,
                                      @RequestParam(defaultValue = "100") int limite) {
         return consulterCube.mouvements(demande.requete(), demande.parametres(), debut, limite);
+    }
+
+    /** Requête SQL libre, en lecture seule, sur les tables publiées (articles, mouvements, receptions, commandes_ouvertes). */
+    @PostMapping("/sql")
+    public ResultatRequete sql(@RequestBody RequeteSql requete) {
+        return consulterCube.requeteLibre(requete.sql());
+    }
+
+    public record RequeteSql(String sql) {
     }
 
     @GetMapping("/etat")

@@ -557,9 +557,136 @@ $("copierLien").onclick = async () => {
   setTimeout(() => { $("lienCopie").textContent = ""; }, 4000);
 };
 
+/* ---------- Question en français ---------- */
+/* Analyse locale, par règles : aucun service externe. Elle reconnaît les axes, les types de mouvement, la période,
+   la comparaison, le tri, les classes et les valeurs connues (familles, sites, magasins), puis règle le cube. */
+const sansAccents = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const MOTS_AXES = [
+  ["FAMILLE", /\bfamilles?\b/], ["ARTICLE", /\b(articles?|references?|pieces?|produits?)\b/], ["SITE", /\b(sites?|usines?|divisions?)\b/],
+  ["MAGASIN", /\b(magasins?|emplacements?)\b/], ["TYPE_MOUVEMENT", /\btypes?( de mouvements?)?\b/], ["ANNEE", /\b(annees?|annuel(le)?s?|ans?)\b/],
+  ["MOIS", /\b(mois|mensuel(le)?s?)\b/], ["SEGMENT", /\bsegments?\b/], ["CLASSE_ABC", /\b(classes? abc|abc)\b/],
+  ["CLASSE_XYZ", /\b(classes? xyz|xyz)\b/], ["ETAT_STOCK", /\b(situations?|etats?) du stock\b/],
+];
+const MOTS_TYPES = [
+  ["CONSOMMATION", /\bconsomm/], ["VENTE", /\b(vend|ventes?|vendu)/], ["RECEPTION", /\b(recep|recu|achat|entrees?\b)/],
+  ["TRANSFERT", /\btransfer/], ["AJUSTEMENT", /\b(ajust|inventaire|ecarts?\b|rebuts?)/],
+];
+const MOIS_NOMS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+const valeursConnues = {};
+
+function comprendre(question) {
+  const t = sansAccents(question), etat = structuredClone(ETAT_VIDE);
+  // Axes : les mots qui suivent « par », « chaque », « quels »… (« la famille X » est un filtre, pas un axe), dans
+  // l'ordre de la phrase.
+  const AMORCE = /(^\s*|(\bpar|\bchaque|\bselon|\bquel(le)?s?|\bles( \d+)?( plus| moins)?|\btop( \d+)?|\bdes|\bet)\s+)$/;
+  const trouves = [];
+  for (const [d, re] of MOTS_AXES) {
+    const g = new RegExp(re.source, "g");
+    for (let m; (m = g.exec(t));) {
+      if (AMORCE.test(t.slice(Math.max(0, m.index - 16), m.index))) { trouves.push([d, m.index]); break; }
+    }
+  }
+  etat.axes = trouves.sort((a, b) => a[1] - b[1]).map(([d]) => d);
+  if (etat.axes.includes("CLASSE_ABC") && etat.axes.includes("SEGMENT")) etat.axes.splice(etat.axes.indexOf("CLASSE_ABC"), 1);
+  // Types de mouvement.
+  if (/entrees? et (les )?sorties|tous les mouvements/.test(t)) { etat.types = []; if (!etat.axes.includes("TYPE_MOUVEMENT")) etat.axes.push("TYPE_MOUVEMENT"); }
+  else {
+    etat.types = MOTS_TYPES.filter(([, re]) => re.test(t)).map(([k]) => k);
+    if (/\bsorties?\b/.test(t) && !etat.types.length) etat.types = ["CONSOMMATION", "VENTE"];
+  }
+  // Valeurs connues : familles, sites, magasins ; situations du stock ; segments et classes.
+  for (const [d, vals] of Object.entries(valeursConnues)) {
+    const v = vals.filter(x => x.length > 1 && new RegExp(`(^|[^a-z0-9])${sansAccents(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(t));
+    if (v.length && !(v.length === vals.length)) { etat.filtres[d] = v; etat.axes = etat.axes.filter(a => a !== d || v.length > 1); }
+  }
+  for (const [k, re] of [["SURSTOCK", /surstock/], ["RUPTURE", /rupture/], ["DORMANT", /dormant/]]) if (re.test(t)) etat.filtres.ETAT_STOCK = [...(etat.filtres.ETAT_STOCK || []), k];
+  if (etat.filtres.ETAT_STOCK) etat.axes = etat.axes.filter(a => a !== "ETAT_STOCK");
+  const seg = t.match(/\b(?:segments?|articles?|references?)\s+([abc][xyz])\b/) || t.match(/\b([abc][xyz])\b/);
+  if (seg) { etat.filtres.SEGMENT = [seg[1].toUpperCase()]; etat.axes = etat.axes.filter(a => a !== "SEGMENT"); }
+  else {
+    const cl = t.match(/\b(?:classe|articles?|references?)\s+([abc])\b/);
+    if (cl) { etat.filtres.CLASSE_ABC = [cl[1].toUpperCase()]; etat.axes = etat.axes.filter(a => a !== "CLASSE_ABC"); }
+  }
+  const code = question.match(/\b(?:article|reference|référence|code)\s+([A-Za-z0-9][\w.-]*\d[\w.-]*)/i);
+  if (code) { etat.filtres.ARTICLE = [code[1]]; etat.axes = etat.axes.filter(a => a !== "ARTICLE"); }
+  // Période.
+  const fin = cube.etat?.derniereDate;
+  const finD = fin ? new Date(fin + "T12:00:00") : new Date();
+  const n = t.match(/(\d+)\s+derniers?\s+mois/);
+  const an = t.match(/\b(?:en|sur|annee)\s+(20\d\d)\b/);
+  const moisNom = MOIS_NOMS.findIndex(m => new RegExp(`\\b(en|de|d')\\s*${m}\\b`).test(t));
+  const trimestre = t.match(/\b(?:t|trimestre\s*)([1-4])\b|\b(premier|deuxieme|second|troisieme|quatrieme)\s+trimestre/);
+  if (n && fin) Object.assign(etat, { du: iso(new Date(finD.getFullYear(), finD.getMonth() - Number(n[1]), finD.getDate() + 1, 12)), au: fin });
+  else if (/(ce|dernier) trimestre/.test(t) && fin) Object.assign(etat, { du: iso(new Date(finD.getFullYear(), finD.getMonth() - 3, finD.getDate() + 1, 12)), au: fin });
+  else if (/(cette annee|12 derniers mois|sur un an|derniere annee)/.test(t) && fin) Object.assign(etat, { du: iso(new Date(finD.getFullYear() - 1, finD.getMonth(), finD.getDate() + 1, 12)), au: fin });
+  else if (/(ce|dernier) mois\b/.test(t) && fin) Object.assign(etat, { du: fin.slice(0, 8) + "01", au: fin });
+  else if (trimestre) {
+    const q = trimestre[1] ? Number(trimestre[1]) : { premier: 1, deuxieme: 2, second: 2, troisieme: 3, quatrieme: 4 }[trimestre[2]];
+    const y = an ? Number(an[1]) : finD.getFullYear();
+    Object.assign(etat, { du: iso(new Date(y, 3 * (q - 1), 1, 12)), au: iso(new Date(y, 3 * q, 0, 12)) });
+  } else if (moisNom >= 0) {
+    const y = an ? Number(an[1]) : finD.getFullYear();
+    Object.assign(etat, { du: iso(new Date(y, moisNom, 1, 12)), au: iso(new Date(y, moisNom + 1, 0, 12)) });
+  } else if (an) Object.assign(etat, { du: `${an[1]}-01-01`, au: `${an[1]}-12-31` });
+  // Comparaison.
+  if (/(contre|par rapport|compar|\bvs\b|versus)/.test(t)) {
+    etat.comparer = /(an dernier|annee (derniere|precedente)|un an avant|l'an passe|n-1)/.test(t) ? "annee" : "precedente";
+    if (!etat.du && fin) Object.assign(etat, { du: iso(new Date(finD.getFullYear(), finD.getMonth() - 3, finD.getDate() + 1, 12)), au: fin });
+  }
+  // Mesure et tri.
+  if (/(nombre de mouvements|combien de mouvements|mouvemente|le plus souvent|frequen)/.test(t)) etat.mesure = "nbMouvements";
+  else if (/\b(quantite|volume|unites|pieces)\b/.test(t) && !/\bvaleur\b/.test(t)) etat.mesure = "quantite";
+  if (/\b(le|les) moins\b/.test(t)) etat.tri = [etat.mesure, 1];
+  else if (/(\b(le|les) plus\b|\btop\b|plus gros|principa|classement|qui consomment|qui vendent)/.test(t)) etat.tri = [etat.mesure, -1];
+  if (etat.tri && etat.comparer) etat.tri = ["a", -1];
+  if (/(graphique|courbe|evolution|tendance)/.test(t)) etat.graphique = true;
+  if (/(en colonnes?|croise|tableau croise)/.test(t) && etat.axes.length > 1) etat.colonnes = etat.axes.includes("MOIS") && etat.axes[0] !== "MOIS" ? "MOIS" : etat.axes[1];
+  if (etat.axes.length > 1 && !etat.tri && !etat.colonnes && !etat.comparer) etat.sousTotaux = true;
+  const reconnu = etat.axes.length || etat.types.length || etat.du || Object.keys(etat.filtres).length || etat.comparer;
+  return reconnu ? etat : null;
+}
+
+/** Ce que la question a donné, en clair, pour que l'utilisateur vérifie qu'il a été compris. */
+function resumeCompris(e) {
+  const morceaux = [];
+  morceaux.push(e.axes.length ? `<span>par</span> ${e.axes.map(a => `<b>${esc(AXES[a][0])}</b>`).join(" › ")}` : "<span>un seul total</span>");
+  morceaux.push(e.types.length ? e.types.map(k => `<b>${esc(TYPES[k][0])}</b>`).join(", ") : "<span>tous les mouvements</span>");
+  for (const [d, v] of Object.entries(e.filtres)) morceaux.push(`<span>${esc(AXES[d][0])}</span> = ${v.map(x => valeurHtml(d, x)).join(", ")}`);
+  if (e.du) morceaux.push(`${dateFr.format(new Date(e.du + "T12:00:00"))} – ${dateFr.format(new Date(e.au + "T12:00:00"))}`);
+  if (e.comparer) morceaux.push(e.comparer === "annee" ? "<span>comparé à l'année d'avant</span>" : "<span>comparé à la période précédente</span>");
+  if (e.colonnes) morceaux.push(`<span>en colonnes :</span> <b>${esc(AXES[e.colonnes][0])}</b>`);
+  if (e.graphique) morceaux.push("<span>avec un graphique</span>");
+  if (e.tri) morceaux.push(e.tri[1] < 0 ? "<span>du plus grand au plus petit</span>" : "<span>du plus petit au plus grand</span>");
+  return "<span>Compris :</span> " + morceaux.join(" · ");
+}
+
+$("formComprendre").onsubmit = e => {
+  e.preventDefault();
+  const q = $("question").value.trim(); if (!q) return;
+  const etat = comprendre(q);
+  if (!etat) {
+    $("compris").innerHTML = "<span>Je n'ai pas compris. Essayez par exemple :</span> « <span data-sans-traduction>consommation par famille et par mois en 2025</span> », "
+      + "« <span data-sans-traduction>articles en surstock les plus vendus</span> », « <span data-sans-traduction>ventes par site ce trimestre contre le précédent</span> ».";
+    return;
+  }
+  $("compris").innerHTML = resumeCompris(etat);
+  appliquer(etat);
+};
+
+/** Valeurs des axes nommés dans les questions : lues une fois. */
+async function chargerValeursConnues() {
+  for (const d of ["FAMILLE", "SITE", "MAGASIN"]) {
+    try {
+      const r = await poster("/api/cube", { dimensions: [d], types: [], sousTotaux: false });
+      valeursConnues[d] = r.cellules.map(c => c.coordonnees[d]).filter(v => v && !v.startsWith("("));
+    } catch (_) { /* sans ces valeurs, la question reste comprise sans filtre */ }
+  }
+}
+
 /** Appelé par la page une fois le modèle interne chargé. */
 async function demarrerCube() {
   cube.etat = await appel("/api/etat").catch(() => null);
+  chargerValeursConnues();
   const partage = lireLien();
   if (partage) { appliquer(partage); $("cube").scrollIntoView(); }
   else { dessinerReglages(); interroger(); }
