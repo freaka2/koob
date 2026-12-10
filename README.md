@@ -58,7 +58,7 @@ rien ne quitte le poste.
   gains réalisés) et scénarios de réglages comparés.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
-- `/donnees.html` : import des extractions, éditeur de mappings, explorateur du cube.
+- `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements (questions toutes prêtes, axes cliqués dans l'ordre, désignations, sous-totaux, export).
 - `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
   [`docs/methodologie.md`](docs/methodologie.md).
 
@@ -263,7 +263,7 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | POST | `/api/version/verifier` | compare à la dernière version publiée sur GitHub (sur demande de l'utilisateur) |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
-| GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` |
+| GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` ; la réponse donne aussi `libellesArticles` (code → désignation) quand l'axe article est demandé |
 | GET | `/api/modele-interne` | champs cibles du modèle interne |
 | GET / PUT / DELETE | `/api/mappings[/{id}]` | lister, lire, enregistrer, supprimer un mapping (les prédéfinis sont protégés) |
 | POST | `/api/mappings/apercu` | multipart `nature` + `fichier` : en-têtes, premières lignes, mapping proposé |
