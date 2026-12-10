@@ -61,11 +61,13 @@ public record AnalyseArticle(String code, String site, String designation, Strin
      * @param securiteBrute        z × σ jour × √délai ouvré, avant arrondi
      * @param lotBrut              taille de lot avant plancher économique et arrondi
      * @param intervalleMoyenDemande ADI : mailles / mailles avec consommation
+     * @param minimumCommande      minimum de commande du fournisseur appliqué au lot ; nul s'il n'y en a pas
+     * @param multipleCommande     multiple de commande auquel le lot est arrondi ; nul s'il n'y en a pas
      */
     public record Intermediaires(int joursOuvres, double demandeJour, int nbMailles, double ecartTypeMaille,
                                  double ecartTypeJour, int delaiJours, boolean delaiParDefaut, double delaiOuvres,
                                  double z, Double quantiteEconomique, double securiteBrute, double lotBrut,
-                                 Double intervalleMoyenDemande) {
+                                 Double intervalleMoyenDemande, Double minimumCommande, Double multipleCommande) {
     }
 
     /**

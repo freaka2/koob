@@ -192,7 +192,8 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
                 double avantArrivee = stock[jour - 1];
                 double absorbable = max - avantArrivee + d;
                 if (absorbable < q - EPSILON) {
-                    q = Math.max(0, entier ? Math.ceil(absorbable - EPSILON) : absorbable);
+                    q = Math.min(q, contraindre(Math.max(0, entier ? Math.ceil(absorbable - EPSILON) : absorbable),
+                            a.intermediaires()));
                 }
             }
             jourPropose[k] = jour;
@@ -317,6 +318,24 @@ public final class ServiceEchelonnement implements EchelonnerCommandes {
             }
         }
         return -1;
+    }
+
+    /**
+     * Quantité réduite respectant les contraintes du fournisseur : arrondie au multiple de commande supérieur, et au
+     * moins le minimum de commande. Zéro reste zéro (échéance annulée).
+     */
+    static double contraindre(double q, AnalyseArticle.Intermediaires i) {
+        if (q <= EPSILON || i == null) {
+            return Math.max(0, q);
+        }
+        double r = q;
+        if (i.minimumCommande() != null) {
+            r = Math.max(r, i.minimumCommande());
+        }
+        if (i.multipleCommande() != null) {
+            r = Math.ceil(r / i.multipleCommande() - EPSILON) * i.multipleCommande();
+        }
+        return r;
     }
 
     /** Rang du jour ouvré de livraison après {@code au} (1 = premier jour ouvré) ; un week-end compte pour le lundi. */

@@ -4,6 +4,7 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.analyse.AnalyseArticle;
 import com.koob.domaine.modele.analyse.Calendrier;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.appro.CommandeOuverte;
@@ -164,5 +165,15 @@ class ServiceEchelonnementTest {
         assertThat(ServiceEchelonnement.indice(AU, LocalDate.of(2025, 7, 4))).isEqualTo(5);
         assertThat(ServiceEchelonnement.indice(AU, LocalDate.of(2025, 7, 5))).isEqualTo(6);  // samedi → lundi 7
         assertThat(ServiceEchelonnement.projeter(100, 10, new double[]{0, 0, 50, 0}, 3)).containsExactly(100, 90, 130, 120);
+    }
+
+    @Test
+    void une_quantite_reduite_respecte_le_minimum_et_le_multiple_de_commande() {
+        var contraintes = new AnalyseArticle.Intermediaires(130, 10, 6, 0, 0, 14, false, 10, 1.645, null, 0, 50, 1.0,
+                120.0, 36.0);
+        assertThat(ServiceEchelonnement.contraindre(0, contraintes)).isZero();             // annulée : reste annulée
+        assertThat(ServiceEchelonnement.contraindre(40, contraintes)).isEqualTo(144);      // 120 → 4 × 36
+        assertThat(ServiceEchelonnement.contraindre(150, contraintes)).isEqualTo(180);     // 5 × 36
+        assertThat(ServiceEchelonnement.contraindre(40, null)).isEqualTo(40);
     }
 }

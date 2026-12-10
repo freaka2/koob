@@ -184,6 +184,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
 - **XYZ** sur le coefficient de variation de la demande mensuelle (ou hebdomadaire), bornes 0,5 / 1.
 - **Politique cible par segment** : quantité économique (Wilson), couverture en jours ou lot pour lot,
   taux de service → stock de sécurité, emplacement magasin / bord de ligne.
+- **Contraintes fournisseur** : si l'extraction des articles donne le minimum de commande (MOQ, SAP `BSTMI`) et le
+  multiple de commande (valeur d'arrondi, SAP `BSTRF`), la taille de lot cible les respecte, tout comme les quantités
+  réduites du rééchelonnement des commandes ouvertes.
 - **Simulation** : la politique cible est rejouée jour par jour sur la consommation réelle ; le stock moyen cible
   est le stock simulé (et non la formule SS + lot / 2), avec le taux de service obtenu (part de la consommation
   servie) et les jours de rupture. Les demandes intermittentes ou erratiques (ADI > 1,32 ou CV > 1) sont signalées.

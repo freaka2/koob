@@ -628,7 +628,8 @@ function afficherAnalyse() {
           ⑤ Demande non servie mise en attente (reliquat), pas perdue.
           ⑥ Ce sont des taux <b>théoriques</b> avec les paramètres cibles : ils ne mesurent pas le service observé dans le passé.</dd>
         <dt>Taille de lot cible</dt><dd>Quantité économique de Wilson <code>√(2 × demande annuelle × coût de commande / (prix × taux de possession))</code>,
-          ou couverture de N jours de demande, ou lot pour lot, selon la politique du segment${resultat.parametres.plancherEconomique ? " ; jamais en dessous de la quantité économique" : ""}.</dd>
+          ou couverture de N jours de demande, ou lot pour lot, selon la politique du segment${resultat.parametres.plancherEconomique ? " ; jamais en dessous de la quantité économique" : ""} ;
+          puis au moins le minimum de commande du fournisseur et arrondie à son multiple de commande, s'ils sont dans l'extraction des articles.</dd>
         <dt>Stock maximum cible</dt><dd><code>stock de sécurité + lot</code> ; le stock moyen cible vaut <code>stock de sécurité + lot / 2</code>.</dd>
         <dt>Surstock</dt><dd>Stock final au-delà du stock maximum cible, valorisé au prix unitaire. Son coût annuel = valeur × taux de possession.</dd>
         <dt>Paramètres actuels</dt><dd>Lus dans l'ERP quand ils y sont (stock de sécurité, lot fixe) ; sinon observés dans l'historique
@@ -1473,8 +1474,11 @@ function detailCalcul(a) {
   const [formuleLot, appLot] = METHODE_LOT[a.methode] || ["", () => ""];
   L("Lot selon la méthode", formuleLot, appLot(i), n(i.lotBrut));
   const plancher = parametres.plancherEconomique && i.quantiteEconomique != null;
-  L("Taille de lot cible", (plancher ? "max(lot, Q*, d)" : "max(lot, d)") + ", arrondi",
-    `max(${n(i.lotBrut)}${plancher ? ", " + n(i.quantiteEconomique) : ""}, ${n(i.demandeJour)})`, n(ci.tailleLot));
+  const moq = i.minimumCommande != null, mult = i.multipleCommande != null;
+  L("Taille de lot cible", (plancher ? "max(lot, Q*, d" : "max(lot, d") + (moq ? ", minimum de commande" : "") + ")"
+      + (mult ? ", arrondi au multiple de commande" : ", arrondi"),
+    `max(${n(i.lotBrut)}${plancher ? ", " + n(i.quantiteEconomique) : ""}, ${n(i.demandeJour)}${moq ? ", " + n(i.minimumCommande) : ""})`
+      + (mult ? ` → multiple de ${n(i.multipleCommande)}` : ""), n(ci.tailleLot));
 
   sect("Paramètres de pilotage");
   L("Point de commande", "d × L + SS", `${n(i.demandeJour)} × ${n(i.delaiOuvres)} + ${n(ci.stockSecurite)}`, n(a.pointCommande));

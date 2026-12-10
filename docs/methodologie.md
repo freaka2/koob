@@ -189,10 +189,13 @@ Puis, dans l'ordre :
    quantité économique coûterait plus en commandes qu'on ne gagne en possession. Désactiver l'option pour
    appliquer strictement la méthode (kanban à 5 jours, par exemple).
 2. `lot = max(lot, d)` : au moins un jour de demande.
-3. **Arrondi** : à l'entier supérieur, sauf pour les unités continues (kg, g, t, l, ml, m, m², m³, cm, mm, km, h).
+3. **Minimum de commande** du fournisseur, s'il est dans l'extraction des articles : `lot = max(lot, minimum)`.
+4. **Multiple de commande** (valeur d'arrondi : carton, palette, bobine…), s'il est dans l'extraction :
+   `lot = ⌈lot / multiple⌉ × multiple`.
+5. **Arrondi** : à l'entier supérieur, sauf pour les unités continues (kg, g, t, l, ml, m, m², m³, cm, mm, km, h).
    Le stock de sécurité est arrondi de la même façon.
 
-Les **minimums de commande, multiples de conditionnement et capacités** ne sont **pas** pris en compte (§8).
+Les **capacités** (production, transport) et les **remises sur quantité** ne sont **pas** prises en compte (§8).
 
 ### Paramètres dérivés
 
@@ -346,7 +349,8 @@ l'analyse et le point de départ le stock final.
    stock projeté finirait sous le **stock de sécurité cible**. Un écart inférieur à la **tolérance** (2 jours
    ouvrés) ne dérange pas le fournisseur.
 3. Sa quantité est ramenée à ce que le stock peut absorber ce jour-là sans dépasser le **stock maximum cible**
-   (sécurité + lot), arrondie à l'unité pour les articles comptés en unités entières.
+   (sécurité + lot), arrondie à l'unité pour les articles comptés en unités entières, puis remontée au minimum de
+   commande et au multiple de commande du fournisseur s'ils sont connus (sans jamais dépasser la quantité initiale).
 4. Une échéance dont le besoin n'apparaît pas sur l'**horizon** (260 jours ouvrés) est annulée, ou reportée en fin
    d'horizon si l'annulation n'est pas permise.
 
@@ -356,8 +360,8 @@ et koob indique la date à laquelle une nouvelle commande devra être arrivée. 
 corrigées à la main (date, quantité) ; la courbe et les indicateurs sont alors recalculés.
 
 Limites : la consommation future est supposée égale à la moyenne passée (ni saisonnalité ni prévision) ; la
-réduction ignore le minimum de commande et le conditionnement du fournisseur ; avancer une livraison reste à
-négocier.
+réduction respecte le minimum et le multiple de commande seulement s'ils figurent dans l'extraction des articles ;
+avancer une livraison reste à négocier.
 
 ---
 
@@ -386,9 +390,9 @@ solides et où ils demandent un regard d'expert.
    supposé fixe et le stock de sécurité est sous-estimé pour les fournisseurs peu fiables. Avec les réceptions, la
    variabilité du délai entre dans le stock de sécurité, mais la simulation rejoue le délai moyen. Les délais
    absents de l'extraction prennent la valeur par défaut, signalée article par article.
-5. **Pas de contraintes de lot** : minimum de commande, multiple de conditionnement, capacité de production,
-   remises sur quantité, mutualisation des commandes par fournisseur. La taille de lot cible peut donc être
-   inapplicable telle quelle.
+5. **Contraintes de lot partielles** : le minimum et le multiple de commande sont appliqués s'ils figurent dans
+   l'extraction des articles ; la capacité de production, les remises sur quantité et la mutualisation des commandes
+   par fournisseur ne le sont pas. Sans ces deux colonnes, la taille de lot cible peut être inapplicable telle quelle.
 6. **Coûts uniques** : un taux de possession et un coût de passation pour tous les articles, sans coût
    d'obsolescence propre ni coût de rupture.
 

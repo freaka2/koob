@@ -64,6 +64,8 @@ final class AppliqueurMapping {
         var tailleLot = lecteur(tableau, ChampCible.ARTICLE_TAILLE_LOT);
         var qtePalette = lecteur(tableau, ChampCible.ARTICLE_QTE_PALETTE);
         var volume = lecteur(tableau, ChampCible.ARTICLE_VOLUME);
+        var minimum = lecteur(tableau, ChampCible.ARTICLE_MINIMUM_COMMANDE);
+        var multiple = lecteur(tableau, ChampCible.ARTICLE_MULTIPLE_COMMANDE);
         List<Article> articles = new ArrayList<>();
         for (Tableau.Ligne ligne : tableau.lignes()) {
             try {
@@ -83,7 +85,8 @@ final class AppliqueurMapping {
                         valeurDelai == null ? null : valeurDelai.setScale(0, RoundingMode.HALF_UP).intValueExact(),
                         nombreFacultatif(stockSecurite.apply(ligne)),
                         positifOuNull(nombreFacultatif(tailleLot.apply(ligne))),
-                        nombreFacultatif(qtePalette.apply(ligne)), nombreFacultatif(volume.apply(ligne))));
+                        nombreFacultatif(qtePalette.apply(ligne)), nombreFacultatif(volume.apply(ligne)),
+                        nombreFacultatif(minimum.apply(ligne)), nombreFacultatif(multiple.apply(ligne))));
             } catch (IllegalArgumentException e) {
                 rejets.add(new Rejet(tableau.nom(), ligne.numero(), motif(e)));
             }

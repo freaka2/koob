@@ -353,6 +353,14 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 lot = Math.max(lot, quantiteEconomique);
             }
             lot = Math.max(lot, demandeJour);
+            // Contraintes du fournisseur : minimum de commande, puis arrondi au multiple supérieur.
+            if (article.minimumCommande() != null) {
+                lot = Math.max(lot, article.minimumCommande().doubleValue());
+            }
+            if (article.multipleCommande() != null) {
+                double multiple = article.multipleCommande().doubleValue();
+                lot = Math.max(1, Math.ceil(lot / multiple - EPSILON)) * multiple;
+            }
             if (entier) {
                 securite = Math.max(0.0, Math.ceil(securite - EPSILON)); // jamais « -0 »
                 lot = Math.ceil(lot - EPSILON);
@@ -373,7 +381,9 @@ public final class ServiceAnalyse implements AnalyserStocks {
                 rejeu.joursRupture(), rejeu.nbCommandes());
         Intermediaires intermediaires = new Intermediaires(joursOuvres, demandeJour, h.nbMailles, h.ecartTypeMaille,
                 sigmaJour, delaiJours, !delaiObserve && article.delaiJours() == null, delaiOuvres, z, quantiteEconomique, securiteBrute,
-                lotBrut, h.intervalleMoyenDemande());
+                lotBrut, h.intervalleMoyenDemande(),
+                article.minimumCommande() == null ? null : article.minimumCommande().doubleValue(),
+                article.multipleCommande() == null ? null : article.multipleCommande().doubleValue());
         Parametres cible = new Parametres(sansConso ? null : lot, frequenceCible, securite, stockMoyenCible,
                 couverture(stockMoyenCible, demandeJour), stockMoyenCible * prix * tauxPossession,
                 frequenceCible * coutCommande);
