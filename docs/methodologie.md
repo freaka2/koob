@@ -381,6 +381,26 @@ Limites : la consommation future est supposée égale à la moyenne passée (ni 
 réduction respecte le minimum et le multiple de commande seulement s'ils figurent dans l'extraction des articles ;
 avancer une livraison reste à négocier.
 
+### Arbitrage taux de service / stock
+
+Pour chaque classe ABC (et pour l'ensemble), koob applique tour à tour un même taux de service `α` à tous les articles
+consommés de la classe — 80, 85, 90, 92, 94, 95, 96, 97, 98, 99, 99,5 et 99,9 % — en gardant tout le reste de
+l'analyse (écart-type de la demande sur le délai `σ_L`, aléa fournisseur compris, taille de lot `Q`) :
+
+```
+stock de sécurité(α) = Σ z(α) × σ_L × prix
+stock moyen(α)       = Σ (z(α) × σ_L + Q / 2) × prix          coût annuel = stock moyen × taux de possession
+remplissage β(α)     = 1 − σ_L × G(z(α)) / Q                    moyenne pondérée par la valeur consommée
+coût marginal        = (stock de sécurité(αᵢ) − stock de sécurité(αᵢ₋₁)) / (100 × (αᵢ − αᵢ₋₁))   en € par point
+```
+
+`z` étant convexe, chaque point de service coûte plus que le précédent : c'est ce que montre la courbe. Le taux
+actuel d'une classe est la moyenne de ses taux visés pondérée par la valeur consommée ; l'écart de stock d'un taux
+cible se lit sur la courbe (interpolation linéaire entre deux taux essayés). La courbe ne reprend ni l'arrondi à
+l'unité ni le plancher empirique des demandes irrégulières (§3) : le stock de sécurité affiché pour les réglages
+actuels, qui les inclut, peut donc être un peu au-dessus. Le taux choisi pour une classe s'applique ensuite aux
+politiques de tous ses segments ; les taux choisis article par article ne changent pas.
+
 ### Proposition de commandes
 
 La proposition (`/commandes.html`) liste les articles dont la **position de stock** est passée sous le point de
@@ -485,6 +505,7 @@ solides et où ils demandent un regard d'expert.
 | Décisions, mesure des gains réalisés | `domaine/service/ServiceDecisions.java` |
 | Rééchelonnement des commandes ouvertes | `domaine/service/ServiceEchelonnement.java` |
 | Proposition de commandes | `domaine/service/ServicePropositionCommandes.java` |
+| Arbitrage taux de service / stock | `domaine/service/ServiceArbitrage.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

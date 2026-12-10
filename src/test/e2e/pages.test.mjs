@@ -312,6 +312,26 @@ test("la proposition de commandes se corrige et s'exporte au format du mapping",
   }
 });
 
+test("l'arbitrage service / stock chiffre un taux cible et le reporte sur le tableau de bord", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/decisions.html", { waitUntil: "networkidle" });
+    await onglet.locator("#arbitrage svg polyline").first().waitFor();
+    assert.equal(await onglet.locator("#arbitrage svg polyline").count(), 3);
+    assert.match(await onglet.locator("#arbitrage tfoot").innerText(), /\+0 €/);
+    await onglet.selectOption('#arbitrage select[data-classe="A"]', "0.99");
+    await onglet.waitForFunction(() => /\+\d/.test(document.querySelector("#arbitrage tfoot")?.innerText.replace(/\+0 €/g, "") || ""));
+    await Promise.all([onglet.waitForURL(BASE + "/"), onglet.click("#btnEssayerTaux")]);
+    const p = await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.parametres")));
+    assert.equal(p.politiques.AX.tauxService, 0.99);
+    assert.equal(p.politiques.AZ.tauxService, 0.99);
+    assert.notEqual(p.politiques.BX.tauxService, 0.99);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la fiche article s'ouvre par lien, avec ses sorties par mois et ses derniers mouvements", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

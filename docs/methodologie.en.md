@@ -372,6 +372,26 @@ and indicators are then recalculated.
 Limits: future consumption is assumed equal to the past average (no seasonality or forecast); the reduction ignores
 the supplier's minimum order and multiple only if they are in the items extract; bringing a delivery forward still has to be negotiated.
 
+### Service level / stock trade-off {#arbitrage-taux-de-service-stock}
+
+For each ABC class (and for all items), koob applies in turn the same service level `α` to every consumed item of the
+class — 80, 85, 90, 92, 94, 95, 96, 97, 98, 99, 99.5 and 99.9 % — keeping everything else from the analysis (standard
+deviation of demand over the lead time `σ_L`, supplier variability included, lot size `Q`):
+
+```
+safety stock(α)  = Σ z(α) × σ_L × price
+average stock(α) = Σ (z(α) × σ_L + Q / 2) × price            annual cost = average stock × holding rate
+fill rate β(α)   = 1 − σ_L × G(z(α)) / Q                       average weighted by consumption value
+marginal cost    = (safety stock(αᵢ) − safety stock(αᵢ₋₁)) / (100 × (αᵢ − αᵢ₋₁))   in € per point
+```
+
+Since `z` is convex, each point of service costs more than the previous one: that is what the curve shows. A class's
+current rate is the average of its target rates weighted by consumption value; the stock change for a target rate is
+read on the curve (linear interpolation between two tried rates). The curve includes neither rounding to the unit nor
+the empirical floor for irregular demand (§3): the safety stock shown for the current settings, which includes them,
+can therefore be slightly higher. The rate chosen for a class then applies to the policies of all its segments; rates
+chosen item by item do not change.
+
 ### Order proposal {#proposition-de-commandes}
 
 The proposal (`/commandes.html`) lists the items whose **stock position** has fallen below the target reorder point
@@ -473,6 +493,7 @@ where they need an expert's eye.
 | Decisions, measuring realised gains | `domaine/service/ServiceDecisions.java` |
 | Rescheduling open orders | `domaine/service/ServiceEchelonnement.java` |
 | Order proposal | `domaine/service/ServicePropositionCommandes.java` |
+| Service level / stock trade-off | `domaine/service/ServiceArbitrage.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

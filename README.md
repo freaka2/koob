@@ -57,7 +57,8 @@ rien ne quitte le poste.
 - `/commandes.html` : proposition de commandes du jour (position = stock + commandes ouvertes sous le point de
   commande, quantités au minimum, au multiple et à la palette, corrections à la main, export au format du mapping ERP).
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
-  gains réalisés) et scénarios de réglages comparés.
+  gains réalisés), scénarios de réglages comparés et **arbitrage taux de service / stock** (courbe par classe ABC du
+  stock de sécurité qu'exige chaque taux, coût d'un point de service, taux cible à essayer sur le tableau de bord).
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -308,6 +309,7 @@ format de date du mapping ERP choisi (note de méthode, §7).
 | POST | `/api/commandes/proposition` | corps `{parametres, options}` : articles sous leur point de commande et quantités proposées |
 | POST | `/api/commandes/proposition/export?mapping=` | corps `{parametres, options, ajustements}` : fichier de chargement ERP (CSV) |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |
+| POST | `/api/analyse/arbitrage` | corps : paramètres d'analyse ; stock de sécurité, stock moyen et remplissage β pour chaque taux de service, par classe ABC |
 | POST | `/api/analyse/export` | analyse article par article en CSV (Excel), grandeurs intermédiaires comprises |
 | GET | `/api/hebergement` | version hébergée active ?, démonstration libre ?, administration active ?, contact pour un code d'essai |
 | POST | `/api/espaces` | corps `{code}` (vide = démonstration) : crée un espace, renvoie le jeton `id.clé` une seule fois |
