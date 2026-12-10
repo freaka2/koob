@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Fiabilité fournisseurs</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+#graphiqueDelais { --erp: #8a8f98; --reel: #f47230; }
+@media (prefers-color-scheme: dark) { #graphiqueDelais { --erp: #9aa0a8; --reel: #e76624; } }
+#graphiqueDelais svg { width: 100%; max-width: 760px; height: auto; display: block; }
+#graphiqueDelais text { font-size: 12px; fill: var(--texte); }
+#graphiqueDelais text.doux { fill: var(--doux); }
+.legende { display: flex; gap: 16px; font-size: 12.5px; color: var(--doux); margin: 4px 0 8px; }
+.legende i { display: inline-block; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.barre { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.barre label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.barre select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.defile { overflow-x: auto; }
+table.fiab td, table.fiab th { font-size: 13px; }
+table.fiab tr[data-fournisseur] { cursor: pointer; }
+table.fiab tr.choisi td { background: var(--accent-doux); }
+.tard { color: var(--perte); font-weight: 600; }
+.corriger { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--alerte-doux); color: var(--alerte); white-space: nowrap; }
+.motif { color: var(--doux); font-size: 12px; }
+.export { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html" class="actif">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <div class="droite"><span class="num" id="periode"></span></div>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Fiabilité fournisseurs</h2>
+      <p class="sous" style="margin:0">Le délai réellement constaté sur les réceptions de commandes d'achat, face au délai prévu dans l'ERP.
+        Un fournisseur plus lent ou irrégulier que prévu impose du stock de sécurité ; l'analyse le compte dès trois livraisons,
+        et le délai réel peut être reporté dans l'ERP.</p></div>
+  </div>
+  <div id="contenu"><div class="chargement">Mesure des délais…</div></div>
+</main>
+
+<script src="/commun.js"></script>
+<script>
+const CLE_MAPPING = "koob.mappingDelais";
+let parametres, fiabilite, mappings = [], choisi = "";
+
+const jours = v => v == null ? "—" : fmt1.format(v) + " j";
+const signe = v => v == null ? "—" : (v > 0.05 ? "+" : "") + fmt1.format(v) + " j";
+const taux = v => v == null ? "—" : pct.format(v);
+
+/** Le format choisi la dernière fois ; à défaut, SAP MB51 (celui de l'exemple). */
+function mappingChoisi() {
+  let m = null; try { m = localStorage.getItem(CLE_MAPPING); } catch (_) {}
+  return mappings.some(x => x.id === m) ? m : mappings.some(x => x.id === "sap-mb51") ? "sap-mb51" : mappings[0]?.id;
+}
+
+function afficher() {
+  const f = fiabilite;
+  if (!f.receptionsChargees) {
+    $("contenu").innerHTML = `<div class="carte vide">Aucune réception de commande d'achat chargée : importez-les dans
+      <a href="/donnees.html#receptions">Données &amp; mappings</a> pour mesurer le délai réel de chaque fournisseur.</div>`;
+    return;
+  }
+  const livraisons = f.fournisseurs.reduce((t, x) => t + x.mesure.nbLivraisons, 0);
+  const avecTaux = f.fournisseurs.filter(x => x.mesure.tauxALHeure != null);
+  const nbTaux = avecTaux.reduce((t, x) => t + x.mesure.nbLivraisons, 0);
+  const alHeure = nbTaux ? avecTaux.reduce((t, x) => t + x.mesure.tauxALHeure * x.mesure.nbLivraisons, 0) / nbTaux : null;
+  const avecErp = f.fournisseurs.filter(x => x.ecartMoyenJours != null);
+  const nbErp = avecErp.reduce((t, x) => t + x.mesure.nbLivraisons, 0);
+  const ecartMoyen = nbErp ? avecErp.reduce((t, x) => t + x.ecartMoyenJours * x.mesure.nbLivraisons, 0) / nbErp : null;
+  $("contenu").innerHTML = `
+  ${f.delaiReelPrisEnCompte ? "" : `<p class="info">L'option « aléa fournisseur » est désactivée sur le <a href="/">tableau de bord</a> :
+    l'analyse garde le délai de l'ERP. Les chiffres ci-dessous montrent ce que coûterait le délai réel.</p>`}
+  <div class="kpis">
+    <div class="carte kpi"><div class="libelle">Fournisseurs mesurés</div><div class="valeur num">${fmt0.format(f.fournisseurs.length)}</div>
+      <div class="detail"><span>${fmt0.format(livraisons)}</span> <span>livraisons</span></div></div>
+    <div class="carte kpi ${alHeure != null && alHeure < 0.9 ? "rouge" : "vert"}"><div class="libelle">Livraisons à l'heure</div><div class="valeur num">${taux(alHeure)}</div>
+      <div class="detail">reçues au plus tard à la date prévue</div></div>
+    <div class="carte kpi"><div class="libelle">Écart moyen au délai ERP</div><div class="valeur num">${signe(ecartMoyen)}</div>
+      <div class="detail">délai réel − délai prévu, par livraison</div></div>
+    <div class="carte kpi bleu"><div class="libelle">Délais à corriger dans l'ERP</div><div class="valeur num">${fmt0.format(f.nbACorriger)}</div>
+      <div class="detail"><span>écart d'au moins</span> <span>${fmt0.format(f.seuilEcartJours)}</span> <span>jours</span></div></div>
+    <div class="carte kpi rouge"><div class="libelle">Stock de sécurité dû aux écarts</div><div class="valeur num">${euros(f.impactSecuriteValeur)}</div>
+      <div class="detail">délai réel et ses variations, face au délai ERP tenu</div></div>
+  </div>
+  ${graphique()}
+  <div class="carte"><h3>Fournisseurs</h3>
+    <p class="sous">Du moins ponctuel au plus ponctuel. Irrégularité : écart-type du délai réel. Cliquez une ligne pour voir ses articles.</p>
+    <div class="defile"><table class="fiab"><thead><tr><th>Fournisseur</th><th class="n">Livraisons</th><th class="n">Articles</th><th class="n">À l'heure</th>
+      <th class="n">Retard moyen</th><th class="n">Délai ERP</th><th class="n">Délai réel</th><th class="n">Écart</th><th class="n">Irrégularité</th>
+      <th class="n">Délais à corriger</th><th class="n">Stock de sécurité dû à l'écart</th></tr></thead><tbody>
+    ${f.fournisseurs.map(x => { const m = x.mesure; return `<tr data-fournisseur="${esc(m.fournisseur)}" class="${m.fournisseur === choisi ? "choisi" : ""}">
+      <td data-sans-traduction><b>${esc(m.fournisseur)}</b></td><td class="n">${fmt0.format(m.nbLivraisons)}</td><td class="n">${fmt0.format(m.nbArticles)}</td>
+      <td class="n ${m.tauxALHeure != null && m.tauxALHeure < 0.8 ? "tard" : ""}">${taux(m.tauxALHeure)}</td><td class="n">${jours(m.retardMoyenJours)}</td>
+      <td class="n">${jours(m.delaiErpJours)}</td><td class="n">${jours(m.delaiObserveJours)}</td>
+      <td class="n ${x.ecartMoyenJours >= f.seuilEcartJours ? "tard" : ""}">${signe(x.ecartMoyenJours)}</td><td class="n">${jours(m.ecartTypeDelaiJours)}</td>
+      <td class="n">${x.nbArticlesACorriger || "—"}</td><td class="n">${euros(x.impactSecuriteValeur)}</td></tr>`; }).join("")}
+    </tbody></table></div></div>
+  <div class="carte"><div class="export">
+    <b>Délais pour l'ERP</b>
+    <label>Format <select id="mapping">${mappings.map(m => `<option value="${esc(m.id)}" ${m.id === mappingChoisi() ? "selected" : ""}>${esc(m.libelle)}</option>`).join("")}</select></label>
+    <button class="primaire" id="exporter" ${f.nbACorriger ? "" : "disabled"}>Exporter les délais à corriger (CSV)</button>
+    <span class="petit-texte">Le délai réel arrondi au jour, pour les articles livrés au moins trois fois dont l'écart dépasse le seuil.</span>
+  </div></div>
+  ${tableArticles()}`;
+  installer();
+}
+
+/** Délai ERP et délai réel de chaque fournisseur, les plus gros écarts d'abord. */
+function graphique() {
+  const lignes = fiabilite.fournisseurs.filter(x => x.mesure.delaiErpJours != null)
+    .sort((a, b) => Math.abs(b.ecartMoyenJours) - Math.abs(a.ecartMoyenJours)).slice(0, 12);
+  if (!lignes.length) return "";
+  const max = Math.max(...lignes.flatMap(x => [x.mesure.delaiErpJours, x.mesure.delaiObserveJours])) * 1.08 || 1;
+  const L = 720, G = 170, D = 70, H = 28, haut = 22;
+  const X = v => G + v / max * (L - G - D);
+  const pasGrille = max > 60 ? 20 : max > 25 ? 10 : 5;
+  let svg = `<svg viewBox="0 0 ${L} ${haut + lignes.length * H + 6}" role="img" aria-label="Délai ERP et délai réel par fournisseur">`;
+  for (let v = 0; v <= max; v += pasGrille) {
+    svg += `<line x1="${X(v)}" x2="${X(v)}" y1="${haut - 4}" y2="${haut + lignes.length * H}" stroke="var(--trait)" stroke-width="1"/>
+      <text class="doux" x="${X(v)}" y="12" text-anchor="middle">${v} j</text>`;
+  }
+  lignes.forEach((x, i) => {
+    const m = x.mesure, y = haut + i * H + H / 2;
+    const xe = X(m.delaiErpJours), xr = X(m.delaiObserveJours);
+    svg += `<g><title data-sans-traduction>${esc(m.fournisseur)} : ${jours(m.delaiErpJours)} → ${jours(m.delaiObserveJours)}</title>
+      <text x="${G - 10}" y="${y + 4}" text-anchor="end" data-sans-traduction>${esc(m.fournisseur.length > 24 ? m.fournisseur.slice(0, 23) + "…" : m.fournisseur)}</text>
+      <line x1="${xe}" x2="${xr}" y1="${y}" y2="${y}" stroke="var(--doux)" stroke-width="2"/>
+      <circle cx="${xe}" cy="${y}" r="5" fill="var(--carte)" stroke="var(--erp)" stroke-width="2"/>
+      <circle cx="${xr}" cy="${y}" r="5" fill="var(--reel)" stroke="var(--carte)" stroke-width="2"/>
+      <text x="${Math.max(xe, xr) + 10}" y="${y + 4}" class="doux" data-sans-traduction>${signe(x.ecartMoyenJours)}</text></g>`;
+  });
+  return `<div class="carte" id="graphiqueDelais"><h3>Délai prévu et délai réel, par fournisseur</h3>
+    <div class="legende"><span><i style="border:2px solid var(--erp)"></i>Délai ERP</span><span><i style="background:var(--reel)"></i>Délai réel moyen</span></div>
+    ${svg}</svg></div>`;
+}
+
+function tableArticles() {
+  const lignes = fiabilite.articles.filter(a => !choisi || a.fournisseur === choisi);
+  const noms = [...new Set(fiabilite.articles.map(a => a.fournisseur))].sort((a, b) => a.localeCompare(b, "fr"));
+  return `<div class="carte" id="articles"><h3>Articles livrés</h3>
+    <div class="barre"><label>Fournisseur <select id="filtreFournisseur"><option value="">Tous</option>
+      ${noms.map(n => `<option data-sans-traduction value="${esc(n)}" ${n === choisi ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label></div>
+    <p class="sous">Stock de sécurité au taux de service visé : avec le délai ERP tenu sans écart, puis avec le délai réel et son irrégularité.
+      Les plus gros surcoûts d'abord.</p>
+    ${lignes.length ? `<div class="defile"><table class="fiab" id="tableArticles"><thead><tr><th>Article</th><th>Fournisseur</th><th class="n">Livraisons</th>
+      <th class="n">Délai ERP</th><th class="n">Délai réel</th><th class="n">À l'heure</th><th class="n">Sécurité, délai ERP</th><th class="n">Sécurité, délai réel</th>
+      <th class="n">Surcoût</th><th>Délai à saisir</th></tr></thead><tbody>
+    ${lignes.slice(0, 300).map(a => `<tr><td><b>${esc(a.code)}</b> <span class="motif">${esc(a.site)}</span><br><span class="motif" data-sans-traduction>${esc(a.designation)}</span></td>
+      <td data-sans-traduction>${esc(a.fournisseur)}</td><td class="n">${a.nbLivraisons}</td><td class="n">${jours(a.delaiErpJours)}</td>
+      <td class="n">${jours(a.delaiReelJours)}<br><span class="motif">± ${fmt1.format(a.ecartTypeJours)}</span></td><td class="n">${taux(a.tauxALHeure)}</td>
+      <td class="n">${a.securitePrevue == null ? "—" : qte(a.securitePrevue) + " " + esc(a.unite || "")}</td>
+      <td class="n">${qte(a.securiteReelle)} ${esc(a.unite || "")}</td>
+      <td class="n ${a.impactValeur > 0 ? "tard" : ""}">${a.impactValeur == null ? "—" : euros(a.impactValeur)}</td>
+      <td>${a.delaiPropose != null ? `<span class="corriger"><span>${a.delaiPropose}</span> j</span>`
+        : a.nbLivraisons < fiabilite.minLivraisons ? `<span class="motif">trop peu de livraisons</span>` : `<span class="motif">à jour</span>`}</td></tr>`).join("")}
+    </tbody></table></div>${lignes.length > 300 ? `<p class="motif"><span>${fmt0.format(300)}</span> premières lignes sur <span>${fmt0.format(lignes.length)}</span>.</p>` : ""}`
+    : `<p class="vide">Aucun article livré.</p>`}</div>`;
+}
+
+function installer() {
+  const choisir = nom => { choisi = nom; afficher(); };
+  document.querySelectorAll("tr[data-fournisseur]").forEach(tr => tr.onclick = () => {
+    choisir(choisi === tr.dataset.fournisseur ? "" : tr.dataset.fournisseur);
+    $("articles").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  $("filtreFournisseur").onchange = e => choisir(e.target.value);
+  $("mapping").onchange = e => { try { localStorage.setItem(CLE_MAPPING, e.target.value); } catch (_) {} };
+  $("exporter").onclick = async () => {
+    try {
+      await koobEspace.telecharger("/api/fournisseurs/fiabilite/export?mapping=" + encodeURIComponent($("mapping").value),
+        "koob-delais-fournisseurs.csv", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
+    } catch (e) { alert(e.message); }
+  };
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    [parametres, mappings] = await Promise.all([parametresCourants(), api("/api/mappings")]);
+    fiabilite = await envoyer("/api/fournisseurs/fiabilite", "POST", parametres);
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; return; }
+  afficher();
+});
+</script>
+</body>
+</html>

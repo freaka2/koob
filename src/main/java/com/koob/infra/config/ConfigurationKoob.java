@@ -22,6 +22,7 @@ import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
 import com.koob.domaine.service.ServiceOrganisation;
 import com.koob.domaine.service.ServiceArbitrage;
+import com.koob.domaine.service.ServiceFiabiliteFournisseurs;
 import com.koob.domaine.service.ServicePilotage;
 import com.koob.domaine.service.ServicePropositionCommandes;
 import com.koob.infra.organisation.DepotOrganisationJson;
@@ -171,6 +172,11 @@ public class ConfigurationKoob {
     @Bean
     public ServiceArbitrage serviceArbitrage(AnalyserStocks analyse) {
         return new ServiceArbitrage(analyse);
+    }
+
+    @Bean
+    public ServiceFiabiliteFournisseurs serviceFiabiliteFournisseurs(AnalyserStocks analyse, DepotMappings mappings) {
+        return new ServiceFiabiliteFournisseurs(analyse, mappings);
     }
 
     @Bean
