@@ -248,8 +248,10 @@ function vueAppro() {
     <div class="kpi violet"><div class="l">À reporter / annuler</div><div class="v num">${p.nbReporter}</div><div class="d">${keur(reporter.reduce((t, s) => t + s.valeurAReporter, 0))} au-delà du maximum</div></div>
     <div class="kpi ${p.tauxServiceObserve != null && p.tauxServiceObserve < p.tauxServiceVise ? "rouge" : "vert"}"><div class="l">Service obtenu / visé</div><div class="v num">${pct(p.tauxServiceObserve)}</div><div class="d">visé ${pct(p.tauxServiceVise)} · ${p.nbArticlesEnRupture} réf. en rupture</div></div>
   </div>
-  <div class="note">koob ne connaît pas les commandes déjà en cours dans l'ERP : vérifiez-les avant de commander.
-    Les quantités sont des lots entiers, arrondis au conditionnement. Cochez une ligne quand elle est traitée.</div>
+  <div class="note"><span>${appro.commandesOuvertesConnues ? "Les commandes d'achat ouvertes chargées sont comptées : ce qui est déjà en route n'est pas recommandé."
+      : "koob ne connaît pas les commandes déjà en cours dans l'ERP : vérifiez-les avant de commander, ou importez-les dans <a href=\"/donnees.html#commandes\">Données &amp; mappings</a>."}</span>
+    <span>Les quantités sont des lots entiers, arrondis au conditionnement. Cochez une ligne quand elle est traitée.</span>
+    <a href="/commandes.html">Préparer la proposition de commandes pour l'ERP</a> <span>(minimum, multiple, palette).</span></div>
   <div class="carte"><h2>Commandes à passer, regroupées par fournisseur</h2>
     <p class="sous">Les besoins des ${appro.horizonJours} prochains jours ouvrés sont rapprochés de ceux du jour : un seul envoi, moins de frais de port, un fournisseur mieux chargé.</p>
     ${groupes.length ? groupes.map(([f, l]) => blocFournisseur(f, l, fait)).join("") : `<p class="vide">Rien à commander dans l'horizon.</p>`}
@@ -275,13 +277,13 @@ function blocFournisseur(f, liste, fait) {
 
 function tableSuggestions(liste, fait, avecReport) {
   if (!liste.length) return `<p class="vide">Aucune ligne.</p>`;
-  return `<table><thead><tr><th></th><th>Article</th><th>Action</th><th class="n">Stock</th><th class="n">Point de cde</th>
+  return `<table><thead><tr><th></th><th>Article</th><th>Action</th><th class="n">Stock</th><th class="n">En commande</th><th class="n">Point de cde</th>
     <th class="n">${avecReport ? "Au-delà du max" : "Quantité"}</th><th class="n">Valeur</th><th>Date</th><th>Pourquoi</th></tr></thead><tbody>
     ${liste.map(s => `<tr class="${fait[cleFait(s)] ? "fait" : ""}">
       <td><input type="checkbox" class="traite" data-cle="${esc(cleFait(s))}" ${fait[cleFait(s)] ? "checked" : ""} title="Traité"></td>
       <td><b>${esc(s.code)}</b> <span class="motif">${esc(s.site)}</span><br><span class="motif">${esc(s.designation)}</span></td>
       <td><span class="badge b-${s.action}">${LIBELLES[s.action]}</span></td>
-      <td class="n">${qte(s.stock)}</td><td class="n">${qte(s.pointCommande)}</td>
+      <td class="n">${qte(s.stock)}</td><td class="n">${s.enCommande ? qte(s.enCommande) : "—"}</td><td class="n">${qte(s.pointCommande)}</td>
       <td class="n">${avecReport ? qte(s.quantiteAReporter) : qte(s.quantite)} ${esc(s.unite)}</td>
       <td class="n">${eur(avecReport ? s.valeurAReporter : s.valeur)}</td>
       <td class="num">${date(s.dateCommande)}</td><td class="motif">${esc(s.motif)}</td></tr>`).join("")}
@@ -299,8 +301,8 @@ function installerAppro() {
     const nom = moi();
     const lignes = appro.suggestions.filter(s => s.approvisionneur === nom && s.action !== "RAS");
     telecharger("commandes-" + nom.replace(/\W+/g, "-") + ".csv",
-      [["Fournisseur", "Article", "Site", "Désignation", "Action", "Stock", "Point de commande", "Quantité", "Unité", "Valeur", "Date de commande", "Au-delà du max", "Motif"],
-       ...lignes.map(s => [s.fournisseur, s.code, s.site, s.designation, LIBELLES[s.action], s.stock, s.pointCommande, s.quantite, s.unite, s.valeur.toFixed(2), s.dateCommande, s.quantiteAReporter, s.motif])]);
+      [["Fournisseur", "Article", "Site", "Désignation", "Action", "Stock", "En commande", "Point de commande", "Quantité", "Unité", "Valeur", "Date de commande", "Au-delà du max", "Motif"],
+       ...lignes.map(s => [s.fournisseur, s.code, s.site, s.designation, LIBELLES[s.action], s.stock, s.enCommande, s.pointCommande, s.quantite, s.unite, s.valeur.toFixed(2), s.dateCommande, s.quantiteAReporter, s.motif])]);
   };
 }
 

@@ -173,6 +173,12 @@
     texte: () => "Chaque décision fige les paramètres cibles d'un périmètre et le gain attendu. Une fois appliquée dans "
       + "l'ERP, koob <b>mesure le gain réel</b> sur les extractions suivantes.",
   };
+  const PROPOSER = {
+    page: "/commandes.html", cible: ".kpis",
+    titre: "Le fichier pour l'ERP",
+    texte: () => `${kpi("Lignes à commander")} lignes, ${kpi("Valeur à commander")} : les quantités respectent le minimum, `
+      + "le multiple et la palette du fournisseur, et déduisent ce qui est déjà en commande. Corrigez, décochez, exportez.",
+  };
   const ECHELONNER = {
     page: "/echelonnement.html", cible: ".kpis",
     titre: "Les commandes déjà passées",
@@ -242,9 +248,9 @@
         { page: "/pilotage.html", vue: "#appro", cible: carte("Stocks dormants"),
           titre: "Ne plus commander",
           texte: () => "Références sans consommation sur la période : à ne plus réapprovisionner." },
-        ECHELONNER, FOURNISSEURS],
+        PROPOSER, ECHELONNER, FOURNISSEURS],
       fin: "Vous avez vu les commandes du jour, celles à décaler, les dormants et la fiabilité des fournisseurs. "
-        + "L'export CSV reprend les commandes à saisir dans l'ERP.",
+        + "La proposition de commandes s'exporte au format de l'ERP.",
     },
     logistique: {
       titre: "Visite Logistique",
@@ -328,7 +334,7 @@
   };
 
   const ECRANS = { "/": "Tableau de bord", "/pilotage.html": "Pilotage", "/decisions.html": "Décisions",
-    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/import.html": "Importer",
+    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/commandes.html": "Proposition de commandes", "/import.html": "Importer",
     "/donnees.html": "Données & mappings" };
 
   /* ---------- État ---------- */

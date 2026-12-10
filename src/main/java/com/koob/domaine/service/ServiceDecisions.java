@@ -1,6 +1,5 @@
 package com.koob.domaine.service;
 
-import com.koob.domaine.modele.CelluleCsv;
 import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.Identifiants;
@@ -22,7 +21,6 @@ import com.koob.domaine.modele.mapping.ChampCible;
 import com.koob.domaine.modele.mapping.FormatNombre;
 import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.modele.mapping.MappingIntrouvableException;
-import com.koob.domaine.modele.mapping.SourceChamp;
 import com.koob.domaine.modele.scenario.Scenario;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.entrant.PiloterDecisions;
@@ -31,8 +29,6 @@ import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.EntrepotCube;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -275,39 +271,21 @@ public final class ServiceDecisions implements PiloterDecisions {
         FormatNombre format = mapping.formatNombre();
         String separateur = ";";
         List<String> entetes = List.of(
-                colonne(mapping, ChampCible.ARTICLE_CODE, "Article"),
-                colonne(mapping, ChampCible.ARTICLE_SITE, "Site"),
-                colonne(mapping, ChampCible.ARTICLE_STOCK_SECURITE, "Stock de sécurité"),
-                colonne(mapping, ChampCible.ARTICLE_TAILLE_LOT, "Taille de lot"),
+                CsvErp.colonne(mapping, ChampCible.ARTICLE_CODE, "Article"),
+                CsvErp.colonne(mapping, ChampCible.ARTICLE_SITE, "Site"),
+                CsvErp.colonne(mapping, ChampCible.ARTICLE_STOCK_SECURITE, "Stock de sécurité"),
+                CsvErp.colonne(mapping, ChampCible.ARTICLE_TAILLE_LOT, "Taille de lot"),
                 "Point de commande", "Stock maximum");
         StringBuilder csv = new StringBuilder(String.join(separateur, entetes)).append("\r\n");
         for (LigneDecision l : decision.lignes()) {
-            csv.append(cellule(l.code())).append(separateur)
-                    .append(cellule(l.site())).append(separateur)
-                    .append(nombre(l.securiteCible(), format)).append(separateur)
-                    .append(l.tailleLotCible() == null ? "" : nombre(l.tailleLotCible(), format)).append(separateur)
-                    .append(nombre(l.pointCommande(), format)).append(separateur)
-                    .append(nombre(l.stockMaxCible(), format)).append("\r\n");
+            csv.append(CsvErp.cellule(l.code())).append(separateur)
+                    .append(CsvErp.cellule(l.site())).append(separateur)
+                    .append(CsvErp.nombre(l.securiteCible(), format)).append(separateur)
+                    .append(l.tailleLotCible() == null ? "" : CsvErp.nombre(l.tailleLotCible(), format)).append(separateur)
+                    .append(CsvErp.nombre(l.pointCommande(), format)).append(separateur)
+                    .append(CsvErp.nombre(l.stockMaxCible(), format)).append("\r\n");
         }
         return new ExportErp("koob-" + decision.id() + "-" + mapping.id() + ".csv", csv.toString());
-    }
-
-    /** Nom de colonne du mapping, pour que le fichier se recharge avec les mêmes outils que l'extraction. */
-    private static String colonne(Mapping mapping, ChampCible champ, String defaut) {
-        return mapping.source(champ).filter(s -> !s.estFixe()).map(SourceChamp::colonne).orElse(defaut);
-    }
-
-    private static String nombre(double valeur, FormatNombre format) {
-        String texte = BigDecimal.valueOf(valeur).setScale(3, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
-        return format == FormatNombre.VIRGULE_DECIMALE ? texte.replace('.', ',') : texte;
-    }
-
-    private static String cellule(String valeur) {
-        if (valeur == null) {
-            return "";
-        }
-        valeur = CelluleCsv.neutraliser(valeur);
-        return valeur.contains(";") || valeur.contains("\"") ? "\"" + valeur.replace("\"", "\"\"") + "\"" : valeur;
     }
 
     private static String texte(String s) {

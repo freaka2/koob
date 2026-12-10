@@ -17,12 +17,14 @@ import com.koob.domaine.modele.pilotage.Portefeuille;
 import com.koob.domaine.modele.pilotage.Suggestion;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.entrant.PiloterFlux;
+import com.koob.domaine.port.sortant.DepotCommandesOuvertes;
 import com.koob.domaine.port.sortant.DepotOrganisation;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,10 +47,16 @@ public final class ServicePilotage implements PiloterFlux {
 
     private final AnalyserStocks analyse;
     private final DepotOrganisation depot;
+    private final DepotCommandesOuvertes commandes;
 
     public ServicePilotage(AnalyserStocks analyse, DepotOrganisation depot) {
+        this(analyse, depot, DepotCommandesOuvertes.VIDE);
+    }
+
+    public ServicePilotage(AnalyserStocks analyse, DepotOrganisation depot, DepotCommandesOuvertes commandes) {
         this.analyse = analyse;
         this.depot = depot;
+        this.commandes = commandes;
     }
 
     // ---------------------------------------------------------------- approvisionnement
@@ -61,11 +69,14 @@ public final class ServicePilotage implements PiloterFlux {
         Map<CleArticle, AffectationArticle> affectations = organisation.parArticle();
         LocalDate aujourdhui = r.synthese().au();
         JoursOuvres calendrier = JoursOuvres.de(parametres.calendrier());
+        Map<CleArticle, Double> enCommande = new HashMap<>();
+        commandes.commandesOuvertes().forEach(c -> enCommande.merge(c.cleArticle(), c.quantite().doubleValue(), Double::sum));
 
         List<Suggestion> suggestions = new ArrayList<>();
         for (AnalyseArticle a : r.articles()) {
-            AffectationArticle aff = affectations.get(new CleArticle(a.code(), a.site()));
-            suggestions.add(suggerer(a, aff, aujourdhui, horizon, calendrier));
+            CleArticle cle = new CleArticle(a.code(), a.site());
+            suggestions.add(suggerer(a, affectations.get(cle), enCommande.getOrDefault(cle, 0.0), aujourdhui, horizon,
+                    calendrier));
         }
         suggestions.sort(Comparator.comparing(Suggestion::action)
                 .thenComparing(s -> s.dateCommande() == null ? LocalDate.MAX : s.dateCommande())
@@ -85,15 +96,26 @@ public final class ServicePilotage implements PiloterFlux {
                 .sorted(Comparator.comparing((Portefeuille p) -> p.approvisionneur().equals(NON_AFFECTE))
                         .thenComparing(Portefeuille::approvisionneur))
                 .toList();
-        return new PlanAppro(aujourdhui, horizon, suggestions, portefeuilles, !organisation.affectations().isEmpty());
+        return new PlanAppro(aujourdhui, horizon, suggestions, portefeuilles, !organisation.affectations().isEmpty(),
+                !enCommande.isEmpty());
     }
 
     static Suggestion suggerer(AnalyseArticle a, AffectationArticle aff, LocalDate aujourdhui, int horizon,
                                JoursOuvres calendrier) {
+        return suggerer(a, aff, 0, aujourdhui, horizon, calendrier);
+    }
+
+    /**
+     * Suggestion pour un article ; les décisions portent sur la position de stock (stock physique + commandes
+     * ouvertes), pour ne pas recommander ce qui est déjà en route.
+     */
+    static Suggestion suggerer(AnalyseArticle a, AffectationArticle aff, double enCommande, LocalDate aujourdhui,
+                               int horizon, JoursOuvres calendrier) {
         String approvisionneur = aff == null || aff.approvisionneur() == null ? NON_AFFECTE : aff.approvisionneur();
         String fournisseur = a.appro() == null ? null : a.appro().fournisseur();
         Double ponctualite = a.appro() == null ? null : a.appro().tauxALHeure();
-        double s = Math.max(0, a.stockFinal());
+        double physique = Math.max(0, a.stockFinal());
+        double s = physique + Math.max(0, enCommande);
         double ss = a.cible().stockSecurite() == null ? 0 : a.cible().stockSecurite();
         double r = a.pointCommande();
         double max = a.stockMaxCible();
@@ -101,7 +123,8 @@ public final class ServicePilotage implements PiloterFlux {
         double delai = a.delaiOuvres() * 7 / 5;
         double lot = lotCoherent(a.cible().tailleLot() == null ? Math.max(max - ss, 1) : a.cible().tailleLot(),
                 aff == null ? null : aff.conditionnement());
-        Double couverture = d > EPSILON ? s / d : null;
+        Double couverture = d > EPSILON ? physique / d : null;
+        String position = enCommande > EPSILON ? "Position (stock + commandes ouvertes)" : "Stock";
 
         Action action;
         String motif;
@@ -120,13 +143,13 @@ public final class ServicePilotage implements PiloterFlux {
             quantite = lot * (Math.floor((r - s) / lot) + 1);
             if (s < ss - EPSILON || s <= EPSILON) {
                 action = Action.URGENT;
-                motif = String.format(Locale.FRANCE, "Stock (%s) sous le stock de sécurité (%s) : la rupture menace "
+                motif = String.format(Locale.FRANCE, "%s (%s) sous le stock de sécurité (%s) : la rupture menace "
                                 + "avant une livraison à %d jours. Commandez et demandez une livraison anticipée.",
-                        nombre(s), nombre(ss), Math.round(delai));
+                        position, nombre(s), nombre(ss), Math.round(delai));
             } else {
                 action = Action.COMMANDER;
-                motif = String.format(Locale.FRANCE, "Point de commande atteint (stock %s ≤ %s) : commandez maintenant.",
-                        nombre(s), nombre(r));
+                motif = String.format(Locale.FRANCE, "Point de commande atteint (%s %s ≤ %s) : commandez maintenant.",
+                        position.toLowerCase(Locale.FRANCE), nombre(s), nombre(r));
             }
             if (ponctualite != null && ponctualite < 0.8) {
                 motif += String.format(Locale.FRANCE, " Fournisseur à l'heure dans %d %% des cas seulement : relancez-le.",
@@ -137,9 +160,9 @@ public final class ServicePilotage implements PiloterFlux {
             if (s > max + EPSILON) {
                 action = Action.REPORTER;
                 aReporter = s - max;
-                motif = String.format(Locale.FRANCE, "Stock au-delà du maximum cible de %s %s : décalez ou annulez "
+                motif = String.format(Locale.FRANCE, "%s au-delà du maximum cible de %s %s : décalez ou annulez "
                                 + "les commandes en cours. Prochain besoin dans %d jours ouvrés.",
-                        nombre(aReporter), a.unite(), Math.round(jours));
+                        position, nombre(aReporter), a.unite(), Math.round(jours));
             } else if (jours <= horizon) {
                 action = Action.PLANIFIER;
                 date = calendrier.plus(aujourdhui, (int) Math.floor(jours));
@@ -152,8 +175,8 @@ public final class ServicePilotage implements PiloterFlux {
             }
         }
         return new Suggestion(a.code(), a.site(), a.designation(), a.famille(), a.unite(), a.segment(), approvisionneur,
-                fournisseur, action, motif, s, ss, r, max, d, couverture, jours, date, quantite, quantite * a.prix(),
-                aReporter, aReporter * a.prix(), ponctualite, delai);
+                fournisseur, action, motif, physique, Math.max(0, enCommande), ss, r, max, d, couverture, jours, date,
+                quantite, quantite * a.prix(), aReporter, aReporter * a.prix(), ponctualite, delai);
     }
 
     private static Portefeuille portefeuille(String nom, List<Suggestion> suggestions, List<AnalyseArticle> analyses) {

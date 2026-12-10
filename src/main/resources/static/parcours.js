@@ -37,10 +37,11 @@
     {
       id: "appro", titre: "Approvisionneur", detail: "commandes du jour, fournisseurs",
       question: "Que dois-je commander, décaler ou ne plus commander aujourd'hui ?", pilotage: "appro",
-      menu: [["Mes commandes", "/pilotage.html#appro"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
+      menu: [["Mes commandes", "/pilotage.html#appro"], ["Proposition", "/commandes.html"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
         ["Fournisseurs", "/#fournisseurs"], ["Décisions", "/decisions.html"]],
       etapes: [
         ["Passer les commandes du jour", "/pilotage.html#appro", "Urgences, commandes groupées par fournisseur, réceptions à décaler."],
+        ["Préparer le fichier pour l'ERP", "/commandes.html", "Quantités au minimum, au multiple et à la palette, commandes en cours déduites."],
         ["Rééchelonner les commandes en cours", "/echelonnement.html", "Échéances à décaler, réduire ou annuler sur les références en surstock."],
         ["Comprendre une référence", "/#corpsTop", "Ouvrez une référence : sa courbe de stock et le détail du calcul."],
         ["Recadrer les fournisseurs", "/#fournisseurs", "Retards et délais réels mesurés sur les réceptions."],

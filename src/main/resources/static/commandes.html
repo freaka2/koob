@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Proposition de commandes</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+.barre { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.barre label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.barre label.coche { flex-direction: row; align-items: center; gap: 6px; color: var(--texte); padding-bottom: 6px; }
+.barre input[type=number] { width: 76px; }
+.barre input, .barre select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.barre .espace { flex: 1; }
+.fournisseur { margin-bottom: 18px; }
+.fournisseur .tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.fournisseur h3 { margin: 0; font-size: 15px; }
+.defile { overflow-x: auto; }
+table.lignes td, table.lignes th { font-size: 13px; }
+table.lignes td.qte { white-space: nowrap; }
+table.lignes input[type=number] { width: 100px; text-align: right; font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); }
+table.lignes tr.retiree td { opacity: .45; }
+table.lignes tr.retiree td:first-child { opacity: 1; }
+table.lignes tr.modifiee input[type=number] { border-color: var(--accent); }
+.urgent { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--perte-doux); color: var(--perte); }
+.contrainte { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--alerte-doux); color: var(--alerte); margin: 1px 2px 1px 0; white-space: nowrap; }
+.motif { color: var(--doux); font-size: 12px; }
+.export { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html" class="actif">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <div class="droite"><span class="num" id="periode"></span></div>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Proposition de commandes</h2>
+      <p class="sous" style="margin:0">Les références dont la position de stock (stock physique + commandes ouvertes) est passée sous le
+        point de commande cible, avec la quantité à commander : lots cibles entiers, minimum et multiple du fournisseur, palette complétée
+        si l'écart est faible. Corrigez une quantité ou décochez une ligne, puis exportez le fichier pour l'ERP.</p></div>
+  </div>
+  <div class="barre" id="options">
+    <label>Anticiper sur <span><input type="number" id="horizonJours" min="0" max="60"> j. ouvrés</span></label>
+    <label class="coche"><input type="checkbox" id="arrondirPalette"> Compléter la palette</label>
+    <label>si l'ajout reste sous <span><input type="number" id="tolerancePalette" min="0" max="100" step="5"> %</span></label>
+    <label class="coche"><input type="checkbox" id="commandesOuvertes"> Compter les commandes ouvertes</label>
+    <button class="primaire" id="recalculer">Recalculer</button>
+    <span class="espace"></span>
+    <label>Approvisionneur <select id="filtreAppro"></select></label>
+    <label>Fournisseur <select id="filtreFournisseur"></select></label>
+  </div>
+  <div id="contenu"><div class="chargement">Calcul de la proposition…</div></div>
+</main>
+
+<script src="/commun.js"></script>
+<script>
+const CLE_OPTIONS = "koob.optionsProposition", CLE_MAPPING = "koob.mappingProposition";
+const DEFAUT = { horizonJours: 0, arrondirPalette: true, tolerancePalette: 0.1, commandesOuvertes: true };
+let parametres, reglages, proposition, mappings = [];
+const quantites = {}, retirees = new Set();
+let filtre = { appro: "", fournisseur: "" };
+
+const lireOptions = () => { try { return { ...DEFAUT, ...JSON.parse(localStorage.getItem(CLE_OPTIONS) || "{}") }; } catch (_) { return { ...DEFAUT }; } };
+const jour = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
+const cle = l => l.code + "|" + l.site;
+
+function lireFormulaire() {
+  reglages = {
+    horizonJours: Math.max(0, +$("horizonJours").value || 0), arrondirPalette: $("arrondirPalette").checked,
+    tolerancePalette: Math.max(0, +$("tolerancePalette").value || 0) / 100, commandesOuvertes: $("commandesOuvertes").checked,
+  };
+  try { localStorage.setItem(CLE_OPTIONS, JSON.stringify(reglages)); } catch (_) {}
+}
+function remplirFormulaire() {
+  $("horizonJours").value = reglages.horizonJours;
+  $("tolerancePalette").value = Math.round(reglages.tolerancePalette * 100);
+  $("arrondirPalette").checked = reglages.arrondirPalette;
+  $("commandesOuvertes").checked = reglages.commandesOuvertes;
+}
+
+async function charger() {
+  $("contenu").innerHTML = `<div class="chargement">Calcul de la proposition…</div>`;
+  try {
+    proposition = await envoyer("/api/commandes/proposition", "POST", { parametres, options: reglages });
+    $("periode").textContent = "Données au " + jour(proposition.dateDonnees);
+    Object.keys(quantites).forEach(k => delete quantites[k]);
+    retirees.clear();
+    afficher();
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; }
+}
+
+/** Le format choisi la dernière fois ; à défaut, SAP MB51 (celui de l'exemple). */
+function mappingChoisi() {
+  let m = null; try { m = localStorage.getItem(CLE_MAPPING); } catch (_) {}
+  return mappings.some(x => x.id === m) ? m : mappings.some(x => x.id === "sap-mb51") ? "sap-mb51" : mappings[0]?.id;
+}
+const quantite = l => quantites[cle(l)] ?? l.quantite;
+const retenue = l => !retirees.has(cle(l)) && quantite(l) > 0;
+const visibles = () => proposition.lignes.filter(l => (!filtre.appro || (l.approvisionneur || "Non affecté") === filtre.appro)
+  && (!filtre.fournisseur || (l.fournisseur || "Fournisseur inconnu") === filtre.fournisseur));
+
+function remplirFiltres() {
+  const appros = [...new Set(proposition.lignes.map(l => l.approvisionneur || "Non affecté"))].sort((a, b) => a.localeCompare(b, "fr"));
+  const fournisseurs = [...new Set(proposition.lignes.map(l => l.fournisseur || "Fournisseur inconnu"))].sort((a, b) => a.localeCompare(b, "fr"));
+  if (!appros.includes(filtre.appro)) filtre.appro = "";
+  if (!fournisseurs.includes(filtre.fournisseur)) filtre.fournisseur = "";
+  $("filtreAppro").innerHTML = `<option value="">Tous</option>` + appros.map(a => `<option ${a === filtre.appro ? "selected" : ""}>${esc(a)}</option>`).join("");
+  $("filtreFournisseur").innerHTML = `<option value="">Tous</option>` + fournisseurs.map(f => `<option ${f === filtre.fournisseur ? "selected" : ""}>${esc(f)}</option>`).join("");
+}
+
+function afficher() {
+  remplirFiltres();
+  const lignes = visibles();
+  const gardees = lignes.filter(retenue);
+  const valeur = gardees.reduce((t, l) => t + quantite(l) * l.prix, 0);
+  const urgentes = gardees.filter(l => l.urgente).length;
+  const groupes = new Map();
+  lignes.forEach(l => { const f = l.fournisseur || "Fournisseur inconnu"; if (!groupes.has(f)) groupes.set(f, []); groupes.get(f).push(l); });
+  const ordre = [...groupes.entries()].sort((a, b) => b[1].filter(l => l.urgente).length - a[1].filter(l => l.urgente).length
+    || b[1].reduce((t, l) => t + l.valeur, 0) - a[1].reduce((t, l) => t + l.valeur, 0));
+  const perimetre = (parametres.fournisseurs || []).length
+    ? `<p class="info">Périmètre restreint à ${parametres.fournisseurs.length} fournisseur(s), réglé depuis le <a href="/">tableau de bord</a>.</p>` : "";
+  const ouvertes = proposition.commandesOuvertesConnues
+    ? `<p class="info">Les commandes d'achat ouvertes chargées sont comptées dans la position : ce qui est déjà en route n'est pas recommandé.</p>`
+    : reglages.commandesOuvertes
+      ? `<p class="info">Aucune commande ouverte chargée : vérifiez dans l'ERP ce qui est déjà en route, ou importez les commandes d'achat non soldées
+        dans <a href="/donnees.html#commandes">Données &amp; mappings</a>.</p>` : "";
+  $("contenu").innerHTML = `${perimetre}${ouvertes}
+  <div class="kpis">
+    <div class="carte kpi"><div class="libelle">Lignes à commander</div><div class="valeur num">${fmt0.format(gardees.length)}</div>
+      <div class="detail">sur ${fmt0.format(lignes.length)} proposée(s) · ${groupes.size} fournisseur(s)</div></div>
+    <div class="carte kpi rouge"><div class="libelle">Urgentes</div><div class="valeur num">${fmt0.format(urgentes)}</div>
+      <div class="detail">position sous le stock de sécurité</div></div>
+    <div class="carte kpi bleu"><div class="libelle">Valeur à commander</div><div class="valeur num">${euros(valeur)}</div>
+      <div class="detail">au prix de l'extraction</div></div>
+  </div>
+  <div class="carte">
+    <div class="export">
+      <b>Fichier pour l'ERP</b>
+      <label>Format <select id="mapping">${mappings.map(m => `<option value="${esc(m.id)}" ${m.id === mappingChoisi() ? "selected" : ""}>${esc(m.libelle)}</option>`).join("")}</select></label>
+      <button class="primaire" id="exporter" ${gardees.length ? "" : "disabled"}>Exporter la proposition (CSV)</button>
+      <span class="petit-texte">Colonnes nommées et nombres écrits comme dans le mapping choisi ; seules les lignes cochées partent, avec vos quantités.</span>
+    </div>
+  </div>
+  ${ordre.length ? ordre.map(([f, l]) => blocFournisseur(f, l)).join("")
+    : `<div class="carte vide">Aucune référence sous son point de commande${reglages.horizonJours ? " dans les " + reglages.horizonJours + " prochains jours ouvrés" : ""}.</div>`}`;
+  installer();
+}
+
+function blocFournisseur(f, lignes) {
+  const gardees = lignes.filter(retenue);
+  const total = gardees.reduce((t, l) => t + quantite(l) * l.prix, 0);
+  const palettes = gardees.every(l => l.quantiteParPalette) ? gardees.reduce((t, l) => t + quantite(l) / l.quantiteParPalette, 0) : null;
+  return `<div class="carte fournisseur"><div class="tete"><h3 data-sans-traduction>${esc(f)}</h3>
+    <span class="motif">${gardees.length} ligne(s) · ${euros(total)}${palettes != null ? " · " + fmt1.format(palettes) + " palette(s)" : ""}</span></div>
+    <div class="defile"><table class="lignes"><thead><tr><th></th><th>Article</th><th class="n">Stock</th><th class="n">En commande</th>
+      <th class="n">Point de cde</th><th class="n">Besoin</th><th class="n">Quantité</th><th class="n">Valeur</th><th>Commander le</th><th>Livraison</th><th>Contraintes</th></tr></thead><tbody>
+    ${lignes.map(ligne).join("")}</tbody></table></div></div>`;
+}
+
+function ligne(l) {
+  const k = cle(l), q = quantite(l);
+  return `<tr data-cle="${esc(k)}" class="${retirees.has(k) ? "retiree" : ""} ${quantites[k] != null ? "modifiee" : ""}">
+    <td><input type="checkbox" class="garder" ${retirees.has(k) ? "" : "checked"} title="Commander cette ligne"></td>
+    <td><b>${esc(l.code)}</b> <span class="motif">${esc(l.site)}</span> ${l.urgente ? `<span class="urgent">Urgent</span>` : ""}<br><span class="motif" data-sans-traduction>${esc(l.designation)}</span></td>
+    <td class="n">${qte(l.stock)}</td>
+    <td class="n">${l.enCommande ? qte(l.enCommande) : "—"}${l.commandesEnRetard ? `<br><span class="motif">${l.commandesEnRetard} en retard</span>` : ""}</td>
+    <td class="n">${qte(l.pointCommande)}</td>
+    <td class="n">${qte(l.besoin)}</td>
+    <td class="n qte"><input type="number" min="0" step="any" class="quantite" value="${+q.toFixed(3)}"> <span class="motif">${esc(l.unite)}</span>
+      ${l.quantiteParPalette ? `<br><span class="motif">${fmt1.format(q / l.quantiteParPalette)} palette(s)</span>` : ""}</td>
+    <td class="n">${euros(q * l.prix)}</td>
+    <td class="num">${jour(l.dateCommande)}</td><td class="num">${jour(l.dateLivraison)}</td>
+    <td>${l.contraintes.map(c => `<span class="contrainte">${esc(c)}</span>`).join("") || `<span class="motif">—</span>`}</td></tr>`;
+}
+
+function installer() {
+  document.querySelectorAll("table.lignes tr[data-cle]").forEach(tr => {
+    const k = tr.dataset.cle;
+    tr.querySelector(".garder").onchange = e => { e.target.checked ? retirees.delete(k) : retirees.add(k); afficher(); };
+    tr.querySelector(".quantite").onchange = e => {
+      const l = proposition.lignes.find(x => cle(x) === k);
+      const v = Math.max(0, +e.target.value || 0);
+      if (Math.abs(v - l.quantite) < 1e-9) delete quantites[k]; else quantites[k] = v;
+      afficher();
+    };
+  });
+  $("mapping").onchange = e => { try { localStorage.setItem(CLE_MAPPING, e.target.value); } catch (_) {} };
+  $("exporter").onclick = async () => {
+    const ajustements = proposition.lignes.filter(l => retirees.has(cle(l)) || quantites[cle(l)] != null || !visibles().includes(l))
+      .map(l => ({ code: l.code, site: l.site, quantite: retirees.has(cle(l)) || !visibles().includes(l) ? 0 : quantites[cle(l)] }));
+    try {
+      await koobEspace.telecharger("/api/commandes/proposition/export?mapping=" + encodeURIComponent($("mapping").value),
+        "koob-commandes.csv", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parametres, options: reglages, ajustements }) });
+    } catch (e) { alert(e.message); }
+  };
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  reglages = lireOptions();
+  remplirFormulaire();
+  $("recalculer").onclick = () => { lireFormulaire(); charger(); };
+  $("filtreAppro").onchange = e => { filtre.appro = e.target.value; afficher(); };
+  $("filtreFournisseur").onchange = e => { filtre.fournisseur = e.target.value; afficher(); };
+  try {
+    [parametres, mappings] = await Promise.all([parametresCourants(), api("/api/mappings")]);
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; return; }
+  charger();
+});
+</script>
+</body>
+</html>

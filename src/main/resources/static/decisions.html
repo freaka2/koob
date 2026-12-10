@@ -13,6 +13,22 @@
 <script src="/parcours.js"></script>
 <link rel="stylesheet" href="/petit-ecran.css">
 <script src="/i18n.js"></script>
+<script src="/aide.js"></script>
+<style>
+#arbitrage { --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; }
+@media (prefers-color-scheme: dark) { #arbitrage { --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; } }
+#arbitrage svg { width: 100%; height: 280px; display: block; overflow: visible; }
+#arbitrage svg text { font-size: 11px; fill: var(--doux); }
+#arbitrage svg .nom { font-weight: 700; fill: var(--texte); }
+#arbitrage .grille-arbitrage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+#arbitrage .grille-arbitrage > div:first-child { max-width: 820px; }
+#arbitrage .legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--doux); margin: 2px 0 6px; }
+#arbitrage .legende i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+#arbitrage select { font: inherit; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+#arbitrage .defile { overflow-x: auto; }
+#arbitrage .infobulle { position: fixed; pointer-events: none; background: var(--carte); border: 1px solid var(--trait); border-radius: 8px;
+  padding: 6px 9px; font-size: 12px; box-shadow: var(--ombre); display: none; z-index: 20; }
+</style>
 </head>
 <body>
 <header>
@@ -21,7 +37,9 @@
   <div class="droite"><button class="primaire" id="btnNouvelle">Nouvelle décision</button></div>
 </header>
 
-<main id="contenu"><div class="chargement">Chargement du journal…</div></main>
+<main><div id="contenu"><div class="chargement">Chargement du journal…</div></div>
+  <section class="carte" id="arbitrage"><div class="chargement">Calcul de l'arbitrage service / stock…</div></section>
+</main>
 
 <div class="voile" id="voile"></div>
 <aside class="tiroir" id="tiroirDecision"></aside>
@@ -44,6 +62,7 @@ async function demarrer() {
     p.forEach(x => processus[x.code] = x.libelle);
     scenarios = s; decisions = d; mappings = m;
     afficher();
+    chargerArbitrage();
   } catch (e) {
     $("contenu").innerHTML = `<div class="chargement erreur">Chargement impossible : ${esc(e.message)}</div>`;
   }
@@ -52,6 +71,129 @@ async function demarrer() {
 async function recharger() {
   [scenarios, decisions] = await Promise.all([api("/api/scenarios"), api("/api/decisions")]);
   afficher();
+}
+
+/* ---------- Arbitrage taux de service / stock ---------- */
+
+let arbitrage = null, parametresArbitrage = null;
+let infosArbitrage = [];   // contenu des infobulles du graphique, repéré par son rang
+const cibleArbitrage = {};   // classe → taux choisi
+
+/** Valeur d'une grandeur de la courbe au taux t, par interpolation linéaire entre les taux essayés. */
+function surCourbe(c, t, champ) {
+  const p = c.points;
+  if (t <= p[0].taux) return p[0][champ];
+  for (let i = 1; i < p.length; i++) {
+    if (t <= p[i].taux) {
+      const f = (t - p[i - 1].taux) / (p[i].taux - p[i - 1].taux);
+      return p[i - 1][champ] + f * (p[i][champ] - p[i - 1][champ]);
+    }
+  }
+  return p.at(-1)[champ];
+}
+const pctArb = t => new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 }).format(t);
+
+async function chargerArbitrage() {
+  try {
+    parametresArbitrage = await parametresCourants();
+    arbitrage = await envoyer("/api/analyse/arbitrage", "POST", parametresArbitrage);
+    arbitrage.classes.forEach(c => { if (cibleArbitrage[c.classe] == null && c.tauxActuel != null) cibleArbitrage[c.classe] = c.tauxActuel; });
+    afficherArbitrage();
+  } catch (e) {
+    $("arbitrage").innerHTML = `<h2>Arbitrage taux de service / stock</h2><div class="erreur">${esc(e.message)}</div>`;
+  }
+}
+
+function afficherArbitrage() {
+  const classes = arbitrage.classes.filter(c => c.nbArticles > 0);
+  const lignes = classes.map((c, i) => {
+    const actuel = c.tauxActuel, cible = cibleArbitrage[c.classe] ?? actuel;
+    const choix = [actuel, ...arbitrage.taux.filter(t => Math.abs(t - actuel) > 1e-9)].sort((x, y) => x - y);
+    const ssActuel = surCourbe(c, actuel, "valeurSecurite"), ssCible = surCourbe(c, cible, "valeurSecurite");
+    const delta = ssCible - ssActuel;
+    const suivant = arbitrage.taux.find(t => t > actuel + 1e-9);
+    const prochain = suivant == null ? null : (surCourbe(c, suivant, "valeurSecurite") - ssActuel) / ((suivant - actuel) * 100);
+    return `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--serie-${i + 1});margin-right:6px"></i><b>${esc(c.classe)}</b>
+        <span class="petit-texte" style="white-space:nowrap">${fmt0.format(c.nbArticles)} réf.</span></td>
+      <td class="n">${pctArb(actuel)}</td><td class="n">${euros(c.valeurSecuriteActuelle)}</td>
+      <td class="n">${prochain == null ? "—" : euros(prochain)}</td>
+      <td><select data-classe="${esc(c.classe)}">${choix.map(t => `<option value="${t}" ${Math.abs(t - cible) < 1e-9 ? "selected" : ""}>${pctArb(t)}${t === actuel ? " (actuel)" : ""}</option>`).join("")}</select></td>
+      <td class="n"><span class="${delta > 0.5 ? "perte" : delta < -0.5 ? "gain" : ""}">${delta >= 0 ? "+" : "−"}${euros(Math.abs(delta))}</span></td>
+      <td class="n">${delta >= 0 ? "+" : "−"}${euros(Math.abs(delta) * arbitrage.tauxPossession)}</td>
+      <td class="n">${pctArb(surCourbe(c, actuel, "tauxRemplissage"))} → ${pctArb(surCourbe(c, cible, "tauxRemplissage"))}</td></tr>`;
+  }).join("");
+  const total = classes.reduce((t, c) => t + surCourbe(c, cibleArbitrage[c.classe], "valeurSecurite") - surCourbe(c, c.tauxActuel, "valeurSecurite"), 0);
+  $("arbitrage").innerHTML = `<div class="entete"><div><h2>Arbitrage taux de service / stock</h2>
+      <p class="sous" style="margin:0">Ce que coûte en stock de sécurité chaque point de taux de service, classe ABC par classe, avec les réglages du
+        <a href="/">tableau de bord</a>. Choisissez un taux par classe : l'écart de stock et de coût annuel se lit tout de suite.</p></div></div>
+    <div class="grille-arbitrage">
+      <div><div class="legende">${classes.map((c, i) => `<span><i style="background:var(--serie-${i + 1})"></i>Classe ${esc(c.classe)}</span>`).join("")}
+        <span>● taux actuel</span></div>${graphiqueArbitrage(classes)}
+        <p class="petit-texte">Stock de sécurité = z × σ délai × prix, article par article (note de méthode, §7) : les arrondis et le plancher
+          empirique des demandes irrégulières ne sont pas repris sur la courbe, d'où un écart possible avec le stock de sécurité actuel.</p></div>
+      <div class="defile"><table><thead><tr><th>Classe</th><th class="n">Taux actuel</th><th class="n">Stock de sécurité</th>
+        <th class="n" title="Stock de sécurité ajouté par point de taux de service au-dessus du taux actuel">Point suivant</th>
+        <th>Taux cible</th><th class="n">Écart de stock</th><th class="n">Coût / an</th><th class="n">Remplissage β</th></tr></thead>
+        <tbody>${lignes}</tbody>
+        <tfoot><tr class="total"><td colspan="5">Total</td><td class="n">${total >= 0 ? "+" : "−"}${euros(Math.abs(total))}</td>
+          <td class="n">${total >= 0 ? "+" : "−"}${euros(Math.abs(total) * arbitrage.tauxPossession)}</td><td></td></tr></tfoot></table>
+        <p><button id="btnEssayerTaux">Essayer ces taux sur le tableau de bord</button></p>
+        <p class="petit-texte">Chaque taux s'applique aux politiques de tous les segments de la classe (AX, AY, AZ pour la classe A…) ; les taux choisis
+          article par article restent tels quels.</p></div>
+    </div><div class="infobulle" id="infobulleArbitrage"></div>`;
+  document.querySelectorAll("#arbitrage select[data-classe]").forEach(s => s.onchange = () => { cibleArbitrage[s.dataset.classe] = +s.value; afficherArbitrage(); });
+  $("btnEssayerTaux").onclick = essayerTaux;
+  const bulle = $("infobulleArbitrage");
+  document.querySelectorAll("#arbitrage svg [data-info]").forEach(c => {
+    c.onmouseenter = () => { bulle.innerHTML = infosArbitrage[+c.dataset.info] ?? ""; bulle.style.display = "block"; };
+    c.onmousemove = e => { bulle.style.left = (e.clientX + 12) + "px"; bulle.style.top = (e.clientY + 12) + "px"; };
+    c.onmouseleave = () => bulle.style.display = "none";
+  });
+}
+
+function graphiqueArbitrage(classes) {
+  infosArbitrage = [];
+  const L = 560, H = 280, g = 64, d = 52, h = 12, b = 30;
+  const tMin = arbitrage.taux[0], tMax = 1;
+  const yMax = Math.max(1, ...classes.flatMap(c => c.points.map(p => p.valeurSecurite)));
+  const X = t => g + (t - tMin) / (tMax - tMin) * (L - g - d), Y = v => H - b - v / yMax * (H - b - h);
+  let svg = `<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Stock de sécurité selon le taux de service, par classe">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = yMax * i / 4;
+    svg += `<line x1="${g}" x2="${L - d}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--trait)"/><text x="${g - 6}" y="${Y(v) + 4}" text-anchor="end">${euros(v)}</text>`;
+  }
+  [0.8, 0.85, 0.9, 0.95, 1].forEach(t => svg += `<text x="${X(t)}" y="${H - 10}" text-anchor="middle">${pctArb(t)}</text>`);
+  classes.forEach((c, i) => {
+    const couleur = `var(--serie-${i + 1})`;
+    svg += `<polyline points="${c.points.map(p => X(p.taux) + "," + Y(p.valeurSecurite)).join(" ")}" fill="none" stroke="${couleur}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const fin = c.points.at(-1);
+    svg += `<text class="nom" x="${X(fin.taux) + 6}" y="${Y(fin.valeurSecurite) + 4}">${esc(c.classe)}</text>`;
+    c.points.forEach(p => {
+      const info = `<b>Classe ${esc(c.classe)} · ${pctArb(p.taux)}</b><br>Stock de sécurité ${euros(p.valeurSecurite)}<br>Remplissage β ${pctArb(p.tauxRemplissage)}`
+        + (p.coutMarginalPoint == null ? "" : `<br>${euros(p.coutMarginalPoint)} par point depuis le taux précédent`);
+      svg += `<circle cx="${X(p.taux)}" cy="${Y(p.valeurSecurite)}" r="9" fill="transparent" data-info="${infosArbitrage.push(info) - 1}"/>`;
+    });
+    const xa = X(c.tauxActuel), ya = Y(surCourbe(c, c.tauxActuel, "valeurSecurite"));
+    svg += `<circle cx="${xa}" cy="${ya}" r="5" fill="${couleur}" stroke="var(--carte)" stroke-width="2"
+      data-info="${infosArbitrage.push(`<b>Classe ${esc(c.classe)} · aujourd'hui</b><br>Taux visé ${pctArb(c.tauxActuel)}<br>Stock de sécurité ${euros(surCourbe(c, c.tauxActuel, "valeurSecurite"))}`) - 1}"/>`;
+  });
+  return svg + `</svg>`;
+}
+
+function essayerTaux() {
+  const p = structuredClone(parametresArbitrage);
+  const defaut = { libelle: "Quantité économique + stock de sécurité", methode: "EOQ", couvertureJours: null, emplacement: "MAGASIN" };
+  p.politiques = p.politiques || {};
+  for (const abc of p.classesAbc) {
+    // Une classe laissée à son taux actuel garde les taux de ses segments, qui peuvent différer entre eux.
+    const taux = cibleArbitrage[abc.classe], courbe = arbitrage.classes.find(c => c.classe === abc.classe);
+    if (taux == null || !courbe || Math.abs(taux - courbe.tauxActuel) < 1e-9) continue;
+    for (const xyz of p.classesXyz) {
+      const seg = abc.classe + xyz.classe;
+      p.politiques[seg] = { ...(p.politiques[seg] || defaut), tauxService: taux };
+    }
+  }
+  utiliserSurTableauDeBord(p);
 }
 
 /* ---------- Page ---------- */
