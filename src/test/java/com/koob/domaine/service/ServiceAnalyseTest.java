@@ -95,6 +95,38 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void respecte_le_minimum_et_le_multiple_de_commande_du_fournisseur() {
+        // 10 par jour ouvré, couverture 5 jours : lot de 50 selon la méthode.
+        Map<String, PolitiqueCible> couverture = Map.of("AX",
+                new PolitiqueCible("Kanban", MethodeLot.COUVERTURE, 5, 0.95, Emplacement.BORD_DE_LIGNE));
+        for (String code : List.of("LIBRE", "MOQ", "MULT", "LES2")) {
+            consommationReguliere(code, 10);
+        }
+        articles.add(new Article("LIBRE", "1000", "Libre", "PC", "F", BigDecimal.ONE, null, null, null, null));
+        articles.add(new Article("MOQ", "1000", "Minimum", "PC", "F", BigDecimal.ONE, null, null, null, null, null,
+                null, new BigDecimal("120"), null));
+        articles.add(new Article("MULT", "1000", "Multiple", "PC", "F", BigDecimal.ONE, null, null, null, null, null,
+                null, null, new BigDecimal("36")));
+        articles.add(new Article("LES2", "1000", "Les deux", "PC", "F", BigDecimal.ONE, null, null, null, null, null,
+                null, new BigDecimal("120"), new BigDecimal("36")));
+        ParametresAnalyse p = parametres(MailleTemps.MOIS, Map.of());
+        p = new ParametresAnalyse(p.critere(), p.classesAbc(), p.classesXyz(), p.maille(), p.du(), p.au(),
+                p.tauxPossession(), p.coutCommande(), p.delaiDefautJours(),
+                Map.of("AX", couverture.get("AX"), "BX", couverture.get("AX"), "CX", couverture.get("AX")),
+                false, Map.of(), null);
+
+        ResultatAnalyse r = analyser(p);
+
+        assertThat(article(r, "LIBRE").cible().tailleLot()).isCloseTo(50, within(1e-9));
+        assertThat(article(r, "MOQ").cible().tailleLot()).isCloseTo(120, within(1e-9));
+        assertThat(article(r, "MULT").cible().tailleLot()).isCloseTo(72, within(1e-9));      // 2 × 36
+        assertThat(article(r, "LES2").cible().tailleLot()).isCloseTo(144, within(1e-9));     // 120 → 4 × 36
+        assertThat(article(r, "LES2").intermediaires().minimumCommande()).isEqualTo(120.0);
+        assertThat(article(r, "LES2").intermediaires().multipleCommande()).isEqualTo(36.0);
+        assertThat(article(r, "LIBRE").intermediaires().minimumCommande()).isNull();
+    }
+
+    @Test
     void retire_les_jours_feries_et_les_fermetures_des_jours_ouvres() {
         article("A1", "1", "500", null);
         mvt("A1", LocalDate.of(2025, 1, 6), TypeMouvement.CONSOMMATION, -124);

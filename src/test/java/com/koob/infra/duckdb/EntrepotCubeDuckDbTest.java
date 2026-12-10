@@ -44,6 +44,18 @@ class EntrepotCubeDuckDbTest {
     }
 
     @Test
+    void conserve_le_minimum_et_le_multiple_de_commande() {
+        entrepot.remplacer(List.of(new Article("M", "1000", "Vis", "PC", "F", BigDecimal.ONE, null, null, null, null,
+                null, null, new BigDecimal("500"), new BigDecimal("250"))), List.of(mvt("M", "2025-01-10",
+                TypeMouvement.CONSOMMATION, "-5")));
+
+        Article lu = entrepot.articles().getFirst();
+
+        assertThat(lu.minimumCommande()).isEqualByComparingTo("500");
+        assertThat(lu.multipleCommande()).isEqualByComparingTo("250");
+    }
+
+    @Test
     void agrege_par_famille_et_mois_en_filtrant_les_consommations() {
         var requete = new RequeteCube(List.of(Dimension.FAMILLE, Dimension.MOIS), Set.of(TypeMouvement.CONSOMMATION),
                 null, null, false);

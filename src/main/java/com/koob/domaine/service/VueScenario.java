@@ -98,7 +98,7 @@ final class VueScenario implements VueDonnees {
         if (groupe.size() == 1) {
             return new Article(base.code(), cle.site(), base.designation(), base.unite(), base.famille(),
                     base.prixUnitaire(), base.stockActuel(), base.delaiJours(), base.stockSecurite(), base.tailleLot(),
-                    base.quantiteParPalette(), base.volumeUnitaire());
+                    base.quantiteParPalette(), base.volumeUnitaire(), base.minimumCommande(), base.multipleCommande());
         }
         BigDecimal stock = BigDecimal.ZERO;
         BigDecimal securite = null;
@@ -112,7 +112,8 @@ final class VueScenario implements VueDonnees {
                 .orElse(null);
         BigDecimal volume = groupe.stream().map(Article::volumeUnitaire).filter(v -> v != null).findFirst().orElse(null);
         return new Article(base.code(), cle.site(), base.designation(), base.unite(), base.famille(), base.prixUnitaire(),
-                stock, base.delaiJours(), securite, base.tailleLot(), qtePalette, volume);
+                stock, base.delaiJours(), securite, base.tailleLot(), qtePalette, volume, base.minimumCommande(),
+                base.multipleCommande());
     }
 
     private static List<FluxJournalier> renommer(CleArticle cle, List<FluxJournalier> flux) {

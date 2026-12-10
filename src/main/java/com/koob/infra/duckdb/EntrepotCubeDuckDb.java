@@ -49,7 +49,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
     private static final int TAILLE_LOT = 10_000;
     private static final String COLONNES_ARTICLE =
             "code, site, designation, unite, famille, prix_unitaire, stock_actuel, delai_jours, stock_securite, taille_lot, "
-                    + "qte_palette, volume_unitaire";
+                    + "qte_palette, volume_unitaire, minimum_commande, multiple_commande";
 
     /** Expressions SQL des dimensions : construites uniquement à partir de l'énumération, jamais d'une saisie. */
     private static final Map<Dimension, String> EXPRESSIONS = new EnumMap<>(Map.of(
@@ -109,6 +109,8 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS taille_lot DECIMAL(18, 3)");
             st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS qte_palette DECIMAL(18, 3)");
             st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS volume_unitaire DECIMAL(18, 6)");
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS minimum_commande DECIMAL(18, 3)");
+            st.execute("ALTER TABLE dim_article ADD COLUMN IF NOT EXISTS multiple_commande DECIMAL(18, 3)");
             st.execute("""
                     CREATE TABLE IF NOT EXISTS fait_mouvement (
                         code_article VARCHAR NOT NULL,
@@ -157,7 +159,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                 st.execute("DELETE FROM dim_article");
             }
             try (PreparedStatement ps = connexion.prepareStatement(
-                    "INSERT INTO dim_article (" + COLONNES_ARTICLE + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    "INSERT INTO dim_article (" + COLONNES_ARTICLE + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 int n = 0;
                 for (Article a : articles) {
                     ps.setString(1, a.code());
@@ -176,6 +178,8 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                     ps.setBigDecimal(10, a.tailleLot());
                     ps.setBigDecimal(11, a.quantiteParPalette());
                     ps.setBigDecimal(12, a.volumeUnitaire());
+                    ps.setBigDecimal(13, a.minimumCommande());
+                    ps.setBigDecimal(14, a.multipleCommande());
                     ps.addBatch();
                     if (++n % TAILLE_LOT == 0) {
                         ps.executeBatch();
@@ -306,7 +310,8 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                         rs.getString("unite"), rs.getString("famille"), rs.getBigDecimal("prix_unitaire"),
                         rs.getBigDecimal("stock_actuel"), delai == null ? null : ((Number) delai).intValue(),
                         rs.getBigDecimal("stock_securite"), rs.getBigDecimal("taille_lot"),
-                        rs.getBigDecimal("qte_palette"), rs.getBigDecimal("volume_unitaire")));
+                        rs.getBigDecimal("qte_palette"), rs.getBigDecimal("volume_unitaire"),
+                        rs.getBigDecimal("minimum_commande"), rs.getBigDecimal("multiple_commande")));
             }
             return articles;
         } catch (SQLException e) {

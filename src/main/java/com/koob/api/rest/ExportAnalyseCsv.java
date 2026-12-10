@@ -80,6 +80,8 @@ final class ExportAnalyseCsv {
         // Lot
         c.add(new Colonne("Quantité économique (Wilson)", a -> i(a).quantiteEconomique()));
         c.add(new Colonne("Lot selon la méthode, avant plancher et arrondi", a -> i(a).lotBrut()));
+        c.add(new Colonne("Minimum de commande fournisseur", a -> i(a).minimumCommande()));
+        c.add(new Colonne("Multiple de commande fournisseur", a -> i(a).multipleCommande()));
         c.add(new Colonne("Taille de lot cible", a -> a.cible().tailleLot()));
         c.add(new Colonne("Point de commande", AnalyseArticle::pointCommande));
         c.add(new Colonne("Stock maximum cible", AnalyseArticle::stockMaxCible));

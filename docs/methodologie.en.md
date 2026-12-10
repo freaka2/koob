@@ -186,10 +186,13 @@ Then, in this order:
    quantity would cost more in orders than it saves in holding. Turn the option off to apply the method strictly
    (a 5-day kanban, for example).
 2. `lot = max(lot, d)`: at least one day of demand.
-3. **Rounding**: up to the next whole number, except for continuous units (kg, g, t, l, ml, m, m², m³, cm, mm, km,
+3. **Minimum order quantity** of the supplier, if it is in the items extract: `lot = max(lot, minimum)`.
+4. **Order multiple** (rounding value: carton, pallet, reel…), if it is in the extract:
+   `lot = ⌈lot / multiple⌉ × multiple`.
+5. **Rounding**: up to the next whole number, except for continuous units (kg, g, t, l, ml, m, m², m³, cm, mm, km,
    h). The safety stock is rounded the same way.
 
-**Minimum order quantities, packaging multiples and capacities** are **not** taken into account (§8).
+**Capacities** (production, transport) and **quantity discounts** are **not** taken into account (§8).
 
 ### Derived parameters {#parametres-derives}
 
@@ -339,7 +342,8 @@ the starting point is the final stock.
    projected stock would end below the **target safety stock**. A gap smaller than the **tolerance** (2 working
    days) does not bother the supplier.
 3. Its quantity is reduced to what the stock can absorb that day without exceeding the **target maximum stock**
-   (safety + lot), rounded to the unit for items counted in whole units.
+   (safety + lot), rounded to the unit for items counted in whole units, then raised to the supplier's minimum order
+   quantity and order multiple if they are known (never above the initial quantity).
 4. A schedule line whose need does not appear within the **horizon** (260 working days) is cancelled, or pushed to
    the end of the horizon if cancelling is not allowed.
 
@@ -349,7 +353,7 @@ gives the date by which a new order must have arrived. Proposals can be correcte
 and indicators are then recalculated.
 
 Limits: future consumption is assumed equal to the past average (no seasonality or forecast); the reduction ignores
-the supplier's minimum order and packaging; bringing a delivery forward still has to be negotiated.
+the supplier's minimum order and multiple only if they are in the items extract; bringing a delivery forward still has to be negotiated.
 
 ---
 
@@ -377,8 +381,9 @@ where they need an expert's eye.
    and the safety stock is underestimated for unreliable suppliers. With receipts, lead time variability goes into
    the safety stock, but the simulation replays the average lead time. Lead times missing from the extract take the
    default value, flagged item by item.
-5. **No lot constraints**: minimum order quantity, packaging multiple, production capacity, quantity discounts,
-   grouping orders by supplier. The target lot size may therefore not be usable as is.
+5. **Partial lot constraints**: the minimum order quantity and order multiple are applied if they are in the items
+   extract; production capacity, quantity discounts and grouping orders by supplier are not. Without these two
+   columns, the target lot size may not be usable as is.
 6. **Single costs**: one holding rate and one ordering cost for every item, with no specific obsolescence cost or
    stock-out cost.
 

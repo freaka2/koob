@@ -13,11 +13,14 @@ import java.util.Objects;
  * @param tailleLot      taille de lot paramétrée dans l'ERP, facultative
  * @param quantiteParPalette quantité d'unités de base par palette (ou unité de manutention), facultative
  * @param volumeUnitaire volume d'une unité de base en litres (dm³), facultatif
+ * @param minimumCommande quantité minimale de commande imposée par le fournisseur (MOQ), facultative
+ * @param multipleCommande valeur d'arrondi : la quantité commandée est un multiple de celle-ci (carton, palette,
+ *                         bobine…), facultative
  */
 public record Article(String code, String site, String designation, String unite, String famille,
                       BigDecimal prixUnitaire, BigDecimal stockActuel, Integer delaiJours,
                       BigDecimal stockSecurite, BigDecimal tailleLot, BigDecimal quantiteParPalette,
-                      BigDecimal volumeUnitaire) {
+                      BigDecimal volumeUnitaire, BigDecimal minimumCommande, BigDecimal multipleCommande) {
 
     public Article {
         Validations.exigerTexte(code, "code article");
@@ -32,18 +35,28 @@ public record Article(String code, String site, String designation, String unite
         // Zéro ou négatif = non renseigné dans la plupart des ERP.
         quantiteParPalette = quantiteParPalette == null || quantiteParPalette.signum() <= 0 ? null : quantiteParPalette;
         volumeUnitaire = volumeUnitaire == null || volumeUnitaire.signum() <= 0 ? null : volumeUnitaire;
+        minimumCommande = minimumCommande == null || minimumCommande.signum() <= 0 ? null : minimumCommande;
+        multipleCommande = multipleCommande == null || multipleCommande.signum() <= 0 ? null : multipleCommande;
+    }
+
+    /** Article sans contraintes de commande. */
+    public Article(String code, String site, String designation, String unite, String famille, BigDecimal prixUnitaire,
+                   BigDecimal stockActuel, Integer delaiJours, BigDecimal stockSecurite, BigDecimal tailleLot,
+                   BigDecimal quantiteParPalette, BigDecimal volumeUnitaire) {
+        this(code, site, designation, unite, famille, prixUnitaire, stockActuel, delaiJours, stockSecurite, tailleLot,
+                quantiteParPalette, volumeUnitaire, null, null);
     }
 
     /** Article sans données de conditionnement. */
     public Article(String code, String site, String designation, String unite, String famille, BigDecimal prixUnitaire,
                    BigDecimal stockActuel, Integer delaiJours, BigDecimal stockSecurite, BigDecimal tailleLot) {
         this(code, site, designation, unite, famille, prixUnitaire, stockActuel, delaiJours, stockSecurite, tailleLot,
-                null, null);
+                null, null, null, null);
     }
 
     /** Article sans paramètres de stock. */
     public Article(String code, String site, String designation, String unite, String famille, BigDecimal prixUnitaire) {
-        this(code, site, designation, unite, famille, prixUnitaire, null, null, null, null, null, null);
+        this(code, site, designation, unite, famille, prixUnitaire, null, null, null, null, null, null, null, null);
     }
 
     public CleArticle cle() {
