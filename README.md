@@ -196,6 +196,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
 - **Aléa fournisseur** : avec les réceptions de commandes d'achat, délai réel moyen et écart-type par article
   (au moins 3 livraisons) ; `SS = z·√(L·σj² + d²·σL²)` ; ponctualité, dérive par rapport au délai ERP et stock de
   sécurité imposé par l'irrégularité de chaque fournisseur.
+- **Jours ouvrés** : lundi à vendredi, moins les jours fériés nationaux (France par défaut ; Belgique, Luxembourg,
+  Allemagne, Espagne, Italie, Royaume-Uni) et les fermetures de l'entreprise saisies dans les paramètres (congés,
+  ponts, inventaire). Ils comptent la demande par jour ouvré, la disponibilité du stock et datent les projections.
 - Formules et hypothèses détaillées dans l'application (« Comment koob calcule-t-il ces chiffres ? »).
 - **Vérifiabilité** : détail du calcul de chaque article (formule et application numérique) et export CSV pour
   Excel avec toutes les grandeurs intermédiaires. Formules et limites : [`docs/methodologie.md`](docs/methodologie.md).

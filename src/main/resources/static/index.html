@@ -1570,6 +1570,13 @@ function ouvrirParametres() {
         <label>Du <input id="pDu" type="date" value="${p.du || ""}"></label>
         <label>Au <input id="pAu" type="date" value="${p.au || ""}"></label>
       </div>
+      <h4>Jours ouvrés</h4>
+      <div class="meta">Retirés du lundi-vendredi pour calculer la demande par jour ouvré et dater les projections.</div>
+      <div class="grille">
+        <label>Jours fériés <select id="pPays">${opt(PAYS_FERIES, p.calendrier?.pays || "")}</select></label>
+      </div>
+      <div id="pFermetures">${(p.calendrier?.fermetures || []).map(ligneFermeture).join("")}</div>
+      <button type="button" id="btnFermeture" style="margin-top:6px">+ Ajouter une fermeture (congés, pont, inventaire)</button>
       <h4>Politique cible par segment</h4>
       <table class="params">
         <thead><tr><th>Seg.</th><th>Libellé</th><th>Méthode</th><th>Couv. (j)</th><th>Service</th><th>Emplacement</th></tr></thead>
@@ -1589,9 +1596,22 @@ function ouvrirParametres() {
         <button id="btnDefaut">Revenir aux valeurs par défaut</button>
       </div>
     </form>`;
+  $("btnFermeture").onclick = () => $("pFermetures").insertAdjacentHTML("beforeend", ligneFermeture({}));
+  $("pFermetures").onclick = e => e.target.closest("[data-retirer]")?.closest(".fermeture").remove();
   $("btnRecalculer").onclick = () => recalculer(lireFormulaire());
   $("btnDefaut").onclick = async () => recalculer(await api("/api/analyse/parametres"), true);
   ouvrirTiroir("tiroirParametres");
+}
+
+const PAYS_FERIES = { "": "Aucun (samedis et dimanches seulement)", FR: "France", BE: "Belgique", LU: "Luxembourg",
+  DE: "Allemagne", ES: "Espagne", IT: "Italie", GB: "Royaume-Uni (Angleterre et pays de Galles)" };
+
+function ligneFermeture(f) {
+  return `<div class="grille fermeture">
+    <label>Fermée du <input type="date" data-fermeture="du" value="${esc(f.du || "")}"></label>
+    <label>au <input type="date" data-fermeture="au" value="${esc(f.au || "")}"></label>
+    <label>Motif <input data-fermeture="libelle" value="${esc(f.libelle || "")}" placeholder="Congés d'été"></label>
+    <button type="button" data-retirer title="Retirer cette fermeture" style="align-self:end">Retirer</button></div>`;
 }
 
 function lireFormulaire() {
@@ -1619,6 +1639,14 @@ function lireFormulaire() {
     tauxServiceArticles: parametres.tauxServiceArticles || {},
     aleaFournisseur: parametres.aleaFournisseur,
     fournisseurs: parametres.fournisseurs || [],
+    calendrier: {
+      pays: $("pPays").value,
+      fermetures: [...f.querySelectorAll(".fermeture")].map(l => ({
+        du: l.querySelector('[data-fermeture="du"]').value || null,
+        au: l.querySelector('[data-fermeture="au"]').value || null,
+        libelle: l.querySelector('[data-fermeture="libelle"]').value,
+      })).filter(x => x.du || x.au),
+    },
   };
 }
 

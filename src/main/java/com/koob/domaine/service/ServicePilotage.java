@@ -19,7 +19,6 @@ import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.entrant.PiloterFlux;
 import com.koob.domaine.port.sortant.DepotOrganisation;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -61,11 +60,12 @@ public final class ServicePilotage implements PiloterFlux {
         Organisation organisation = depot.charger();
         Map<CleArticle, AffectationArticle> affectations = organisation.parArticle();
         LocalDate aujourdhui = r.synthese().au();
+        JoursOuvres calendrier = JoursOuvres.de(parametres.calendrier());
 
         List<Suggestion> suggestions = new ArrayList<>();
         for (AnalyseArticle a : r.articles()) {
             AffectationArticle aff = affectations.get(new CleArticle(a.code(), a.site()));
-            suggestions.add(suggerer(a, aff, aujourdhui, horizon));
+            suggestions.add(suggerer(a, aff, aujourdhui, horizon, calendrier));
         }
         suggestions.sort(Comparator.comparing(Suggestion::action)
                 .thenComparing(s -> s.dateCommande() == null ? LocalDate.MAX : s.dateCommande())
@@ -88,7 +88,8 @@ public final class ServicePilotage implements PiloterFlux {
         return new PlanAppro(aujourdhui, horizon, suggestions, portefeuilles, !organisation.affectations().isEmpty());
     }
 
-    static Suggestion suggerer(AnalyseArticle a, AffectationArticle aff, LocalDate aujourdhui, int horizon) {
+    static Suggestion suggerer(AnalyseArticle a, AffectationArticle aff, LocalDate aujourdhui, int horizon,
+                               JoursOuvres calendrier) {
         String approvisionneur = aff == null || aff.approvisionneur() == null ? NON_AFFECTE : aff.approvisionneur();
         String fournisseur = a.appro() == null ? null : a.appro().fournisseur();
         Double ponctualite = a.appro() == null ? null : a.appro().tauxALHeure();
@@ -141,7 +142,7 @@ public final class ServicePilotage implements PiloterFlux {
                         nombre(aReporter), a.unite(), Math.round(jours));
             } else if (jours <= horizon) {
                 action = Action.PLANIFIER;
-                date = plusJoursOuvres(aujourdhui, (int) Math.floor(jours));
+                date = calendrier.plus(aujourdhui, (int) Math.floor(jours));
                 quantite = lot;
                 motif = "Point de commande atteint vers le " + date.format(JOUR)
                         + (fournisseur == null ? "" : " : groupez avec les autres commandes de " + fournisseur) + ".";
@@ -189,16 +190,9 @@ public final class ServicePilotage implements PiloterFlux {
         return Math.max(1, Math.ceil(lot / conditionnement - EPSILON)) * conditionnement;
     }
 
+    /** Le jour du lundi au vendredi situé {@code jours} jours ouvrés après le départ (sans calendrier). */
     static LocalDate plusJoursOuvres(LocalDate depart, int jours) {
-        LocalDate d = depart;
-        int restants = jours;
-        while (restants > 0) {
-            d = d.plusDays(1);
-            if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY) {
-                restants--;
-            }
-        }
-        return d;
+        return JoursOuvres.SEMAINE.plus(depart, jours);
     }
 
     // ---------------------------------------------------------------- atelier

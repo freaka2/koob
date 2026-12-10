@@ -12,6 +12,7 @@ import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
 import com.koob.domaine.modele.analyse.Parametrage.MethodeLot;
 import com.koob.domaine.modele.analyse.Parametrage.PolitiqueCible;
 import com.koob.domaine.modele.analyse.Parametrage.Seuil;
+import com.koob.domaine.modele.analyse.Calendrier;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.analyse.ResultatAnalyse;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,25 @@ class ServiceAnalyseTest {
                         org.assertj.core.groups.Tuple.tuple("C1", "C"), org.assertj.core.groups.Tuple.tuple("C2", "C"));
         assertThat(article(r, "B1").partValeurCumulee()).isCloseTo(90, within(1e-6));
         assertThat(r.pareto().getLast().partValeur()).isCloseTo(100, within(1e-6));
+    }
+
+    @Test
+    void retire_les_jours_feries_et_les_fermetures_des_jours_ouvres() {
+        article("A1", "1", "500", null);
+        mvt("A1", LocalDate.of(2025, 1, 6), TypeMouvement.CONSOMMATION, -124);
+        ParametresAnalyse semaine = parametres(MailleTemps.MOIS, Map.of());
+        // Du 30/12/2024 au 29/06/2025 : 130 jours de semaine, dont 6 fériés en France
+        // (1er janvier, lundi de Pâques, 1er et 8 mai, Ascension, lundi de Pentecôte).
+        ParametresAnalyse france = semaine.avecCalendrier(new Calendrier("FR", List.of()));
+        ParametresAnalyse conges = semaine.avecCalendrier(new Calendrier("FR", List.of(
+                new Calendrier.Fermeture(LocalDate.of(2025, 2, 17), LocalDate.of(2025, 2, 21), "Hiver"))));
+
+        assertThat(analyser(semaine).synthese().joursOuvres()).isEqualTo(130);
+        ResultatAnalyse r = analyser(france);
+        assertThat(r.synthese().joursOuvres()).isEqualTo(124);
+        assertThat(article(r, "A1").intermediaires().demandeJour()).isCloseTo(1.0, within(1e-9));
+        assertThat(analyser(conges).synthese().joursOuvres()).isEqualTo(119);
+        assertThat(ParametresAnalyse.parDefaut().calendrier().pays()).isEqualTo("FR");
     }
 
     @Test

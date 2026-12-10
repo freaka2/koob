@@ -57,7 +57,8 @@ final class HistoriqueArticle {
     int joursOuvresAvecStock;
     int joursOuvresPeriode;
 
-    HistoriqueArticle(Article article, List<FluxJournalier> flux, LocalDate du, LocalDate au, MailleTemps maille) {
+    HistoriqueArticle(Article article, List<FluxJournalier> flux, LocalDate du, LocalDate au, MailleTemps maille,
+                      JoursOuvres calendrier) {
         this.article = article;
         this.prix = article.prixUnitaire().doubleValue();
         int n = flux.size();
@@ -120,7 +121,7 @@ final class HistoriqueArticle {
             double niveauJour = niveau(d);
             somme += Math.max(0, niveauJour);
             stockMaxPeriode = Math.max(stockMaxPeriode, niveauJour);
-            if (d.getDayOfWeek().getValue() <= 5) {
+            if (calendrier.ouvre(d)) {
                 joursOuvresPeriode++;
                 if (niveauJour > EPSILON) {
                     joursOuvresAvecStock++;

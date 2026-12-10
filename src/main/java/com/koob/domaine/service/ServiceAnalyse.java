@@ -22,7 +22,6 @@ import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 
 import java.util.ArrayDeque;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -179,7 +178,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
         }
         LocalDate du = p.du() != null ? p.du() : bornes[0];
         LocalDate au = p.au() != null ? p.au() : bornes[1];
-        int joursOuvres = joursOuvres(du, au);
+        JoursOuvres calendrier = JoursOuvres.de(p.calendrier());
+        int joursOuvres = calendrier.entre(du, au);
         if (joursOuvres == 0) {
             throw new IllegalArgumentException("La période analysée ne contient aucun jour ouvré");
         }
@@ -187,7 +187,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
         VueDonnees.Donnees donnees = vue.appliquer(articles, flux);
         Map<CleArticle, List<FluxJournalier>> fluxVus = donnees.flux();
         List<HistoriqueArticle> historiques = donnees.articles().stream()
-                .map(a -> new HistoriqueArticle(a, fluxVus.getOrDefault(a.cle(), List.of()), du, au, p.maille()))
+                .map(a -> new HistoriqueArticle(a, fluxVus.getOrDefault(a.cle(), List.of()), du, au, p.maille(),
+                        calendrier))
                 .toList();
 
         // Classement ABC : tri décroissant sur le critère, classe selon la part cumulée article inclus
@@ -532,13 +533,8 @@ public final class ServiceAnalyse implements AnalyserStocks {
         return cellules;
     }
 
+    /** Jours du lundi au vendredi de du à au, bornes comprises (sans calendrier). */
     static int joursOuvres(LocalDate du, LocalDate au) {
-        int n = 0;
-        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY) {
-                n++;
-            }
-        }
-        return n;
+        return JoursOuvres.SEMAINE.entre(du, au);
     }
 }

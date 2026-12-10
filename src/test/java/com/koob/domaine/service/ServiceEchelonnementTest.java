@@ -4,6 +4,7 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.TypeMouvement;
+import com.koob.domaine.modele.analyse.Calendrier;
 import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.echelonnement.ActionEcheance;
@@ -43,7 +44,8 @@ class ServiceEchelonnementTest {
         }
         entrepot.remplacer(List.of(new Article("P", "1000", "Article P", "PC", "F", BigDecimal.TEN, new BigDecimal(stock),
                 7, null, null)), mouvements);
-        return ParametresAnalyse.parDefaut();
+        // Sans jours fériés : les dates attendues se comptent du lundi au vendredi.
+        return ParametresAnalyse.parDefaut().avecCalendrier(Calendrier.AUCUN);
     }
 
     private static CommandeOuverte echeance(String commande, LocalDate date, int quantite) {

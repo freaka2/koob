@@ -16,7 +16,7 @@ Notations utilisées dans toute la note :
 
 | Symbole | Signification | Unité |
 |---|---|---|
-| `J` | jours ouvrés (lundi à vendredi) de la période analysée | jours |
+| `J` | jours ouvrés de la période analysée : lundi à vendredi, hors jours fériés et fermetures (§1) | jours |
 | `C` | consommation de l'article sur la période | unités |
 | `d` | demande moyenne par jour ouvré = `C / J` | unités / jour ouvré |
 | `D` | demande annuelle = `d × 250` | unités / an |
@@ -56,7 +56,15 @@ de l'historique soit exactement zéro (on suppose qu'on n'est jamais descendu so
 ### Période analysée
 
 Par défaut, du premier au dernier mouvement de l'extraction. Elle peut être restreinte dans les paramètres.
-`J` compte les jours du lundi au vendredi, **sans calendrier des jours fériés ni des fermetures**.
+`J` compte les jours du lundi au vendredi, moins :
+
+- les **jours fériés nationaux** du pays choisi dans les paramètres (France par défaut ; aussi Belgique,
+  Luxembourg, Allemagne, Espagne, Italie, Royaume-Uni), Pâques calculé par l'algorithme de Meeus ;
+- les **fermetures de l'entreprise** saisies dans les paramètres (congés d'été, ponts, inventaire), bornes comprises.
+
+Les jours fériés régionaux (Alsace-Moselle, Länder allemands, communautés autonomes espagnoles…) ne sont pas
+retirés : saisissez-les comme fermetures. Le même calendrier compte les jours de disponibilité du stock et date les
+projections (plan d'approvisionnement, rééchelonnement des commandes ouvertes).
 Les grandeurs annuelles sont ramenées à **250 jours ouvrés**.
 
 ---
@@ -392,7 +400,8 @@ solides et où ils demandent un regard d'expert.
 8. **Simulation idéale côté fournisseur et côté exécution** : livraisons à l'heure, quantité exacte, paramètres
    appliqués à la lettre. Les gains sont un **potentiel**, pas un engagement.
 9. **Le surstock est une photo** à la date du stock final.
-10. **Pas de jours fériés** dans le décompte des jours ouvrés.
+10. **Jours fériés nationaux seulement** : les fériés régionaux et les fermetures se saisissent à la main ; le délai
+    reste converti en jours ouvrés par le rapport 5/7.
 
 **Sur le réseau**
 

@@ -16,7 +16,7 @@ Notation used throughout this note:
 
 | Symbol | Meaning | Unit |
 |---|---|---|
-| `J` | working days (Monday to Friday) in the analysed period | days |
+| `J` | working days in the analysed period: Monday to Friday, excluding public holidays and shutdowns (§1) | days |
 | `C` | consumption of the item over the period | units |
 | `d` | average demand per working day = `C / J` | units / working day |
 | `D` | annual demand = `d × 250` | units / year |
@@ -53,7 +53,15 @@ underestimates the real stock if the item never reached zero.
 ### Analysed period {#periode-analysee}
 
 By default, from the first to the last movement in the extract. It can be narrowed in the settings.
-`J` counts days from Monday to Friday, **without a calendar of public holidays or shutdowns**.
+`J` counts days from Monday to Friday, minus:
+
+- the **national public holidays** of the country chosen in the settings (France by default; also Belgium,
+  Luxembourg, Germany, Spain, Italy, United Kingdom), with Easter computed by Meeus's algorithm;
+- the **company shutdowns** entered in the settings (summer holidays, bridge days, stock count), both ends included.
+
+Regional holidays (Alsace-Moselle, German Länder, Spanish autonomous communities…) are not removed: enter them as
+shutdowns. The same calendar counts the stock availability days and dates the projections (replenishment plan,
+rescheduling of open orders).
 Annual values are based on **250 working days**.
 
 ---
@@ -382,7 +390,8 @@ where they need an expert's eye.
 8. **Ideal simulation on the supplier and execution side**: on-time deliveries, exact quantities, parameters applied
    to the letter. Gains are a **potential**, not a commitment.
 9. **Overstock is a snapshot** at the date of the final stock.
-10. **No public holidays** when counting working days.
+10. **National public holidays only**: regional holidays and shutdowns are entered by hand; the lead time is still
+    converted to working days with the 5/7 ratio.
 
 **On the network**
 
