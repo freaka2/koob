@@ -4,6 +4,7 @@ import com.koob.domaine.modele.analyse.ParametresAnalyse;
 import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.domaine.modele.cube.ResultatCube;
 
 /** Cas d'usage : explorer les mouvements par axes d'analyse. */
@@ -24,6 +25,12 @@ public interface ConsulterCube {
 
     /** Mouvements qui composent une case : ceux qui passent les types, dates, filtres et exclusions de la requête. */
     PageMouvements mouvements(RequeteCube requete, ParametresAnalyse parametres, int debut, int limite);
+
+    /** Plus grand nombre de lignes rendues par une requête SQL libre. */
+    int LIMITE_SQL = 1000;
+
+    /** Requête SQL libre, en lecture seule, sur les tables publiées ; au plus {@link #LIMITE_SQL} lignes. */
+    ResultatRequete requeteLibre(String sql);
 
     EtatEntrepot etat();
 }

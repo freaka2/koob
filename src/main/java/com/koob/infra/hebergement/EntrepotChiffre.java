@@ -10,6 +10,7 @@ import com.koob.domaine.modele.cube.EtatEntrepot;
 import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
+import com.koob.domaine.modele.cube.ResultatRequete;
 import com.koob.infra.duckdb.EntrepotCubeDuckDb;
 import com.koob.infra.duckdb.StockageCube;
 import com.koob.infra.json.Chiffrement;
@@ -102,6 +103,11 @@ final class EntrepotChiffre implements StockageCube {
     @Override
     public PageMouvements mouvements(RequeteCube requete, int debut, int limite) {
         return base.mouvements(requete, debut, limite);
+    }
+
+    @Override
+    public ResultatRequete requeteLibre(String sql, int limite) {
+        return base.requeteLibre(sql, limite);
     }
 
     @Override
