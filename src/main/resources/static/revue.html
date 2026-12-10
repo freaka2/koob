@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Revue mensuelle des stocks</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --dormant: #8a5cf5; --alerte: #b7791f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 12px; } .outils .titre span { color: var(--accent); }
+.outils .aide { color: var(--doux); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 18mm 18mm 16mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 18mm; right: 18mm; bottom: 9mm; display: flex; justify-content: space-between; color: var(--doux); font-size: 8.5pt; border-top: 1px solid var(--trait); padding-top: 4px; }
+h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 8px; letter-spacing: -.5px; }
+h2 { font-size: 17pt; margin: 0 0 4px; }
+h2 + .chapeau { color: var(--doux); margin: 0 0 16px; }
+h3 { font-size: 11pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 20px 0 8px; }
+.num { font-variant-numeric: tabular-nums; }
+.couverture { display: flex; flex-direction: column; justify-content: space-between; }
+.couverture .marque { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20pt; }
+.couverture .marque img { width: 56px; height: 56px; }
+.couverture .marque span { color: var(--accent); }
+.couverture .centre { margin-top: 60mm; }
+.couverture .sous { font-size: 14pt; color: var(--doux); }
+.couverture dl { display: grid; grid-template-columns: 45mm 1fr; gap: 6px 12px; margin: 30mm 0 0; font-size: 12pt; }
+.couverture dt { color: var(--doux); }
+[contenteditable] { outline: none; border-bottom: 1px dashed var(--trait); min-width: 40mm; display: inline-block; }
+[contenteditable]:empty::before { content: attr(placeholder); color: var(--doux); }
+[contenteditable]:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.chiffres { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0 18px; }
+.chiffre { border: 1px solid var(--trait); border-radius: 10px; padding: 12px 14px; }
+.chiffre .l { color: var(--doux); font-size: 9.5pt; }
+.chiffre .v { font-size: 22pt; font-weight: 800; letter-spacing: -.5px; }
+.chiffre .d { color: var(--doux); font-size: 9pt; }
+.chiffre.rouge .v { color: var(--perte); } .chiffre.vert .v { color: var(--gain); } .chiffre.violet .v { color: var(--dormant); }
+.messages { margin: 0; padding: 0; list-style: none; }
+.messages li { padding: 8px 0 8px 26px; border-bottom: 1px solid var(--trait); position: relative; }
+.messages li::before { content: counter(m); counter-increment: m; position: absolute; left: 0; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 9pt; font-weight: 700; display: grid; place-items: center; }
+.messages { counter-reset: m; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); padding: 5px 6px; border-bottom: 1.5px solid var(--texte); }
+td { padding: 5px 6px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+th.d, td.d { text-align: right; }
+tr.total td { font-weight: 700; border-top: 1.5px solid var(--texte); }
+.matrice { display: grid; grid-template-columns: 14mm repeat(3, 1fr); gap: 4px; margin: 10px 0; font-size: 9pt; }
+.matrice .tete { display: grid; place-items: center; font-weight: 700; color: var(--doux); }
+.matrice .case { border-radius: 8px; padding: 8px; background: var(--fond); min-height: 24mm; }
+.matrice .case b { display: block; font-size: 11pt; }
+.matrice .case .s { color: var(--perte); font-weight: 700; }
+.matrice .case .p { color: var(--doux); font-size: 8.5pt; }
+.note-qualite { display: flex; gap: 16px; align-items: center; padding: 12px 14px; border-radius: 10px; border-left: 5px solid var(--q); background: var(--fond); }
+.note-qualite .score { font-size: 24pt; font-weight: 800; color: var(--q); }
+.FIABLE { --q: var(--gain); } .A_VERIFIER { --q: var(--alerte); } .INSUFFISANT { --q: var(--perte); }
+.encadre { padding: 10px 14px; border-radius: 10px; background: var(--accent-doux); margin: 12px 0; }
+.doux { color: var(--doux); }
+.vide { color: var(--doux); font-style: italic; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .outils { display: none; }
+  .page { margin: 0; box-shadow: none; break-after: page; }
+  .page:last-child { break-after: auto; }
+  [contenteditable] { border-bottom: 0; }
+  [contenteditable]:empty { display: none; }
+  tr, .chiffre, .matrice .case, .messages li { break-inside: avoid; }
+}
+@media screen and (max-width: 230mm) { .page { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; } }
+.chiffres.trois { grid-template-columns: repeat(3, 1fr); }
+.chiffre .d .hausse { color: var(--perte); } .chiffre .d .baisse { color: var(--gain); }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+table.mini th, table.mini td { padding: 3px 5px; font-size: 8.5pt; }
+@media screen and (max-width: 600px) { .deux, .chiffres.trois { grid-template-columns: 1fr; } .deux > * { min-width: 0; } }
+.transition td.change { background: var(--perte-doux); font-weight: 700; }
+.transition td.diag { color: var(--doux); }
+.echue { color: var(--perte); font-weight: 600; }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <span class="aide">Revue mensuelle des stocks, trois pages à imprimer · les champs soulignés se modifient</span>
+  <div class="droite"><a class="bouton" href="/pilotage.html#direction">Retour au pilotage</a>
+    <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
+</div>
+<div id="revue"><div class="chargement">Préparation de la revue…</div></div>
+
+<script src="/commun.js"></script>
+<script>
+const CLE_REVUE = "koob.revue";
+const STATUTS = { PROPOSEE: "Proposée", VALIDEE: "Validée", APPLIQUEE: "Appliquée", ABANDONNEE: "Abandonnée" };
+const LIGNES = 8;
+
+function champs() {
+  try { return JSON.parse(localStorage.getItem(CLE_REVUE)) || {}; } catch (_) { return {}; }
+}
+function editable(cle, defaut) {
+  const v = champs()[cle];
+  return `<span contenteditable="true" spellcheck="false" data-champ="${cle}" placeholder="${esc(defaut)}">${esc(v || "")}</span>`;
+}
+document.addEventListener("input", e => {
+  const c = e.target.closest?.("[data-champ]");
+  if (!c) return;
+  const tout = champs(); tout[c.dataset.champ] = c.textContent.trim();
+  document.querySelectorAll(`[data-champ="${c.dataset.champ}"]`).forEach(autre => { if (autre !== c) autre.textContent = c.textContent; });
+  try { localStorage.setItem(CLE_REVUE, JSON.stringify(tout)); } catch (_) {}
+});
+
+function page(contenu, numero) {
+  return `<section class="page">${contenu}
+    <div class="pied"><span><span>Revue mensuelle des stocks</span> · ${editable("site", "Site ou périmètre")}</span><span><span>koob · page</span> <span>${numero}</span></span></div></section>`;
+}
+const jour = iso => iso ? new Date(iso.length > 10 ? iso : iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
+const article = x => `<b>${esc(x.code)}</b> <span class="doux">${esc(x.site || "")}</span><br><span class="doux" data-sans-traduction>${esc(x.designation || "")}</span>`;
+
+/** Valeur et écart au point précédent ; « hausse » en rouge quand monter est une mauvaise nouvelle. */
+function chiffre(libelle, valeur, avant, format, mauvaiseHausse, classe = "", formatEcart = format) {
+  let d = "";
+  if (avant != null && valeur != null) {
+    const ecart = valeur - avant;
+    const sens = Math.abs(ecart) < 1e-9 ? "" : (ecart > 0) === mauvaiseHausse ? "hausse" : "baisse";
+    d = `<span class="${sens}" data-sans-traduction>${ecart > 0 ? "+" : ""}${formatEcart(ecart)}</span> <span>depuis l'import précédent</span>`;
+  }
+  return `<div class="chiffre ${classe}"><div class="l">${libelle}</div><div class="v num" data-sans-traduction>${valeur == null ? "—" : format(valeur)}</div><div class="d">${d}</div></div>`;
+}
+
+function construire(d) {
+  const { analyse: r, historique: h, evolution: e, proposition: p, fournisseurs: f, decisions, notes } = d;
+  const s = r.synthese, apres = h.at(-1), avant = h.length > 1 ? h.at(-2) : null;
+  const pts = v => v == null ? "—" : fmt1.format(v * 100) + " pt";
+  const echues = notes.filter(n => n.aRevoir && n.aRevoir <= aujourdhui());
+  const urgentes = p ? p.lignes.filter(l => l.urgente) : [];
+  const pages = [];
+
+  // ---- 1. Synthèse
+  const retenir = [];
+  if (avant) {
+    const ecart = apres.valeurStock - avant.valeurStock;
+    retenir.push(`<span>La valeur du stock</span> <b>${ecart > 0 ? "augmente de" : "baisse de"}</b> <b class="num">${euros(Math.abs(ecart))}</b>
+      <span>depuis l'import précédent, pour un surstock de</span> <b class="num">${euros(apres.surstockValeur)}</b>.`);
+  } else {
+    retenir.push(`<span>Premier import suivi : la prochaine revue comparera chaque indicateur à celui-ci.</span>`);
+  }
+  if (e?.disponible) {
+    retenir.push(`<b>${fmt0.format(e.compteurs.nbChangementsClasse)}</b> <span>références changent de classe,</span>
+      <b>${fmt0.format(e.compteurs.nbDerives)}</b> <span>voient leur consommation dériver de plus de 30 %, et</span>
+      <b>${fmt0.format(e.compteurs.nbNouveauxDormants)}</b> <span>deviennent dormantes.</span>`);
+  }
+  if (p) retenir.push(`<b>${fmt0.format(p.lignes.length)}</b> <span>commandes à passer, dont</span> <b>${fmt0.format(urgentes.length)}</b>
+    <span>urgentes, pour</span> <b class="num">${euros(p.valeurTotale)}</b>.`);
+  if (f?.receptionsChargees) retenir.push(`<b>${fmt0.format(f.nbACorriger)}</b> <span>délais fournisseurs à corriger dans l'ERP ; les écarts coûtent</span>
+    <b class="num">${euros(f.impactSecuriteValeur)}</b> <span>de stock de sécurité.</span>`);
+  if (echues.length) retenir.push(echues.length === 1 ? `<span>Une note sur un article est à revoir.</span>`
+    : `<b>${fmt0.format(echues.length)}</b> <span>notes sur des articles sont à revoir.</span>`);
+  pages.push(page(`<h2>Revue mensuelle des stocks</h2>
+    <p class="chapeau"><span>Données du</span> <span class="num">${jour(s.du)}</span> <span>au</span> <span class="num">${jour(s.au)}</span>
+      · <span>édition du</span> <span class="num">${jour(aujourdhui())}</span> · ${editable("auteur", "Auteur de la revue")}</p>
+    <div class="chiffres trois">
+      ${chiffre("Valeur du stock", apres?.valeurStock ?? s.valeurStockActuel, avant?.valeurStock, euros, true)}
+      ${chiffre("Surstock", apres?.surstockValeur ?? s.surstockValeur, avant?.surstockValeur, euros, true, "rouge")}
+      ${chiffre("Stock dormant", apres?.stockDormantValeur ?? s.stockDormantValeur, avant?.stockDormantValeur, euros, true, "violet")}
+      ${chiffre("Service obtenu", apres?.tauxServiceObserve, avant?.tauxServiceObserve, v => pct.format(v), false, "", pts)}
+      ${chiffre("Gain annuel possible", apres?.gainAnnuel ?? s.gainAnnuel, avant?.gainAnnuel, euros, false, "vert")}
+      ${chiffre("Note de qualité des données", apres?.scoreQualite, avant?.scoreQualite, v => fmt0.format(v) + " %", false, "", v => fmt0.format(v) + " pt")}
+    </div>
+    <h3>Ce qu'il faut retenir</h3>
+    <ol class="messages">${retenir.map(m => `<li>${m}</li>`).join("")}</ol>
+    <h3>Commentaire</h3>
+    <p>${editable("commentaire", "Points abordés, décisions prises en revue…")}</p>`, 1));
+
+  // ---- 2. Ce qui a changé
+  const liste = (titre, lignes, colonnes, vide = "Aucune.") => `<h3>${titre}</h3>${lignes.length ? `<table class="mini"><thead><tr><th>Article</th>${colonnes.map(c => `<th class="d">${c[0]}</th>`).join("")}</tr></thead><tbody>
+    ${lignes.slice(0, LIGNES).map(x => `<tr><td>${article(x)}</td>${colonnes.map(c => `<td class="d num">${c[1](x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`
+    : `<p class="vide">${vide}</p>`}`;
+  const classe = x => x ? `${esc(x.classeAbc)}${esc(x.classeXyz)}` : "—";
+  const variation = v => v == null ? "—" : (v > 0 ? "+" : "") + fmt0.format(v * 100) + " %";
+  pages.push(page(`<h2>Ce qui a changé depuis l'import précédent</h2>
+    ${!e?.disponible ? `<p class="vide">La comparaison article par article demande deux imports enregistrés avec cette version :
+      elle apparaîtra à la prochaine revue.</p>` : `<p class="chapeau"><span>${fmt0.format(e.nbArticlesCommuns)}</span> <span>références comparées, classées avec les réglages par défaut.</span></p>
+    <div class="deux">${liste("Changent de classe", e.changementsClasse, [["Segment", x => `<span data-sans-traduction>${classe(x.avant)} → ${classe(x.apres)}</span>`], ["Conso / an", x => euros(x.apres.valeurConsommation)]])}
+      ${liste("Consommation en dérive", e.derives, [["Variation", x => variation(x.variationConsommation)], ["Conso / an", x => euros(x.apres.valeurConsommation)]])}</div>
+    <div class="deux">${liste("Nouveaux dormants", e.nouveauxDormants, [["Stock", x => euros(x.apres.valeurStock)]], "Aucun.")}
+      ${liste("Nouvelles références", e.apparus, [["Conso / an", x => euros(x.apres.valeurConsommation)]])}</div>`}`, 2));
+
+  // ---- 3. À traiter ce mois
+  const surstock = [...r.articles].sort((a, b) => b.gains.surstockValeur - a.gains.surstockValeur).filter(a => a.gains.surstockValeur > 0);
+  const actives = decisions.filter(x => x.statut !== "ABANDONNEE" && x.statut !== "APPLIQUEE");
+  pages.push(page(`<h2>À traiter ce mois</h2>
+    <div class="deux">
+      <div>${liste("Commandes urgentes", urgentes, [["Quantité", x => qte(x.quantite)], ["Valeur", x => euros(x.valeur)]])}</div>
+      <div>${liste("Plus gros surstocks", surstock, [["Surstock", x => euros(x.gains.surstockValeur)]])}</div>
+    </div>
+    <div class="deux">
+      <div><h3>Fournisseurs à recadrer</h3>${f?.fournisseurs?.length ? `<table class="mini"><thead><tr><th>Fournisseur</th><th class="d">À l'heure</th><th class="d">Écart au délai ERP</th></tr></thead><tbody>
+        ${f.fournisseurs.slice(0, 5).map(x => `<tr><td data-sans-traduction>${esc(x.mesure.fournisseur)}</td><td class="d num">${x.mesure.tauxALHeure == null ? "—" : pct.format(x.mesure.tauxALHeure)}</td>
+          <td class="d num">${x.ecartMoyenJours == null ? "—" : (x.ecartMoyenJours > 0 ? "+" : "") + fmt1.format(x.ecartMoyenJours) + " j"}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vide">Aucune réception chargée.</p>`}</div>
+      <div><h3>Notes à revoir</h3>${echues.length ? `<table class="mini"><thead><tr><th>Article</th><th>Note</th><th class="d">À revoir le</th></tr></thead><tbody>
+        ${echues.slice(0, LIGNES).map(n => `<tr><td><b>${esc(n.code)}</b> <span class="doux">${esc(n.site)}</span></td><td data-sans-traduction>${esc(n.texte)}</td><td class="d num echue">${jour(n.aRevoir)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vide">Aucune note à revoir.</p>`}</div>
+    </div>
+    <h3>Décisions en cours</h3>${actives.length ? `<table class="mini"><thead><tr><th>Décision</th><th>Statut</th><th class="d">Réf.</th><th class="d">Gain / an attendu</th></tr></thead><tbody>
+      ${actives.slice(0, LIGNES).map(x => `<tr><td data-sans-traduction><b>${esc(x.titre)}</b></td><td>${STATUTS[x.statut] || esc(x.statut)}</td><td class="d num">${x.attendu.nbArticles}</td><td class="d num">${euros(x.attendu.gainAnnuel)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="vide">Aucune décision en cours.</p>`}`, 3));
+
+  $("revue").innerHTML = pages.join("");
+}
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) {
+      $("revue").innerHTML = `<div class="chargement">Aucune donnée chargée. <a href="/import.html">Importer des données</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a>.</div>`;
+      return;
+    }
+    const p = await parametresCourants();
+    const poster = url => envoyer(url, "POST", url.includes("commandes") ? { parametres: p } : p);
+    const [analyse, historique, evolution, proposition, fournisseurs, decisions, notes] = await Promise.all([
+      poster("/api/analyse"), api("/api/historique").catch(() => []), api("/api/historique/evolution").catch(() => null),
+      poster("/api/commandes/proposition").catch(() => null), poster("/api/fournisseurs/fiabilite").catch(() => null),
+      api("/api/decisions").catch(() => []), api("/api/notes").catch(() => [])]);
+    construire({ analyse, historique, evolution, proposition, fournisseurs, decisions, notes });
+  } catch (e) {
+    $("revue").innerHTML = `<div class="chargement erreur"><span>Revue impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
+  }
+}
+$("imprimer").onclick = () => window.print();
+demarrer();
+</script>
+</body>
+</html>

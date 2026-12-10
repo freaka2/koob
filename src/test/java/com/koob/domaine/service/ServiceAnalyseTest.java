@@ -76,6 +76,35 @@ class ServiceAnalyseTest {
     }
 
     @Test
+    void le_dernier_calcul_sert_tant_que_donnees_et_parametres_sont_les_memes() {
+        article("A1", "10", "100", 10);
+        consommationReguliere("A1", 5);
+        entrepot.remplacer(articles, mouvements);
+        ParametresAnalyse p = parametres(MailleTemps.SEMAINE, Map.of());
+
+        // Sans repère de contenu, chaque appel recalcule.
+        service.analyser(p);
+        service.analyser(p);
+        assertThat(entrepot.parcours).isEqualTo(2);
+
+        entrepot.version = "v1";
+        receptions.version = "r1";
+        ResultatAnalyse premier = service.analyser(p);
+        assertThat(service.analyser(parametres(MailleTemps.SEMAINE, Map.of()))).isSameAs(premier);
+        assertThat(entrepot.parcours).isEqualTo(3);
+
+        // D'autres paramètres, de nouvelles données ou de nouvelles réceptions : nouveau calcul.
+        assertThat(service.analyser(parametres(MailleTemps.MOIS, Map.of()))).isNotSameAs(premier);
+        entrepot.version = "v2";
+        ResultatAnalyse apresImport = service.analyser(p);
+        assertThat(apresImport).isNotSameAs(premier);
+        receptions.version = "r2";
+        assertThat(service.analyser(p)).isNotSameAs(apresImport);
+        // Les mouvements ne sont relus que lorsque l'entrepôt change, pas pour d'autres paramètres ou réceptions.
+        assertThat(entrepot.parcours).isEqualTo(4);
+    }
+
+    @Test
     void classe_en_abc_sur_la_part_cumulee_de_la_valeur_consommee() {
         // Valeurs consommées : A1 = 700, B1 = 200, C1 = 60, C2 = 40 (total 1 000).
         article("A1", "7", null, null);

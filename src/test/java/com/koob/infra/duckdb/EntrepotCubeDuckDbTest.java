@@ -114,6 +114,27 @@ class EntrepotCubeDuckDbTest {
     }
 
     @Test
+    void sa_version_change_a_chaque_ecriture_validee_et_n_appartient_qu_a_lui() throws Exception {
+        String initiale = entrepot.version();
+        try (EntrepotCubeDuckDb autre = new EntrepotCubeDuckDb("jdbc:duckdb:")) {
+            assertThat(autre.version()).as("deux espaces n'ont jamais la même version").isNotEqualTo(initiale);
+        }
+        assertThat(entrepot.version()).as("une lecture ne change rien").isEqualTo(initiale);
+
+        entrepot.remplacer(List.of());
+        String apresReceptions = entrepot.version();
+        entrepot.remplacerCommandesOuvertes(List.of());
+        String apresCommandes = entrepot.version();
+        Iterable<MouvementStock> interrompu = () -> Stream.<MouvementStock>generate(() -> {
+            throw new ExtractionInvalideException("Fichier tronqué");
+        }).iterator();
+        assertThatThrownBy(() -> entrepot.remplacer(List.of(article("Z", "X", "1")), interrompu));
+
+        assertThat(List.of(initiale, apresReceptions, apresCommandes)).doesNotHaveDuplicates();
+        assertThat(entrepot.version()).as("un import annulé laisse la version").isEqualTo(apresCommandes);
+    }
+
+    @Test
     void un_fichier_illisible_en_cours_de_lecture_laisse_le_contenu_precedent() {
         Iterable<MouvementStock> interrompu = () -> Stream.iterate(0, i -> i + 1)
                 .map(i -> {

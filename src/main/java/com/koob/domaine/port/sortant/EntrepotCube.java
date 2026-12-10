@@ -43,6 +43,15 @@ public interface EntrepotCube {
 
     EtatEntrepot etat();
 
+    /**
+     * Repère du contenu : change à chaque écriture et ne se répète pas d'un entrepôt à l'autre (deux espaces
+     * hébergés n'ont jamais le même). Deux lectures qui obtiennent la même version voient les mêmes données ; les
+     * calculs coûteux s'en servent pour réutiliser un résultat. {@code null} : contenu sans repère, rien n'est réutilisé.
+     */
+    default String version() {
+        return null;
+    }
+
     List<Article> articles();
 
     /** Flux journaliers de tous les articles, triés par article (code, site) puis par date. */

@@ -66,6 +66,10 @@ rien ne quitte le poste.
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
   gains réalisés), scénarios de réglages comparés et **arbitrage taux de service / stock** (courbe par classe ABC du
   stock de sécurité qu'exige chaque taux, coût d'un point de service, taux cible à essayer sur le tableau de bord).
+- `/revue.html` : **revue mensuelle des stocks**, trois pages A4 à imprimer ou enregistrer en PDF (indicateurs et
+  écart à l'import précédent, ce qu'il faut retenir, changements de classe, dérives et nouveaux dormants, commandes
+  urgentes, surstocks, fournisseurs à recadrer, notes à revoir, décisions en cours) ; site, auteur et commentaire
+  se saisissent sur la page et restent dans le navigateur.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -109,6 +113,40 @@ node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwr
   `v0.1.0` dans *Choose a tag*, *Publish release*), ou pousser une étiquette (`git tag v0.1.0 && git push origin
   v0.1.0`) : le JAR est construit, testé et joint à la Release, prêt à télécharger.
 - **Dependabot** : mises à jour hebdomadaires des dépendances Maven, de l'image et des actions.
+
+### Tenue sur gros volumes
+
+`node src/test/perf/volumes.mjs` (après `./mvnw -B package -DskipTests`) génère une extraction SAP réaliste
+(1 million de mouvements sur deux ans, 10 000 références sur deux divisions, soit 15 874 articles-sites, et
+60 000 réceptions), la charge dans une instance neuve limitée à 2 Go de mémoire (`-Xmx2g`), puis chronomètre chaque
+écran. `KOOB_MOUVEMENTS`, `KOOB_ARTICLES`, `KOOB_XMX` changent la taille du jeu ou la mémoire, `KOOB_JFR` enregistre
+un profil Java Flight Recorder. Mesures sur 4 cœurs, avant et après les corrections de décembre 2026 :
+
+| Étape | Avant | Après |
+|---|---:|---:|
+| Import articles + mouvements (analyse et note de qualité comprises) | 29 s | 8,4 s |
+| Import des réceptions | 7,5 s | 5,4 s |
+| Analyse avec d'autres paramètres (« Et si… ? ») | 6,2 s | 2,0 s |
+| Proposition de commandes, fiabilité fournisseurs, arbitrage, réseau | 5,7 à 6,6 s chacun | 0,1 à 0,2 s |
+| Prévision | 6,3 s | 0,3 s |
+| Cube par article, site et classe ABC | 6,0 s | 1,4 s |
+| Page tableau de bord / pilotage manager / revue mensuelle | 9,4 / 11,3 / 10,3 s | 2,9 / 1,1 / 1,7 s |
+| Mémoire résidente maximale de la JVM | 1,9 Go | 1,7 Go |
+
+Ce qui ralentissait, et ce qui a changé :
+
+- **Chaque écran refaisait l'analyse complète.** Le dernier calcul est gardé tant que les données et les paramètres
+  ne changent pas : l'entrepôt porte une version, tirée au hasard à l'ouverture et à chaque écriture, propre à
+  chaque espace hébergé (un espace ne réutilise jamais le calcul d'un autre). Les mouvements lus sont gardés de même
+  tant que l'entrepôt ne change pas : un « Et si… ? » ne relit plus la base. Les deux sont tenus par référence
+  souple, que la JVM peut libérer si la mémoire manque.
+- **Le calendrier était refait article par article.** Jours ouvrés et mailles (semaines, mois) de la période sont
+  calculés une fois par analyse ; la consommation de chaque jour est un tableau, et le stock jour par jour se lit en
+  parcourant les flux plutôt qu'en cherchant chaque jour. Résultats identiques au chiffre près.
+- **Les articles s'inséraient ligne à ligne** (lot JDBC, que DuckDB exécute ligne par ligne) : ils passent
+  désormais, comme les mouvements, par l'appender colonnaire de DuckDB.
+- Au passage, le total du classement ABC est sommé dans l'ordre du classement : le dernier chiffre des parts
+  cumulées variait d'une exécution à l'autre.
 
 ## Version hébergée
 

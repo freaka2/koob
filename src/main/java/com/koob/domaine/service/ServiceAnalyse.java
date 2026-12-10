@@ -22,6 +22,7 @@ import com.koob.domaine.modele.appro.ReceptionAchat;
 import com.koob.domaine.port.sortant.DepotReceptions;
 import com.koob.domaine.port.sortant.EntrepotCube;
 
+import java.lang.ref.SoftReference;
 import java.util.ArrayDeque;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,6 +53,31 @@ public final class ServiceAnalyse implements AnalyserStocks {
 
     private final EntrepotCube entrepot;
     private final DepotReceptions receptions;
+
+    /**
+     * Dernier calcul, réutilisé tant que les données (versions de l'entrepôt et des réceptions) et les paramètres
+     * n'ont pas changé : chaque écran (proposition, fournisseurs, prévision, cube par classe...) part de la même
+     * analyse, qui prend plusieurs secondes sur un million de mouvements. Référence souple : la mémoire reste
+     * récupérable si elle vient à manquer.
+     */
+    private Memoire memoire;
+    private final Object verrou = new Object();
+
+    private record Cle(String entrepot, String receptions, ParametresAnalyse parametres) {
+    }
+
+    private record Memoire(Cle cle, SoftReference<Calcul> calcul) {
+    }
+
+    /**
+     * Articles et flux journaliers lus dans l'entrepôt : ne dépendent que des données, pas des paramètres. Gardés
+     * pour la version lue, ils évitent de relire un million de mouvements à chaque « Et si… ? ».
+     */
+    private record Lecture(String version, List<Article> articles, Map<CleArticle, List<FluxJournalier>> flux,
+                           LocalDate premierJour, LocalDate dernierJour) {
+    }
+
+    private SoftReference<Lecture> derniereLecture = new SoftReference<>(null);
 
     public ServiceAnalyse(EntrepotCube entrepot) {
         this(entrepot, DepotReceptions.VIDE);
@@ -121,14 +147,13 @@ public final class ServiceAnalyse implements AnalyserStocks {
         }
         double somme = 0, demandee = 0, servie = 0;
         int jours = 0, ruptures = 0, commandes = 0;
-        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            long jour = d.toEpochDay();
+        for (long jour = du.toEpochDay(), fin = au.toEpochDay(); jour <= fin; jour++) {
             while (!enCours.isEmpty() && enCours.peekFirst()[0] <= jour) {
                 double[] reception = enCours.pollFirst();
                 stock += reception[1];
                 enCommande -= reception[1];
             }
-            double conso = Math.max(0, h.consoParJour.getOrDefault(d, 0.0));
+            double conso = Math.max(0, h.consommation(jour));
             double sert = Math.min(conso, Math.max(0, stock));
             demandee += conso;
             servie += sert;
@@ -144,6 +169,7 @@ public final class ServiceAnalyse implements AnalyserStocks {
             somme += stock;
             jours++;
             if (avecPoints) {
+                LocalDate d = LocalDate.ofEpochDay(jour);
                 points.add(new CourbeStock.Point(d, Math.max(0, h.niveau(d)), stock));
             }
         }
@@ -156,11 +182,33 @@ public final class ServiceAnalyse implements AnalyserStocks {
     }
 
     Calcul calculer(ParametresAnalyse p) {
-        return calculer(p, VueDonnees.IDENTITE);
+        String versionEntrepot = entrepot.version();
+        String versionReceptions = receptions.version();
+        if (versionEntrepot == null || versionReceptions == null) {
+            return calculer(p, VueDonnees.IDENTITE);
+        }
+        // Versions lues avant le calcul : si les données changent pendant, le résultat porte l'ancienne version et
+        // l'appel suivant recalcule. Le verrou évite que des écrans ouverts ensemble lancent chacun le même calcul.
+        Cle cle = new Cle(versionEntrepot, versionReceptions, p);
+        synchronized (verrou) {
+            Calcul deja = memoire != null && memoire.cle().equals(cle) ? memoire.calcul().get() : null;
+            if (deja != null) {
+                return deja;
+            }
+            Calcul calcul = calculer(p, VueDonnees.IDENTITE);
+            memoire = new Memoire(cle, new SoftReference<>(calcul));
+            return calcul;
+        }
     }
 
-    /** Analyse sur les données vues à travers une transformation (projection de volumes, regroupement de sites...). */
-    Calcul calculer(ParametresAnalyse p, VueDonnees vue) {
+    private Lecture lire() {
+        String version = entrepot.version();
+        synchronized (verrou) {
+            Lecture deja = derniereLecture.get();
+            if (version != null && deja != null && version.equals(deja.version())) {
+                return deja;
+            }
+        }
         List<Article> articles = entrepot.articles();
         if (articles.isEmpty()) {
             throw new IllegalArgumentException("Aucune donnée : importez une extraction avant de lancer l'analyse");
@@ -179,6 +227,22 @@ public final class ServiceAnalyse implements AnalyserStocks {
         if (bornes[0] == null) {
             throw new IllegalArgumentException("Aucun mouvement : importez une extraction avant de lancer l'analyse");
         }
+        flux.replaceAll((cle, liste) -> List.copyOf(liste));
+        Lecture lecture = new Lecture(version, List.copyOf(articles), Map.copyOf(flux), bornes[0], bornes[1]);
+        if (version != null) {
+            synchronized (verrou) {
+                derniereLecture = new SoftReference<>(lecture);
+            }
+        }
+        return lecture;
+    }
+
+    /** Analyse sur les données vues à travers une transformation (projection de volumes, regroupement de sites...). */
+    Calcul calculer(ParametresAnalyse p, VueDonnees vue) {
+        Lecture lecture = lire();
+        List<Article> articles = lecture.articles();
+        Map<CleArticle, List<FluxJournalier>> flux = lecture.flux();
+        LocalDate[] bornes = {lecture.premierJour(), lecture.dernierJour()};
         LocalDate du = p.du() != null ? p.du() : bornes[0];
         LocalDate au = p.au() != null ? p.au() : bornes[1];
         JoursOuvres calendrier = JoursOuvres.de(p.calendrier());
@@ -187,11 +251,11 @@ public final class ServiceAnalyse implements AnalyserStocks {
             throw new IllegalArgumentException("La période analysée ne contient aucun jour ouvré");
         }
 
+        Periode periode = new Periode(du, au, calendrier);
         VueDonnees.Donnees donnees = vue.appliquer(articles, flux);
         Map<CleArticle, List<FluxJournalier>> fluxVus = donnees.flux();
         List<HistoriqueArticle> historiques = donnees.articles().stream()
-                .map(a -> new HistoriqueArticle(a, fluxVus.getOrDefault(a.cle(), List.of()), du, au, p.maille(),
-                        calendrier))
+                .map(a -> new HistoriqueArticle(a, fluxVus.getOrDefault(a.cle(), List.of()), periode, p.maille()))
                 .toList();
 
         // Classement ABC : tri décroissant sur le critère, classe selon la part cumulée article inclus
@@ -205,7 +269,9 @@ public final class ServiceAnalyse implements AnalyserStocks {
         List<HistoriqueArticle> tries = new ArrayList<>(historiques);
         tries.sort(Comparator.comparing((HistoriqueArticle h) -> critere.get(h)).reversed()
                 .thenComparing(h -> h.article.code()).thenComparing(h -> h.article.site()));
-        double total = critere.values().stream().mapToDouble(Double::doubleValue).sum();
+        // Somme dans l'ordre du classement : celui d'une IdentityHashMap change d'une exécution à l'autre, et avec
+        // lui le dernier chiffre des parts cumulées.
+        double total = tries.stream().mapToDouble(critere::get).sum();
         Map<HistoriqueArticle, String> abc = new IdentityHashMap<>();
         Map<HistoriqueArticle, Double> partCumulee = new IdentityHashMap<>();
         List<PointPareto> pareto = new ArrayList<>();

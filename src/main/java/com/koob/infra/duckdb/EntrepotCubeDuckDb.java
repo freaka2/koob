@@ -21,6 +21,7 @@ import com.koob.domaine.modele.appro.ReceptionAchat;
 import org.duckdb.DuckDBAppender;
 import org.duckdb.DuckDBConnection;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -29,7 +30,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -49,7 +49,6 @@ import java.util.stream.Collectors;
  */
 public final class EntrepotCubeDuckDb implements StockageCube {
 
-    private static final int TAILLE_LOT = 10_000;
     private static final String COLONNES_ARTICLE =
             "code, site, designation, unite, famille, prix_unitaire, stock_actuel, delai_jours, stock_securite, taille_lot, "
                     + "qte_palette, volume_unitaire, minimum_commande, multiple_commande";
@@ -73,6 +72,8 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             List.of(Dimension.CLASSE_ABC, Dimension.CLASSE_XYZ, Dimension.SEGMENT, Dimension.ETAT_STOCK);
 
     private final Connection connexion;
+    /** Tirée au hasard à l'ouverture puis à chaque écriture validée : propre à cet entrepôt. */
+    private volatile String version = nouvelleVersion();
 
     public EntrepotCubeDuckDb(String urlJdbc) {
         this(urlJdbc, null);
@@ -169,34 +170,32 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                 st.execute("DELETE FROM fait_mouvement");
                 st.execute("DELETE FROM dim_article");
             }
-            try (PreparedStatement ps = connexion.prepareStatement(
-                    "INSERT INTO dim_article (" + COLONNES_ARTICLE + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                int n = 0;
+            // Appender, comme pour les mouvements : un INSERT préparé exécuté par lot reste ligne à ligne dans DuckDB
+            // (une demi-minute pour 15 000 articles). Les colonnes suivent l'ordre de la table (COLONNES_ARTICLE).
+            try (DuckDBAppender appender = connexion.unwrap(DuckDBConnection.class)
+                    .createAppender(DuckDBConnection.DEFAULT_SCHEMA, "dim_article")) {
                 for (Article a : articles) {
-                    ps.setString(1, a.code());
-                    ps.setString(2, a.site());
-                    ps.setString(3, a.designation());
-                    ps.setString(4, a.unite());
-                    ps.setString(5, a.famille());
-                    ps.setBigDecimal(6, a.prixUnitaire());
-                    ps.setBigDecimal(7, a.stockActuel());
+                    appender.beginRow();
+                    appender.append(a.code());
+                    appender.append(a.site());
+                    texteOuNull(appender, a.designation());
+                    texteOuNull(appender, a.unite());
+                    texteOuNull(appender, a.famille());
+                    decimalOuNull(appender, a.prixUnitaire(), 6);
+                    decimalOuNull(appender, a.stockActuel(), 3);
                     if (a.delaiJours() == null) {
-                        ps.setNull(8, Types.INTEGER);
+                        appender.appendNull();
                     } else {
-                        ps.setInt(8, a.delaiJours());
+                        appender.append(a.delaiJours());
                     }
-                    ps.setBigDecimal(9, a.stockSecurite());
-                    ps.setBigDecimal(10, a.tailleLot());
-                    ps.setBigDecimal(11, a.quantiteParPalette());
-                    ps.setBigDecimal(12, a.volumeUnitaire());
-                    ps.setBigDecimal(13, a.minimumCommande());
-                    ps.setBigDecimal(14, a.multipleCommande());
-                    ps.addBatch();
-                    if (++n % TAILLE_LOT == 0) {
-                        ps.executeBatch();
-                    }
+                    decimalOuNull(appender, a.stockSecurite(), 3);
+                    decimalOuNull(appender, a.tailleLot(), 3);
+                    decimalOuNull(appender, a.quantiteParPalette(), 3);
+                    decimalOuNull(appender, a.volumeUnitaire(), 6);
+                    decimalOuNull(appender, a.minimumCommande(), 3);
+                    decimalOuNull(appender, a.multipleCommande(), 3);
+                    appender.endRow();
                 }
-                ps.executeBatch();
             }
             // L'appender DuckDB écrit par blocs colonnaires : des centaines de milliers de lignes par seconde,
             // là où un INSERT par ligne plafonne à quelques milliers.
@@ -216,6 +215,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                 }
             }
             connexion.commit();
+            version = nouvelleVersion();
         } catch (SQLException e) {
             annuler();
             String message = String.valueOf(e.getMessage());
@@ -501,6 +501,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                 }
             }
             connexion.commit();
+            version = nouvelleVersion();
         } catch (SQLException e) {
             annuler();
             throw new IllegalStateException("Chargement des réceptions impossible", e);
@@ -554,6 +555,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                 }
             }
             connexion.commit();
+            version = nouvelleVersion();
         } catch (SQLException e) {
             annuler();
             throw new IllegalStateException("Chargement des commandes ouvertes impossible", e);
@@ -612,6 +614,15 @@ public final class EntrepotCubeDuckDb implements StockageCube {
         });
     }
 
+    @Override
+    public String version() {
+        return version;
+    }
+
+    private static String nouvelleVersion() {
+        return java.util.UUID.randomUUID().toString();
+    }
+
     private static String litteral(String texte) {
         return "'" + texte.replace("'", "''") + "'";
     }
@@ -621,6 +632,14 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             appender.appendNull();
         } else {
             appender.append(valeur);
+        }
+    }
+
+    private static void decimalOuNull(DuckDBAppender appender, BigDecimal valeur, int echelle) throws SQLException {
+        if (valeur == null) {
+            appender.appendNull();
+        } else {
+            appender.append(valeur.setScale(echelle, RoundingMode.HALF_UP));
         }
     }
 

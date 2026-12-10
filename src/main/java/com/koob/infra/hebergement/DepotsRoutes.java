@@ -50,6 +50,7 @@ public final class DepotsRoutes {
         @Override public PageMouvements mouvements(RequeteCube requete, int debut, int limite) { return c().mouvements(requete, debut, limite); }
         @Override public ResultatRequete requeteLibre(String sql, int limite) { return c().requeteLibre(sql, limite); }
         @Override public EtatEntrepot etat() { return c().etat(); }
+        @Override public String version() { return c().version(); }
         @Override public List<Article> articles() { return c().articles(); }
         @Override public void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) { c().parcourirFluxJournaliers(consommateur); }
         @Override public Map<CleArticle, String> magasinsDeConsommation() { return c().magasinsDeConsommation(); }
