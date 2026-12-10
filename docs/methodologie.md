@@ -161,6 +161,18 @@ SS = z × √(L × σ jour² + d² × σL²)          (délai aléatoire, avec r
 
 α est celui choisi pour l'article s'il y en a un, sinon celui de la politique de son segment.
 
+**Demande irrégulière** (option activée par défaut) : pour un article signalé « demande irrégulière » (§2), koob
+calcule aussi la demande réellement observée sur chaque fenêtre de `délai calendaire` jours consécutifs de la
+période (fenêtres glissantes, au moins 30) et retient
+
+```
+SS empirique = quantile α de ces demandes − leur moyenne  (+ part due à l'irrégularité du fournisseur)
+SS = max(SS normal, SS empirique)
+```
+
+C'est un bootstrap sur l'historique : aucune hypothèse de loi, mais les pics doivent avoir été observés dans la
+période. La protection ne baisse jamais par rapport à la loi normale.
+
 Si des réceptions de commandes d'achat sont chargées et que l'option « aléa fournisseur » est active, le délai L est
 le **délai moyen observé** de l'article (au moins 3 livraisons) et σL l'écart-type de ces délais, en jours ouvrés.
 La part `z × (σ total − σ demande seule)` est affichée comme stock de sécurité imposé par l'irrégularité du
@@ -379,8 +391,9 @@ solides et où ils demandent un regard d'expert.
 2. **Loi normale et jours indépendants.** Le stock de sécurité suppose une demande normale et des jours
    indépendants (`σ jour = σ maille / √(jours par maille)`). C'est raisonnable pour les articles X et la plupart
    des Y. Pour les demandes intermittentes ou erratiques (signalées « demande irrégulière »), la loi normale
-   sous-estime en général le risque. Des méthodes dédiées (Croston, SBA, lois de Poisson composées, bootstrap)
-   **ne sont pas implémentées** ; la simulation (§4) permet de repérer les articles concernés.
+   sous-estime en général le risque : pour eux, le stock de sécurité est au moins le quantile empirique de la demande
+   observée sur un délai (§3). Les prévisions dédiées (Croston, SBA, lois de Poisson composées) **ne sont pas
+   implémentées** ; la simulation (§4) permet de vérifier le service obtenu.
 3. **Pas de saisonnalité ni de tendance** dans le calcul de la cible : une saisonnalité marquée gonfle `σ` (et donc
    le stock de sécurité) au lieu d'être anticipée.
 

@@ -158,6 +158,18 @@ SS = z × √(L × σ day² + d² × σL²)           (random lead time, with re
 
 α is the one chosen for the item if there is one, otherwise the one of its segment's policy.
 
+**Irregular demand** (option on by default): for an item flagged “irregular demand” (§2), koob also computes the
+demand actually observed over each window of `calendar lead time` consecutive days in the period (rolling windows, at
+least 30) and keeps
+
+```
+empirical SS = α quantile of these demands − their mean  (+ part due to supplier irregularity)
+SS = max(normal SS, empirical SS)
+```
+
+This is a bootstrap on the history: no distribution assumption, but peaks must have been observed in the period.
+Protection never drops below the normal distribution's.
+
 If purchase order receipts are loaded and the “supplier variability” option is on, the lead time L is the item's
 **average observed lead time** (at least 3 deliveries) and σL the standard deviation of those lead times, in working
 days. The part `z × (σ total − σ demand only)` is shown as the safety stock required by the supplier's
@@ -369,9 +381,10 @@ where they need an expert's eye.
    the future looks like the analysed period. For growing volumes, use a projection scenario.
 2. **Normal distribution and independent days.** The safety stock assumes normal demand and independent days
    (`σ day = σ bucket / √(days per bucket)`). This is reasonable for X items and most Y items. For intermittent or
-   erratic demand (flagged “irregular demand”), the normal distribution usually underestimates the risk. Dedicated
-   methods (Croston, SBA, compound Poisson distributions, bootstrap) **are not implemented**; the simulation (§4)
-   helps spot the items concerned.
+   erratic demand (flagged “irregular demand”), the normal distribution usually underestimates the risk: for these
+   items, the safety stock is at least the empirical quantile of the demand observed over a lead time
+   (§3). Dedicated forecasts (Croston, SBA, compound Poisson distributions) **are not implemented**; the simulation
+   (§4) checks the service obtained.
 3. **No seasonality or trend** in the target calculation: strong seasonality inflates `σ` (and hence the safety
    stock) instead of being anticipated.
 

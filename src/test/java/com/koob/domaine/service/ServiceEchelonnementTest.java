@@ -170,7 +170,7 @@ class ServiceEchelonnementTest {
     @Test
     void une_quantite_reduite_respecte_le_minimum_et_le_multiple_de_commande() {
         var contraintes = new AnalyseArticle.Intermediaires(130, 10, 6, 0, 0, 14, false, 10, 1.645, null, 0, 50, 1.0,
-                120.0, 36.0);
+                120.0, 36.0, null);
         assertThat(ServiceEchelonnement.contraindre(0, contraintes)).isZero();             // annulée : reste annulée
         assertThat(ServiceEchelonnement.contraindre(40, contraintes)).isEqualTo(144);      // 120 → 4 × 36
         assertThat(ServiceEchelonnement.contraindre(150, contraintes)).isEqualTo(180);     // 5 × 36

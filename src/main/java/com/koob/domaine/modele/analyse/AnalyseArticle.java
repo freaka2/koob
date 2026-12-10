@@ -63,11 +63,15 @@ public record AnalyseArticle(String code, String site, String designation, Strin
      * @param intervalleMoyenDemande ADI : mailles / mailles avec consommation
      * @param minimumCommande      minimum de commande du fournisseur appliqué au lot ; nul s'il n'y en a pas
      * @param multipleCommande     multiple de commande auquel le lot est arrondi ; nul s'il n'y en a pas
+     * @param securiteEmpirique    pour une demande irrégulière : quantile α − moyenne de la demande observée sur un
+     *                             délai (+ part due au fournisseur) ; le stock de sécurité n'est pas en dessous. Nul si
+     *                             non calculé (demande régulière, option inactive ou historique trop court)
      */
     public record Intermediaires(int joursOuvres, double demandeJour, int nbMailles, double ecartTypeMaille,
                                  double ecartTypeJour, int delaiJours, boolean delaiParDefaut, double delaiOuvres,
                                  double z, Double quantiteEconomique, double securiteBrute, double lotBrut,
-                                 Double intervalleMoyenDemande, Double minimumCommande, Double multipleCommande) {
+                                 Double intervalleMoyenDemande, Double minimumCommande, Double multipleCommande,
+                                 Double securiteEmpirique) {
     }
 
     /**

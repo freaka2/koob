@@ -189,7 +189,9 @@ articles concernés, les plus gros stocks d'abord ; l'export CSV donne la liste 
   réduites du rééchelonnement des commandes ouvertes.
 - **Simulation** : la politique cible est rejouée jour par jour sur la consommation réelle ; le stock moyen cible
   est le stock simulé (et non la formule SS + lot / 2), avec le taux de service obtenu (part de la consommation
-  servie) et les jours de rupture. Les demandes intermittentes ou erratiques (ADI > 1,32 ou CV > 1) sont signalées.
+  servie) et les jours de rupture. Les demandes intermittentes ou erratiques (ADI > 1,32 ou CV > 1) sont signalées,
+  et leur stock de sécurité couvre au moins le quantile α de la demande réellement observée sur un délai (fenêtres
+  glissantes de la période, option activée par défaut).
 - **Gains** : surstock (stock final au-delà du stock maximum cible) et son coût de possession,
   économies de possession et de passation, trésorerie libérée, stock dormant.
 - **Taux de service** : consigne α (par cycle) par segment ou choisie article par article ; taux de remplissage β
