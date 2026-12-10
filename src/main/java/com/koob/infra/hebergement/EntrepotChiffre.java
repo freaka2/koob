@@ -116,6 +116,11 @@ final class EntrepotChiffre implements StockageCube {
     }
 
     @Override
+    public String version() {
+        return base.version();
+    }
+
+    @Override
     public List<Article> articles() {
         return base.articles();
     }

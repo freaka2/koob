@@ -18,9 +18,19 @@ public interface DepotReceptions {
         public List<ReceptionAchat> toutes() {
             return List.of();
         }
+
+        @Override
+        public String version() {
+            return "aucune-reception";
+        }
     };
 
     void remplacer(List<ReceptionAchat> receptions);
 
     List<ReceptionAchat> toutes();
+
+    /** Comme {@link EntrepotCube#version()} : change à chaque remplacement, {@code null} si inconnu. */
+    default String version() {
+        return null;
+    }
 }

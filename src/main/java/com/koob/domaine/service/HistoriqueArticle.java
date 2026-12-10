@@ -4,12 +4,8 @@ import com.koob.domaine.modele.Article;
 import com.koob.domaine.modele.analyse.FluxJournalier;
 import com.koob.domaine.modele.analyse.Parametrage.MailleTemps;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +31,9 @@ final class HistoriqueArticle {
     private final double niveauInitial;
     private final LocalDate du;
     private final LocalDate au;
-
-    final Map<LocalDate, Double> consoParJour = new HashMap<>();
+    private final Periode periode;
+    /** Consommation de chaque jour de la période, indexée depuis {@code du}. */
+    private final double[] consoJour;
     double consoTotale;
     int nbSorties;
     int nbJoursAvecConso;
@@ -59,12 +56,14 @@ final class HistoriqueArticle {
     int joursOuvresAvecStock;
     int joursOuvresPeriode;
 
-    HistoriqueArticle(Article article, List<FluxJournalier> flux, LocalDate du, LocalDate au, MailleTemps maille,
-                      JoursOuvres calendrier) {
+    /** Flux triés par date, un par jour au plus ; la période est partagée par tous les articles d'une analyse. */
+    HistoriqueArticle(Article article, List<FluxJournalier> flux, Periode periode, MailleTemps maille) {
         this.article = article;
         this.prix = article.prixUnitaire().doubleValue();
-        this.du = du;
-        this.au = au;
+        this.periode = periode;
+        this.du = periode.du;
+        this.au = periode.au;
+        this.consoJour = new double[periode.nbJours];
         int n = flux.size();
         dates = new LocalDate[n];
         niveaux = new double[n];
@@ -102,7 +101,7 @@ final class HistoriqueArticle {
             consoTotale += f.consommation();
             nbSorties += f.nbSorties();
             if (f.consommation() > EPSILON) {
-                consoParJour.merge(f.date(), f.consommation(), Double::sum);
+                consoJour[(int) periode.indice(f.date())] += f.consommation();
                 nbJoursAvecConso++;
             }
             if (f.nbReceptions() > 0) {
@@ -119,13 +118,24 @@ final class HistoriqueArticle {
         consoTotale = Math.max(0, consoTotale);
         stockAvantReception = nbReceptions == 0 ? null : sommeAvantReception / joursDeReception;
 
+        // Stock de chaque jour : parcours des flux dans l'ordre, au lieu d'une recherche par jour.
+        long[] joursFlux = new long[n];
+        for (int i = 0; i < n; i++) {
+            joursFlux[i] = dates[i].toEpochDay();
+        }
+        long premier = du.toEpochDay();
+        int dernierFlux = -1;
         double somme = 0;
         int jours = 0;
-        for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            double niveauJour = niveau(d);
+        for (int i = 0; i < periode.nbJours; i++) {
+            long jour = premier + i;
+            while (dernierFlux + 1 < n && joursFlux[dernierFlux + 1] <= jour) {
+                dernierFlux++;
+            }
+            double niveauJour = dernierFlux < 0 ? niveauInitial : niveaux[dernierFlux];
             somme += Math.max(0, niveauJour);
             stockMaxPeriode = Math.max(stockMaxPeriode, niveauJour);
-            if (calendrier.ouvre(d)) {
+            if (periode.ouvre(i)) {
                 joursOuvresPeriode++;
                 if (niveauJour > EPSILON) {
                     joursOuvresAvecStock++;
@@ -151,11 +161,33 @@ final class HistoriqueArticle {
         return consoTotale <= EPSILON;
     }
 
+    /** Consommation du jour (positive), nulle hors de la période analysée. */
+    double consommation(LocalDate jour) {
+        return consommation(jour.toEpochDay());
+    }
+
+    /** Même chose, le jour donné par son numéro ({@link LocalDate#toEpochDay()}). */
+    double consommation(long jour) {
+        long i = jour - du.toEpochDay();
+        return i < 0 || i >= consoJour.length ? 0 : consoJour[(int) i];
+    }
+
     /** Consommation de chaque maille de la période, dans l'ordre chronologique, mailles vides comprises. */
     Map<Object, Double> consoParMaille(LocalDate du, LocalDate au, MailleTemps maille) {
         Map<Object, Double> parMaille = new LinkedHashMap<>();
+        if (du.equals(this.du) && au.equals(this.au)) {
+            Periode.Mailles m = periode.mailles(maille);
+            double[] sommes = new double[m.cles().size()];
+            for (int i = 0; i < consoJour.length; i++) {
+                sommes[m.indiceDuJour()[i]] += consoJour[i];
+            }
+            for (int k = 0; k < sommes.length; k++) {
+                parMaille.put(m.cles().get(k), sommes[k]);
+            }
+            return parMaille;
+        }
         for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1)) {
-            parMaille.merge(cle(d, maille), consoParJour.getOrDefault(d, 0.0), Double::sum);
+            parMaille.merge(Periode.cle(d, maille), consommation(d), Double::sum);
         }
         return parMaille;
     }
@@ -182,12 +214,6 @@ final class HistoriqueArticle {
             carres += Math.pow(Math.max(0, v) - moyenneMaille, 2);
         }
         ecartTypeMaille = Math.sqrt(carres / (nbMailles - 1));
-    }
-
-    private static Object cle(LocalDate jour, MailleTemps maille) {
-        return maille == MailleTemps.SEMAINE
-                ? jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                : YearMonth.from(jour);
     }
 
     /**
@@ -230,7 +256,7 @@ final class HistoriqueArticle {
         }
         double[] parJour = new double[n];
         for (int i = 0; i < n; i++) {
-            parJour[i] = Math.max(0, consoParJour.getOrDefault(du.plusDays(i), 0.0));
+            parJour[i] = Math.max(0, consoJour[i]);
         }
         double[] sommes = new double[n - jours + 1];
         double s = 0;

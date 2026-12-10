@@ -92,6 +92,13 @@ final class Doublures {
 
     static final class Receptions implements DepotReceptions {
         List<ReceptionAchat> receptions = new ArrayList<>();
+        /** Repère du contenu, à poser par le test ; {@code null} par défaut (rien n'est réutilisé). */
+        String version;
+
+        @Override
+        public String version() {
+            return version;
+        }
 
         @Override
         public void remplacer(List<ReceptionAchat> receptions) {
@@ -194,6 +201,14 @@ final class Doublures {
         List<Article> articles = new ArrayList<>();
         List<MouvementStock> mouvements = new ArrayList<>();
         int remplacements;
+        /** Repère du contenu, à poser par le test ; {@code null} par défaut (rien n'est réutilisé). */
+        String version;
+        int parcours;
+
+        @Override
+        public String version() {
+            return version;
+        }
 
         @Override
         public void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements) {
@@ -293,6 +308,7 @@ final class Doublures {
         /** Agrège les mouvements en mémoire, comme le ferait l'entrepôt réel. */
         @Override
         public void parcourirFluxJournaliers(Consumer<FluxJournalier> consommateur) {
+            parcours++;
             Map<CleArticle, Map<LocalDate, List<MouvementStock>>> parJour = new TreeMap<>(
                     Comparator.comparing(CleArticle::code).thenComparing(CleArticle::site));
             mouvements.forEach(m -> parJour.computeIfAbsent(m.cleArticle(), c -> new TreeMap<>())
