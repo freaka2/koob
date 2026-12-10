@@ -3,6 +3,7 @@ package com.koob.infra.config;
 import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.sortant.DepotDecisions;
+import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
@@ -17,6 +18,7 @@ import com.koob.domaine.service.ServiceQualite;
 import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
+import com.koob.domaine.service.ServiceNotes;
 import com.koob.domaine.service.ServiceEchelonnement;
 import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
@@ -36,6 +38,7 @@ import com.koob.infra.duckdb.StockageCube;
 import com.koob.infra.hebergement.DepotsRoutes;
 import com.koob.infra.extraction.LecteurTableauTexte;
 import com.koob.infra.json.DepotDecisionsJson;
+import com.koob.infra.json.DepotNotesJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
@@ -205,6 +208,17 @@ public class ConfigurationKoob {
     public DepotDecisions depotDecisions(JsonMapper json, @Value("${koob.decisions.repertoire}") Path repertoire,
                                          @Value("${koob.hebergement.actif:false}") boolean heberge) {
         return heberge ? new DepotsRoutes.Decisions() : new DepotDecisionsJson(json, repertoire);
+    }
+
+    @Bean
+    public DepotNotes depotNotes(JsonMapper json, @Value("${koob.notes.repertoire}") Path repertoire,
+                                 @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Notes() : new DepotNotesJson(json, repertoire);
+    }
+
+    @Bean
+    public ServiceNotes serviceNotes(DepotNotes depot, Clock horloge) {
+        return new ServiceNotes(depot, horloge);
     }
 
     @Bean

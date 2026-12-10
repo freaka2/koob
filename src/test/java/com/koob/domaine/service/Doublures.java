@@ -158,6 +158,13 @@ final class Doublures {
         }
     }
 
+    static final class Notes extends DepotMemoire<com.koob.domaine.modele.note.NoteArticle>
+            implements com.koob.domaine.port.sortant.DepotNotes {
+        Notes() {
+            super(com.koob.domaine.modele.note.NoteArticle::id);
+        }
+    }
+
     static final class Historique extends DepotMemoire<com.koob.domaine.modele.historique.PointHistorique>
             implements com.koob.domaine.port.sortant.DepotHistorique {
         Historique() {

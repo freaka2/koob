@@ -149,6 +149,18 @@ svg text { fill: var(--doux); font-size: 11px; }
 .tiroir .fermer { position: absolute; top: 18px; right: 20px; }
 .tiroir h3 { margin: 0; font-size: 20px; }
 .tiroir .meta { color: var(--doux); margin: 4px 0 18px; }
+.notes-article-fiche { margin: -8px 0 16px; padding: 10px 12px; border-radius: 9px; background: var(--fond); border: 1px solid var(--trait); font-size: 13px; }
+.notes-article-fiche:empty { display: none; }
+.notes-article-fiche .tete-notes { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.notes-article-fiche .note { margin-top: 8px; padding: 6px 10px; border-left: 3px solid var(--alerte); background: var(--carte); border-radius: 0 6px 6px 0; }
+.notes-article-fiche .note.echue { border-left-color: var(--perte); }
+.notes-article-fiche .note .texte { white-space: pre-wrap; }
+.notes-article-fiche .pied { color: var(--doux); font-size: 12px; margin-top: 3px; }
+.notes-article-fiche button.lien { background: none; border: 0; padding: 0 0 0 6px; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; }
+.notes-article-fiche form { margin-top: 10px; }
+.notes-article-fiche textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.notes-article-fiche .ligne-note { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.notes-article-fiche .ligne-note .espace { flex: 1; }
 .gains-detail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
 .gains-detail div { background: var(--fond); border-radius: 10px; padding: 10px 12px; }
 .gains-detail small { color: var(--doux); display: block; font-size: 11.5px; }
@@ -1384,6 +1396,7 @@ async function ouvrirArticle(a, avant) {
     <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
     <h3>${esc(a.code)} <span class="badge">${esc(a.segment)}</span>${g.dormant ? ' <span class="badge dormant">dormant</span>' : ""}</h3>
     <div class="meta">${esc(a.designation || "")} · site ${esc(a.site)}${a.famille ? " · " + esc(a.famille) : ""} · ${fmt1.format(a.prix)} € / ${esc(a.unite || "u")}</div>
+    <div id="notesArticle" class="notes-article-fiche"></div>
     <div class="gains-detail">
       <div><small>Surstock</small><b class="surstock num">${euros(g.surstockValeur)}</b><small>${qte(g.surstockQuantite)} ${esc(a.unite || "")}</small></div>
       <div><small>Coût du surstock</small><b class="surstock num">${euros(g.economieSurstockAn)}/an</b></div>
@@ -1436,6 +1449,7 @@ async function ouvrirArticle(a, avant) {
     ${detailCalcul(a)}`;
   ouvrirTiroir("tiroirArticle");
   installerTauxArticle(a);
+  chargerNotes(a);
   try {
     const c = await api(`/api/analyse/courbe?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
@@ -1485,6 +1499,76 @@ async function mouvementsArticle(a) {
   }
 }
 const TYPES_MOUVEMENT = { RECEPTION: "Réception", CONSOMMATION: "Consommation", VENTE: "Vente", TRANSFERT: "Transfert", AJUSTEMENT: "Ajustement", AUTRE: "Autre" };
+
+/* ---------- Notes sur l'article : la décision prise et sa raison ---------- */
+let noteEnCours = null;   // identifiant de la note modifiée, sinon nouvelle note
+
+async function chargerNotes(a) {
+  const zone = $("notesArticle");
+  if (!zone) return;
+  try {
+    const notes = await api(`/api/notes?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`);
+    if ($("notesArticle") !== zone) return;   // fiche refermée ou changée entre-temps
+    zone.innerHTML = vueNotes(notes);
+    installerNotes(a, notes);
+  } catch (e) { zone.innerHTML = `<p class="erreur">${esc(e.message)}</p>`; }
+}
+
+function vueNotes(notes) {
+  const jour = iso => new Date(iso.length > 10 ? iso : iso + "T00:00:00").toLocaleDateString("fr-FR");
+  const maintenant = new Date(), auj = new Date(maintenant.getTime() - maintenant.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const echue = n => n.aRevoir && n.aRevoir <= auj;
+  return `<div class="tete-notes"><b>Notes et décisions</b>
+      <button type="button" class="lien" id="ajouterNote">Ajouter une note</button></div>
+    ${notes.map(n => `<div class="note ${echue(n) ? "echue" : ""}">
+      <div class="texte" data-sans-traduction>${esc(n.texte)}</div>
+      <div class="pied"><span>le</span> <span class="num">${jour(n.modifieLe)}</span>
+        ${n.aRevoir ? `· <span>${echue(n) ? "à revoir depuis le" : "à revoir le"}</span> <span class="num">${jour(n.aRevoir)}</span>` : ""}
+        ${n.site ? "" : `· <span>tous les sites</span>`}
+        <button type="button" class="lien" data-modifier="${esc(n.id)}">Modifier</button>
+        <button type="button" class="lien" data-supprimer="${esc(n.id)}">Supprimer</button></div></div>`).join("")}
+    <form id="formNote" hidden>
+      <textarea id="texteNote" maxlength="2000" rows="3" required placeholder="Ex. : stock gonflé volontairement, arrêt fournisseur en août"></textarea>
+      <div class="ligne-note"><label>À revoir le <input type="date" id="revoirNote"></label>
+        <label class="coche"><input type="checkbox" id="tousSitesNote"> Pour tous les sites</label>
+        <span class="espace"></span>
+        <button type="button" id="annulerNote">Annuler</button><button type="submit" class="primaire">Enregistrer</button></div>
+    </form>`;
+}
+
+function installerNotes(a, notes) {
+  const ouvrir = n => {
+    noteEnCours = n?.id || null;
+    $("formNote").hidden = false;
+    $("texteNote").value = n?.texte || "";
+    $("revoirNote").value = n?.aRevoir || "";
+    $("tousSitesNote").checked = n ? !n.site : false;
+    $("tousSitesNote").disabled = !!n;
+    $("texteNote").focus();
+  };
+  $("ajouterNote").onclick = () => ouvrir(null);
+  $("annulerNote").onclick = () => { $("formNote").hidden = true; noteEnCours = null; };
+  document.querySelectorAll("#notesArticle [data-modifier]").forEach(b => b.onclick = () => ouvrir(notes.find(n => n.id === b.dataset.modifier)));
+  document.querySelectorAll("#notesArticle [data-supprimer]").forEach(b => b.onclick = async () => {
+    if (!confirm("Supprimer cette note ?")) return;
+    try {
+      const r = await fetch("/api/notes/" + encodeURIComponent(b.dataset.supprimer), { method: "DELETE" });
+      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+      chargerNotes(a);
+    }
+    catch (e) { alert(e.message); }
+  });
+  $("formNote").onsubmit = async e => {
+    e.preventDefault();
+    const corps = { code: a.code, site: $("tousSitesNote").checked ? "" : a.site, texte: $("texteNote").value, aRevoir: $("revoirNote").value || null };
+    try {
+      await api(noteEnCours ? "/api/notes/" + encodeURIComponent(noteEnCours) : "/api/notes",
+        { method: noteEnCours ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+      noteEnCours = null;
+      chargerNotes(a);
+    } catch (err) { alert(err.message); }
+  };
+}
 
 /** Fiche ouverte par lien : /#article=CODE@SITE. */
 function ouvrirArticleDuLien() {

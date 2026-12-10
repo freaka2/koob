@@ -526,6 +526,40 @@ test("la prévision est rejouée sur le passé et comparée à la moyenne", asyn
   }
 });
 
+test("une note posée dans la fiche article se retrouve dans le cube", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  onglet.on("dialog", d => d.accept());
+  try {
+    const { articles } = await (await fetch(BASE + "/api/analyse")).json();
+    const a = articles[1];
+    await onglet.goto(`${BASE}/#article=${encodeURIComponent(a.code + "@" + a.site)}`, { waitUntil: "networkidle" });
+    await onglet.locator("#ajouterNote").click();
+    await onglet.fill("#texteNote", "Stock gonflé volontairement : arrêt fournisseur en août");
+    await onglet.fill("#revoirNote", "2099-09-01");
+    await onglet.locator("#formNote button[type=submit]").click();
+    await onglet.locator("#notesArticle .note").waitFor();
+    assert.match(await onglet.locator("#notesArticle .note").innerText(), /arrêt fournisseur en août[\s\S]*à revoir le/);
+    const notes = await (await fetch(`${BASE}/api/notes?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`)).json();
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].aRevoir, "2099-09-01");
+    // Le cube filtré sur l'article montre le repère de la note, son texte en infobulle.
+    const etat = { axes: ["ARTICLE"], types: [], du: "", au: "", sousTotaux: false, filtres: { ARTICLE: [a.code] },
+      exclusions: {}, colonnes: null, mesure: "quantite", graphique: false, comparer: null, tri: null };
+    await onglet.goto(`${BASE}/donnees.html#cube=${encodeURIComponent(JSON.stringify(etat))}`, { waitUntil: "networkidle" });
+    const repere = onglet.locator("#resultat .note-article").first();
+    await repere.waitFor();
+    assert.match(await repere.getAttribute("title"), /arrêt fournisseur en août/);
+    // Suppression depuis la fiche.
+    await onglet.goto(`${BASE}/#article=${encodeURIComponent(a.code + "@" + a.site)}`, { waitUntil: "networkidle" });
+    await onglet.locator("#notesArticle [data-supprimer]").click();
+    await onglet.waitForFunction(() => document.querySelector("#ajouterNote") && !document.querySelector("#notesArticle .note"));
+    assert.equal((await (await fetch(BASE + "/api/notes")).json()).length, 0);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

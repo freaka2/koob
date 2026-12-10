@@ -106,3 +106,6 @@ tr.total td { font-weight: 700; background: var(--fond); }
 .barres .piste div { height: 100%; border-radius: 5px; }
 .barres .v { text-align: right; font-weight: 650; }
 svg text { fill: var(--doux); font-size: 11px; }
+
+/* Repère d'un article annoté (cube, listes) */
+.note-article { display: inline-block; font-size: 11px; font-weight: 700; margin-left: 5px; padding: 0 5px; border-radius: 6px; background: var(--alerte-doux); color: var(--alerte); cursor: help; }

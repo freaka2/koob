@@ -47,13 +47,16 @@ Le lien http://127.0.0.1:8080/?visite lance directement la visite (pratique à e
 Chaque profil (direction, supply chain, approvisionneur, logistique, schéma directeur, données, consultant) a aussi
 sa visite, qui enchaîne ses écrans : bouton « ▶ Visite guidée » de son bandeau de parcours, ou lien
 `/?visite=<profil>` (par exemple `/?visite=direction`).
-Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios
-et décisions dans `~/.koob/mappings`, `~/.koob/scenarios` et `~/.koob/decisions` (un fichier JSON par objet) ;
+Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios,
+décisions et notes dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions` et `~/.koob/notes` (un
+fichier JSON par objet) ;
 rien ne quitte le poste.
 
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
   courbe de stock simulée par référence, simulateur « Et si… ? », liste complète filtrable exportable vers
-  Excel, paramétrage des classes et des politiques).
+  Excel, paramétrage des classes et des politiques). La fiche d'une référence garde ses **notes** : la décision
+  prise et sa raison (« stock gonflé volontairement : arrêt fournisseur en août »), une date à laquelle la revoir,
+  pour ce site ou tous ; le cube les signale (✎) à côté du code article, texte en infobulle.
 - `/commandes.html` : proposition de commandes du jour (position = stock + commandes ouvertes sous le point de
   commande, quantités au minimum, au multiple et à la palette, corrections à la main, export au format du mapping ERP).
 - `/prevision.html` : prévision de la consommation mensuelle (moyenne mobile, lissage, saisonnalité) rejouée sur le
@@ -288,8 +291,11 @@ l'option « aléa fournisseur » est active (note de méthode, §7).
 |---|---|---|
 | POST | `/api/imports` | multipart `mapping` + `articles` + `mouvements` ; remplace le jeu de données |
 | POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni |
-| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions et historique, recharge l'exemple |
+| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions, notes et historique, recharge l'exemple |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
+| GET | `/api/notes?code=&site=` | notes sur les articles (toutes, ou celles d'un article, notes « tous sites » comprises) |
+| POST | `/api/notes` | corps `{code, site, texte, aRevoir}` : ajoute une note (site vide : tous les sites) |
+| PUT / DELETE | `/api/notes/{id}` | modifie le texte et la date à revoir, ou supprime la note |
 | GET | `/api/historique` | indicateurs clés de chaque extraction importée, du plus ancien au plus récent |
 | GET | `/api/historique/evolution?avant=&apres=` | ce qui a changé article par article entre deux imports (par défaut les deux derniers) |
 | DELETE | `/api/historique` | vide l'historique des imports |
