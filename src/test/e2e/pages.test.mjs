@@ -198,6 +198,65 @@ test("le cube répond à une question toute prête et se recompose axe par axe",
   }
 });
 
+test("le cube détaille une ligne, filtre, croise, compare et se partage par un lien", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const resume = () => onglet.locator("#resume").innerText();
+  try {
+    await onglet.goto(BASE + "/donnees.html#cube", { waitUntil: "networkidle" });
+    await onglet.click("#questions >> text=Familles qui consomment le plus");
+    await onglet.waitForFunction(() => /^Famille[\s\S]*▼/.test(document.querySelector("#resultat thead")?.innerText || ""));
+    // Détail : les mouvements qui composent la première ligne.
+    const famille = (await onglet.locator("#resultat tbody tr").first().locator("td span").first().innerText()).trim();
+    await onglet.locator("#resultat tbody tr").first().click();
+    await onglet.waitForFunction(() => /\d+ mouvement/.test(document.querySelector("#detailMeta")?.innerText || ""));
+    assert.match(await onglet.locator("#detailTitre").innerText(), new RegExp("Famille " + famille));
+    assert.ok(await onglet.locator("#detailCorps tbody tr").count() > 0);
+    await onglet.click("#fermerDetail");
+    // Filtre : exclure cette famille.
+    await onglet.locator("#resultat tbody tr").first().hover();
+    await onglet.locator("#resultat tbody tr").first().locator("[data-exclure]").click();
+    await onglet.waitForFunction(f => document.querySelector("#filtres")?.innerText.includes("≠ " + f), famille);
+    await onglet.waitForFunction(f => !document.querySelector("#resultat tbody").innerText.includes(f + "\t"), famille);
+    // Lien partagé : rouvre la même vue, filtre compris.
+    await onglet.click("#copierLien");
+    const autre = await contexte.newPage();
+    await autre.goto(onglet.url(), { waitUntil: "networkidle" });
+    await autre.waitForFunction(f => document.querySelector("#filtres")?.innerText.includes("≠ " + f), famille);
+    await autre.close();
+    // Tableau croisé : familles en lignes, mois en colonnes.
+    await onglet.click("#questions >> text=Consommation par famille et par mois");
+    await onglet.waitForFunction(() => /colonne\(s\)/.test(document.querySelector("#resume")?.innerText || ""));
+    assert.match(await onglet.locator("#resultat thead").innerText(), /Famille\s+janv\. \d{4}[\s\S]*Total/);
+    // Comparaison de deux périodes.
+    await onglet.click("#questions >> text=Ce trimestre contre le précédent");
+    await onglet.waitForFunction(() => /comparée à/.test(document.querySelector("#resume")?.innerText || ""));
+    assert.match(await onglet.locator("#resultat thead").innerText(), /Période\s+Comparée\s+Écart\b.*\s+Évolution/);
+    // Axe issu de l'analyse.
+    await onglet.click("#questions >> text=Consommation par segment de la matrice");
+    await onglet.waitForFunction(() => /^Segment/.test(document.querySelector("#resultat thead")?.innerText || ""));
+    assert.match(await resume(), /\d+ ligne\(s\)/);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("la fiche article s'ouvre par lien, avec ses sorties par mois et ses derniers mouvements", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    const { articles } = await (await fetch(BASE + "/api/analyse")).json();
+    const a = articles[0];
+    await onglet.goto(`${BASE}/#article=${encodeURIComponent(a.code + "@" + a.site)}`, { waitUntil: "networkidle" });
+    await onglet.waitForSelector("#tiroirArticle.ouvert");
+    assert.match(await onglet.locator("#tiroirArticle h3").innerText(), new RegExp("^" + a.code));
+    await onglet.waitForFunction(() => document.querySelectorAll("#mvtsArticle tbody tr").length > 0);
+    assert.match(await onglet.locator("#tiroirArticle a[href*='donnees.html#cube=']").getAttribute("href"), /ARTICLE/);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la démo se remet à zéro depuis le menu des profils", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

@@ -58,7 +58,13 @@ rien ne quitte le poste.
   gains réalisés) et scénarios de réglages comparés.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
-- `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements (questions toutes prêtes, axes cliqués dans l'ordre, désignations, sous-totaux, export).
+- `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
+  - questions toutes prêtes, axes cliqués dans l'ordre, désignations, sous-totaux, export ;
+  - clic sur une ligne pour voir les mouvements qui la composent ;
+  - filtres « ne garder que » / « exclure » posés depuis le tableau ;
+  - axes issus de l'analyse : classe ABC, classe XYZ, segment, situation du stock ;
+  - tableau croisé (un axe en colonnes), graphique, comparaison avec la période précédente ou l'année d'avant ;
+  - questions enregistrées et lien qui rouvre la même vue.
 - `/methode.html` : note de méthode (formules, hypothèses, valeurs par défaut, limites connues), servie depuis
   [`docs/methodologie.md`](docs/methodologie.md).
 
@@ -264,6 +270,8 @@ Limite : les suggestions de commande du pilotage ne tiennent pas encore compte d
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` ; la réponse donne aussi `libellesArticles` (code → désignation) quand l'axe article est demandé |
+| POST | `/api/cube` | même interrogation en JSON, avec `filtres` et `exclusions` (valeurs par axe) et `parametres` de l'analyse pour les axes `CLASSE_ABC`, `CLASSE_XYZ`, `SEGMENT`, `ETAT_STOCK` |
+| POST | `/api/cube/mouvements?debut=&limite=` | mouvements qui composent une case (mêmes critères), du plus récent au plus ancien, par pages de 500 au plus |
 | GET | `/api/modele-interne` | champs cibles du modèle interne |
 | GET / PUT / DELETE | `/api/mappings[/{id}]` | lister, lire, enregistrer, supprimer un mapping (les prédéfinis sont protégés) |
 | POST | `/api/mappings/apercu` | multipart `nature` + `fichier` : en-têtes, premières lignes, mapping proposé |

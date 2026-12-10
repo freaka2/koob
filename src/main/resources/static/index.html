@@ -331,6 +331,7 @@ async function demarrer() {
     afficher();
     api("/api/qualite").then(q => { qualite = q; bandeauQualite(); }).catch(() => {});
     if (location.hash === "#fournisseurs") $("fournisseurs")?.scrollIntoView({ behavior: "smooth" });
+    ouvrirArticleDuLien();
     if (location.hash === "#export") {
       $("sectionTout").scrollIntoView({ behavior: "smooth" });
       $("btnExport").animate([{ boxShadow: "0 0 0 4px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1800, iterations: 2 });
@@ -1424,6 +1425,12 @@ async function ouvrirArticle(a, avant) {
       <span><i class="pastille" style="background:var(--perte)"></i>Stock maximum cible</span>
     </div>
     <div id="courbe" class="chargement" style="padding:60px 0">Simulation…</div>
+    <h2 style="margin-top:22px">Sorties par mois</h2>
+    <div id="consoArticle" class="chargement">…</div>
+    <h2 style="margin-top:22px">Derniers mouvements</h2>
+    <div id="mvtsArticle" class="chargement">…</div>
+    <p style="margin:8px 0 0"><a href="${lienCubeArticle(a)}">Explorer tous ses mouvements dans le cube →</a>
+      · <a href="#article=${encodeURIComponent(a.code + "@" + a.site)}" id="lienFiche">Lien vers cette fiche</a></p>
     <h2 style="margin-top:22px">Détail du calcul</h2>
     <p class="sous">Chaque formule appliquée aux valeurs de cette référence. <a href="/methode.html">Hypothèses et limites</a></p>
     ${detailCalcul(a)}`;
@@ -1436,7 +1443,64 @@ async function ouvrirArticle(a, avant) {
   } catch (e) {
     $("courbe").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
   }
+  mouvementsArticle(a);
 }
+
+/* ---------- Fiche article : mouvements, depuis le cube ---------- */
+const filtresArticle = a => ({ ARTICLE: [a.code], SITE: [a.site] });
+function lienCubeArticle(a) {
+  const etat = { axes: ["MOIS", "TYPE_MOUVEMENT"], types: [], du: "", au: "", sousTotaux: true, filtres: filtresArticle(a),
+    exclusions: {}, colonnes: null, mesure: "quantite", graphique: false, comparer: null, tri: null };
+  return "/donnees.html#cube=" + encodeURIComponent(JSON.stringify(etat));
+}
+async function mouvementsArticle(a) {
+  const poster = (url, corps) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const moisFr = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit" });
+  const dateFr = new Intl.DateTimeFormat("fr-FR");
+  try {
+    const [cube, page] = await Promise.all([
+      poster("/api/cube", { dimensions: ["MOIS"], types: ["CONSOMMATION", "VENTE"], filtres: filtresArticle(a) }),
+      poster("/api/cube/mouvements?limite=15", { filtres: filtresArticle(a) })]);
+    const mois = cube.cellules.map(c => ({ m: c.coordonnees.MOIS, q: -Number(c.quantite) }));
+    const el = $("consoArticle"); el.className = "";
+    if (!mois.length) el.textContent = "Aucune sortie sur la période.";
+    else {
+      const max = Math.max(1, ...mois.map(x => Math.abs(x.q))), L = 700, H = 150, b = 22, larg = (L - 10) / mois.length;
+      el.innerHTML = `<svg viewBox="0 0 ${L} ${H}" style="width:100%;max-width:${L}px;height:auto" role="img" aria-label="Sorties par mois">`
+        + mois.map((x, i) => {
+          const h = (H - b - 18) * Math.max(0, x.q) / max;
+          return `<rect x="${5 + i * larg + 3}" y="${H - b - h}" width="${Math.max(2, larg - 6)}" height="${h}" fill="var(--accent)" rx="2"><title data-sans-traduction>${esc(x.m)} : ${qte(x.q)}</title></rect>`
+            + `<text x="${5 + i * larg + larg / 2}" y="${H - b - h - 4}" text-anchor="middle" font-size="10" fill="var(--doux)">${qte(x.q)}</text>`
+            + `<text x="${5 + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--doux)">${moisFr.format(new Date(x.m + "-01T12:00:00"))}</text>`;
+        }).join("") + "</svg>";
+    }
+    const em = $("mvtsArticle"); em.className = "";
+    em.innerHTML = !page.lignes.length ? "Aucun mouvement." : `<table class="params"><thead><tr><th>Date</th><th>Type</th><th>Magasin</th><th>Code ERP</th><th class="d">Quantité</th></tr></thead><tbody>`
+      + page.lignes.map(l => `<tr><td>${dateFr.format(new Date(l.date + "T12:00:00"))}</td><td>${esc(TYPES_MOUVEMENT[l.type] || l.type)}</td>`
+        + `<td><span data-sans-traduction>${esc(l.magasin || "")}</span></td><td><span data-sans-traduction>${esc(l.codeOrigine || "")}</span></td>`
+        + `<td class="d num">${qte(Number(l.quantite))}</td></tr>`).join("") + "</tbody></table>"
+      + (page.total > page.lignes.length ? `<p class="source"><span>${fmt0.format(page.total)} mouvements au total</span></p>` : "");
+  } catch (e) {
+    $("consoArticle").innerHTML = $("mvtsArticle").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
+  }
+}
+const TYPES_MOUVEMENT = { RECEPTION: "Réception", CONSOMMATION: "Consommation", VENTE: "Vente", TRANSFERT: "Transfert", AJUSTEMENT: "Ajustement", AUTRE: "Autre" };
+
+/** Fiche ouverte par lien : /#article=CODE@SITE. */
+function ouvrirArticleDuLien() {
+  const m = location.hash.match(/^#article=(.+)$/);
+  if (!m || !resultat) return;
+  const cle = decodeURIComponent(m[1]), i = cle.lastIndexOf("@");
+  const code = i < 0 ? cle : cle.slice(0, i), site = i < 0 ? null : cle.slice(i + 1);
+  const a = resultat.articles.find(x => x.code === code && (site == null || x.site === site));
+  if (a) ouvrirArticle(a);
+  else {
+    $("tiroirArticle").innerHTML = `<button class="fermer" onclick="fermerTiroirs()">Fermer</button><h3><span data-sans-traduction>${esc(code)}</span></h3>`
+      + `<p>Cet article n'est pas dans l'analyse : hors du périmètre retenu, ou inconnu.</p>`;
+    ouvrirTiroir("tiroirArticle");
+  }
+}
+window.addEventListener("hashchange", ouvrirArticleDuLien);
 
 const METHODE_LOT = {
   EOQ: ["Q* (quantité économique)", i => ""],

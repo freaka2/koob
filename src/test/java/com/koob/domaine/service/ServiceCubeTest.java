@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ServiceCubeTest {
 
@@ -42,6 +43,32 @@ class ServiceCubeTest {
 
         assertThat(r.cellules()).hasSize(3);
         assertThat(r.libellesArticles()).isEqualTo(Map.of("A", "Vis M6", "B", "Écrou"));
+    }
+
+    @Test
+    void classe_les_mouvements_selon_l_analyse() {
+        entrepot.remplacer(
+                List.of(article("A", "1000", "Vis M6"), article("B", "1000", "Écrou")),
+                List.of(sortie("A", "1000"), sortie("A", "1000"), sortie("B", "1000")));
+        ServiceCube avecAnalyse = new ServiceCube(entrepot, new ServiceAnalyse(entrepot));
+
+        ResultatCube r = avecAnalyse.interroger(new RequeteCube(List.of(Dimension.CLASSE_ABC), Set.of(), null, null,
+                false), null);
+
+        assertThat(r.cellules()).extracting(c -> c.coordonnees().get(Dimension.CLASSE_ABC))
+                .doesNotContain(RequeteCube.NON_CLASSE)
+                .isNotEmpty();
+        assertThat(r.cellules().stream().mapToLong(c -> c.nbMouvements()).sum()).isEqualTo(3);
+        assertThat(avecAnalyse.mouvements(new RequeteCube(List.of(), Set.of(), null, null, false,
+                Map.of(Dimension.ARTICLE, Set.of("A")), null, null), null, 0, 10_000).lignes()).hasSize(2);
+    }
+
+    @Test
+    void refuse_les_axes_de_l_analyse_sans_analyse() {
+        entrepot.remplacer(List.of(article("A", "1000", "Vis M6")), List.of(sortie("A", "1000")));
+
+        assertThatThrownBy(() -> service.interroger(RequeteCube.par(Dimension.SEGMENT)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -9,6 +9,8 @@ import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.cube.CelluleCube;
 import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.cube.EtatEntrepot;
+import com.koob.domaine.modele.cube.LigneMouvement;
+import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
 import com.koob.domaine.port.sortant.DepotReceptions;
@@ -52,14 +54,22 @@ public final class EntrepotCubeDuckDb implements StockageCube {
                     + "qte_palette, volume_unitaire, minimum_commande, multiple_commande";
 
     /** Expressions SQL des dimensions : construites uniquement à partir de l'énumération, jamais d'une saisie. */
-    private static final Map<Dimension, String> EXPRESSIONS = new EnumMap<>(Map.of(
-            Dimension.ARTICLE, "m.code_article",
-            Dimension.FAMILLE, "coalesce(a.famille, '(sans famille)')",
-            Dimension.SITE, "m.site",
-            Dimension.MAGASIN, "coalesce(m.magasin, '(sans magasin)')",
-            Dimension.TYPE_MOUVEMENT, "m.type",
-            Dimension.ANNEE, "CAST(year(m.date_mvt) AS VARCHAR)",
-            Dimension.MOIS, "strftime(m.date_mvt, '%Y-%m')"));
+    private static final Map<Dimension, String> EXPRESSIONS = new EnumMap<>(Map.ofEntries(
+            Map.entry(Dimension.ARTICLE, "m.code_article"),
+            Map.entry(Dimension.FAMILLE, "coalesce(a.famille, '(sans famille)')"),
+            Map.entry(Dimension.SITE, "m.site"),
+            Map.entry(Dimension.MAGASIN, "coalesce(m.magasin, '(sans magasin)')"),
+            Map.entry(Dimension.TYPE_MOUVEMENT, "m.type"),
+            Map.entry(Dimension.ANNEE, "CAST(year(m.date_mvt) AS VARCHAR)"),
+            Map.entry(Dimension.MOIS, "strftime(m.date_mvt, '%Y-%m')"),
+            Map.entry(Dimension.CLASSE_ABC, "coalesce(c.classe_abc, '" + RequeteCube.NON_CLASSE + "')"),
+            Map.entry(Dimension.CLASSE_XYZ, "coalesce(c.classe_xyz, '" + RequeteCube.NON_CLASSE + "')"),
+            Map.entry(Dimension.SEGMENT, "coalesce(c.segment, '" + RequeteCube.NON_CLASSE + "')"),
+            Map.entry(Dimension.ETAT_STOCK, "coalesce(c.etat_stock, '" + RequeteCube.NON_CLASSE + "')")));
+
+    /** Colonnes du classement joint aux mouvements, dans l'ordre des tableaux passés en paramètres. */
+    private static final List<Dimension> CLASSEMENT =
+            List.of(Dimension.CLASSE_ABC, Dimension.CLASSE_XYZ, Dimension.SEGMENT, Dimension.ETAT_STOCK);
 
     private final Connection connexion;
 
@@ -227,7 +237,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
     public synchronized ResultatCube interroger(RequeteCube requete) {
         List<Dimension> dimensions = requete.dimensions();
         List<String> expressions = dimensions.stream().map(EXPRESSIONS::get).toList();
-        List<String> parametres = new ArrayList<>();
+        List<Object> parametres = new ArrayList<>();
 
         StringBuilder sql = new StringBuilder("SELECT ");
         for (int i = 0; i < expressions.size(); i++) {
@@ -236,24 +246,8 @@ public final class EntrepotCubeDuckDb implements StockageCube {
         sql.append("""
                 coalesce(sum(m.quantite), 0) AS quantite,
                 coalesce(round(sum(m.quantite * a.prix_unitaire), 2), 0) AS valeur,
-                count(*) AS nb
-                FROM fait_mouvement m
-                LEFT JOIN dim_article a ON a.code = m.code_article AND a.site = m.site
-                WHERE 1 = 1""");
-        if (!requete.types().isEmpty()) {
-            sql.append(" AND m.type IN (")
-                    .append(requete.types().stream().map(t -> "?").collect(Collectors.joining(", ")))
-                    .append(')');
-            requete.types().stream().map(TypeMouvement::name).sorted().forEach(parametres::add);
-        }
-        if (requete.du() != null) {
-            sql.append(" AND m.date_mvt >= CAST(? AS DATE)");
-            parametres.add(requete.du().toString());
-        }
-        if (requete.au() != null) {
-            sql.append(" AND m.date_mvt <= CAST(? AS DATE)");
-            parametres.add(requete.au().toString());
-        }
+                count(*) AS nb""");
+        sql.append(depuis(requete, parametres));
         if (!expressions.isEmpty()) {
             String liste = String.join(", ", expressions);
             sql.append(requete.sousTotaux() ? " GROUP BY ROLLUP (" + liste + ")" : " GROUP BY " + liste);
@@ -264,9 +258,7 @@ public final class EntrepotCubeDuckDb implements StockageCube {
         }
 
         try (PreparedStatement ps = connexion.prepareStatement(sql.toString())) {
-            for (int i = 0; i < parametres.size(); i++) {
-                ps.setString(i + 1, parametres.get(i));
-            }
+            lier(ps, parametres);
             List<CelluleCube> cellules = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -281,6 +273,110 @@ public final class EntrepotCubeDuckDb implements StockageCube {
             return new ResultatCube(dimensions, cellules);
         } catch (SQLException e) {
             throw new IllegalStateException("Interrogation du cube impossible", e);
+        }
+    }
+
+    @Override
+    public synchronized PageMouvements mouvements(RequeteCube requete, int debut, int limite) {
+        List<Object> parametres = new ArrayList<>();
+        String depuis = depuis(requete, parametres);
+        try {
+            long total;
+            try (PreparedStatement ps = connexion.prepareStatement("SELECT count(*)" + depuis)) {
+                lier(ps, parametres);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    total = rs.getLong(1);
+                }
+            }
+            List<LigneMouvement> lignes = new ArrayList<>();
+            try (PreparedStatement ps = connexion.prepareStatement("""
+                    SELECT CAST(m.date_mvt AS VARCHAR) AS date_mvt, m.code_article, a.designation, m.site, m.magasin,
+                           m.type, m.code_origine, m.quantite, round(m.quantite * a.prix_unitaire, 2) AS valeur"""
+                    + depuis + " ORDER BY m.date_mvt DESC, m.code_article, m.site, m.magasin LIMIT ? OFFSET ?")) {
+                lier(ps, parametres);
+                ps.setInt(parametres.size() + 1, limite);
+                ps.setInt(parametres.size() + 2, debut);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        lignes.add(new LigneMouvement(date(rs.getString("date_mvt")), rs.getString("code_article"),
+                                rs.getString("designation"), rs.getString("site"), rs.getString("magasin"),
+                                TypeMouvement.valueOf(rs.getString("type")), rs.getString("code_origine"),
+                                rs.getBigDecimal("quantite"), rs.getBigDecimal("valeur")));
+                    }
+                }
+            }
+            return new PageMouvements(total, debut, lignes);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lecture des mouvements impossible", e);
+        }
+    }
+
+    /**
+     * Clauses FROM et WHERE communes au cube et au détail : jointure de l'article (et du classement issu de
+     * l'analyse si la requête en a besoin), types, dates, filtres et exclusions. Seules les valeurs passent en
+     * paramètres ; les expressions viennent de l'énumération.
+     */
+    private String depuis(RequeteCube requete, List<Object> parametres) {
+        StringBuilder sql = new StringBuilder("""
+
+                FROM fait_mouvement m
+                LEFT JOIN dim_article a ON a.code = m.code_article AND a.site = m.site""");
+        if (requete.utiliseLAnalyse()) {
+            // Classement passé en tableaux : rien n'est écrit dans la base pour une simple lecture.
+            int n = requete.classements().size();
+            List<List<String>> colonnes = new ArrayList<>();
+            for (int i = 0; i < 2 + CLASSEMENT.size(); i++) {
+                colonnes.add(new ArrayList<>(n));
+            }
+            requete.classements().forEach((cle, classes) -> {
+                colonnes.get(0).add(cle.code());
+                colonnes.get(1).add(cle.site());
+                for (int i = 0; i < CLASSEMENT.size(); i++) {
+                    colonnes.get(2 + i).add(classes.get(CLASSEMENT.get(i)));
+                }
+            });
+            sql.append("""
+
+                    LEFT JOIN (SELECT unnest(?::VARCHAR[]) AS code, unnest(?::VARCHAR[]) AS site,
+                                      unnest(?::VARCHAR[]) AS classe_abc, unnest(?::VARCHAR[]) AS classe_xyz,
+                                      unnest(?::VARCHAR[]) AS segment, unnest(?::VARCHAR[]) AS etat_stock) c
+                           ON c.code = m.code_article AND c.site = m.site""");
+            parametres.addAll(colonnes);
+        }
+        sql.append("\nWHERE 1 = 1");
+        if (!requete.types().isEmpty()) {
+            sql.append(" AND m.type IN (")
+                    .append(requete.types().stream().map(t -> "?").collect(Collectors.joining(", ")))
+                    .append(')');
+            requete.types().stream().map(TypeMouvement::name).sorted().forEach(parametres::add);
+        }
+        if (requete.du() != null) {
+            sql.append(" AND m.date_mvt >= CAST(? AS DATE)");
+            parametres.add(requete.du().toString());
+        }
+        if (requete.au() != null) {
+            sql.append(" AND m.date_mvt <= CAST(? AS DATE)");
+            parametres.add(requete.au().toString());
+        }
+        requete.filtres().forEach((d, valeurs) -> {
+            sql.append(" AND list_contains(?::VARCHAR[], ").append(EXPRESSIONS.get(d)).append(')');
+            parametres.add(List.copyOf(valeurs));
+        });
+        requete.exclusions().forEach((d, valeurs) -> {
+            sql.append(" AND NOT list_contains(?::VARCHAR[], ").append(EXPRESSIONS.get(d)).append(')');
+            parametres.add(List.copyOf(valeurs));
+        });
+        return sql.toString();
+    }
+
+    private void lier(PreparedStatement ps, List<Object> parametres) throws SQLException {
+        for (int i = 0; i < parametres.size(); i++) {
+            if (parametres.get(i) instanceof List<?> liste) {
+                ps.setArray(i + 1, connexion.createArrayOf("VARCHAR", liste.toArray()));
+            } else {
+                ps.setString(i + 1, (String) parametres.get(i));
+            }
         }
     }
 
