@@ -12,7 +12,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -428,6 +428,52 @@ test("la vue direction montre l'évolution d'un import à l'autre", async () => 
     await onglet.locator("#evolution").waitFor();
     assert.equal(await onglet.locator("#evolution .evolution").count(), 5);
     assert.match(await onglet.locator("#evolution").innerText(), /Valeur du stock[\s\S]*Qualité des données/);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("la vue direction compare deux imports article par article", async () => {
+  // Une extraction arrêtée fin octobre, puis l'exemple complet (jusqu'à décembre) : deux points comparables.
+  const dossierExemple = join(RACINE, "src/main/resources/exemples/sap");
+  const lignes = readFileSync(join(dossierExemple, "mouvements-mb51.csv"), "latin1").split("\n");
+  const tronque = [lignes[0], ...lignes.slice(1).filter(l => !/\.1[12]\.2025;/.test(l))].join("\n");
+  const formulaire = new FormData();
+  formulaire.append("articles", new Blob([readFileSync(join(dossierExemple, "articles.csv"))]), "articles.csv");
+  formulaire.append("mouvements", new Blob([Buffer.from(tronque, "latin1")]), "mouvements-mb51.csv");
+  const r = await fetch(BASE + "/api/imports?mapping=sap-mb51", { method: "POST", body: formulaire });
+  assert.equal(r.status, 200, await r.text());
+  assert.equal((await fetch(BASE + "/api/imports/exemple", { method: "POST" })).status, 200);
+
+  const evolution = await (await fetch(BASE + "/api/historique/evolution")).json();
+  assert.ok(evolution.disponible, "les deux imports ont l'état de leurs articles : " + JSON.stringify(evolution).slice(0, 400));
+  assert.ok(evolution.avant.au < evolution.apres.au);
+  assert.equal(evolution.nbArticlesCommuns, 180);
+  const total = Object.values(evolution.transitionsAbc).flatMap(Object.values).reduce((a, b) => a + b, 0);
+  assert.equal(total, 180, "la matrice ABC compte chaque article présent des deux côtés");
+  assert.equal(evolution.changementsClasse.length, evolution.compteurs.nbChangementsClasse);
+
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/pilotage.html#direction", { waitUntil: "networkidle" });
+    await onglet.locator("#changements .transition").first().waitFor();
+    assert.equal(await onglet.locator("#changements .transition").count(), 2);
+    assert.equal(await onglet.locator(".onglets-evolution button").count(), 6);
+    assert.equal(await onglet.locator(".liste-changements tbody tr").count(), evolution.changementsClasse.length);
+    await onglet.locator(".onglets-evolution button[data-liste=derives]").click();
+    assert.match(await onglet.locator(".onglets-evolution button.actif").innerText(), /Consommation en dérive/);
+    assert.equal(await onglet.locator(".liste-changements tbody tr").count(), evolution.derives.length);
+    // Inverser les imports recalcule la comparaison.
+    const reponse = onglet.waitForResponse(rep => rep.url().includes("/api/historique/evolution?avant="));
+    await onglet.evaluate(([a, b]) => {
+      document.getElementById("evoAvant").value = a;
+      document.getElementById("evoApres").value = b;
+      document.getElementById("evoApres").dispatchEvent(new Event("change"));
+    }, [evolution.apres.id, evolution.avant.id]);
+    await reponse;
+    await onglet.locator("#changements .transition").first().waitFor();
+    assert.equal(await onglet.locator("#evoAvant").inputValue(), evolution.apres.id);
   } finally {
     await contexte.close();
   }

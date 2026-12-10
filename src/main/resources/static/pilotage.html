@@ -98,6 +98,13 @@ tr.cliquable { cursor: pointer; } tr.cliquable:hover td { background: var(--acce
 .reglages label { display: flex; flex-direction: column; gap: 2px; color: var(--doux); }
 .reglages input { width: 100%; }
 .mini td, .mini th { font-size: 12.5px; padding: 4px 6px; }
+.transitions { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; }
+.transition { width: auto; min-width: 240px; }
+.transition td.diag { color: var(--doux); }
+.transition td.change { background: var(--alerte-doux); font-weight: 700; }
+.onglets-evolution { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+.onglets-evolution button { border: 1px solid var(--trait); background: var(--carte); color: var(--texte); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.onglets-evolution button.actif { background: var(--accent-doux); border-color: var(--accent); color: var(--accent); }
 .cartes-kanban { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .kanban { border: 2px solid var(--texte); border-radius: 8px; padding: 10px 12px; break-inside: avoid; background: var(--carte); }
 .kanban .haut { display: flex; justify-content: space-between; font-size: 12px; color: var(--doux); }
@@ -200,7 +207,7 @@ function afficherRole() {
   $("roles").innerHTML = ROLES.map(x => `<a href="#${x.id}" class="${x.id === r ? "actif" : ""}"><b>${x.titre}</b><span>${x.detail}</span></a>`).join("");
   const vues = { appro: vueAppro, manager: vueManager, atelier: vueAtelier, cariste: vueCariste, operateur: vueOperateur, direction: vueDirection };
   $("contenu").innerHTML = vues[r]();
-  const installer = { appro: installerAppro, manager: installerManager, atelier: installerAtelier, operateur: installerOperateur, cariste: installerCariste };
+  const installer = { appro: installerAppro, manager: installerManager, atelier: installerAtelier, operateur: installerOperateur, cariste: installerCariste, direction: installerDirection };
   installer[r]?.();
 }
 
@@ -490,10 +497,11 @@ function vueDirection() {
     <div class="kpi ${s.tauxServiceObserveGlobal != null && s.tauxServiceObserveGlobal < s.tauxServiceGlobal ? "rouge" : "vert"}"><div class="l">Service obtenu → visé</div><div class="v num">${pct(s.tauxServiceObserveGlobal)}</div><div class="d">cible ${pct(s.tauxServiceGlobal)}</div></div>
   </div>
   ${vueEvolution()}
+  ${historique.length > 1 ? vueChangements() : ""}
   <div class="carte"><h2>Ce que coûte le stock, famille par famille</h2>
     <p class="sous">Coût de possession à ${pct(tauxPossession)} par an (capital, stockage, assurance, obsolescence). Couverture = stock / consommation annuelle × 365.</p>
     <table><thead><tr><th>Famille</th><th class="n">Articles</th><th class="n">Stock</th><th class="n" data-aide="couverture">Couverture</th><th class="n" data-aide="coutPossession">Coût de possession / an</th><th class="n">Surstock</th><th class="n">Dormant</th><th class="n">Réf. en rupture</th><th class="n">Gain / an</th></tr></thead><tbody>
-    ${familles.map(f => `<tr><td><b>${esc(f.famille)}</b></td><td class="n">${f.n}</td><td class="n">${keur(f.stock)}</td><td class="n">${f.conso > 0 ? f0.format(f.stock / f.conso * 365) + " j" : "—"}</td>
+    ${familles.map(f => `<tr><td data-sans-traduction><b>${esc(f.famille)}</b></td><td class="n">${f.n}</td><td class="n">${keur(f.stock)}</td><td class="n">${f.conso > 0 ? f0.format(f.stock / f.conso * 365) + " j" : "—"}</td>
       <td class="n">${keur(f.stock * tauxPossession)}</td><td class="n">${keur(f.surstock)}</td><td class="n">${keur(f.dormant)}</td><td class="n">${f.ruptures}</td><td class="n">${keur(f.gain)}</td></tr>`).join("")}
     <tr class="total"><td>Total</td><td class="n">${analyse.articles.length}</td><td class="n">${keur(s.valeurStockActuel)}</td><td class="n">${conso > 0 ? f0.format(s.valeurStockActuel / conso * 365) + " j" : "—"}</td>
       <td class="n">${keur(s.valeurStockActuel * tauxPossession)}</td><td class="n">${keur(s.surstockValeur)}</td><td class="n">${keur(s.stockDormantValeur)}</td><td class="n">${familles.reduce((t, f) => t + f.ruptures, 0)}</td><td class="n">${keur(s.gainAnnuel)}</td></tr>
@@ -553,6 +561,77 @@ function vueEvolution() {
       ${h.slice().reverse().map(p => `<tr><td>${jourFr(p.du)} → ${jourFr(p.au)}</td><td class="n">${f0.format(p.nbArticles)}</td><td class="n">${keur(p.valeurStock)}</td><td class="n">${keur(p.surstockValeur)}</td>
         <td class="n">${keur(p.stockDormantValeur)}</td><td class="n">${pct(p.tauxServiceObserve)}</td><td class="n">${p.scoreQualite} %</td><td>${new Date(p.importeLe).toLocaleDateString("fr-FR")}</td></tr>`).join("")}
     </tbody></table>` : ""}</div>`;
+}
+
+// ------------------------------------------------------------------ ce qui a changé d'un import à l'autre
+
+let evolutionArticles = null, choixEvolution = { avant: null, apres: null };
+const LISTES_EVOLUTION = [
+  { cle: "changementsClasse", nb: "nbChangementsClasse", titre: "Changent de classe", vide: "Aucun changement de classe." },
+  { cle: "derives", nb: "nbDerives", titre: "Consommation en dérive", vide: "Aucune dérive au-delà du seuil." },
+  { cle: "nouveauxDormants", nb: "nbNouveauxDormants", titre: "Nouveaux dormants", vide: "Aucun nouveau dormant." },
+  { cle: "reveilles", nb: "nbReveilles", titre: "Dormants qui repartent", vide: "Aucun dormant ne repart." },
+  { cle: "apparus", nb: "nbApparus", titre: "Nouvelles références", vide: "Aucune nouvelle référence." },
+  { cle: "disparus", nb: "nbDisparus", titre: "Références disparues", vide: "Aucune référence disparue." }];
+let ongletEvolution = "changementsClasse";
+
+async function chargerEvolution() {
+  const q = choixEvolution.avant && choixEvolution.apres ? `?avant=${encodeURIComponent(choixEvolution.avant)}&apres=${encodeURIComponent(choixEvolution.apres)}` : "";
+  try { evolutionArticles = await api("/api/historique/evolution" + q); } catch (e) { evolutionArticles = { erreur: e.message }; }
+  const zone = $("changements");
+  if (zone) { zone.outerHTML = vueChangements(); installerChangements(); }
+}
+
+function vueChangements() {
+  const e = evolutionArticles;
+  const tete = `<div class="carte" id="changements"><h2>Ce qui a changé, article par article</h2>`;
+  if (!e) return tete + `<p class="vide">Comparaison des imports…</p></div>`;
+  if (e.erreur) return tete + `<p class="erreur">${esc(e.erreur)}</p></div>`;
+  if (!e.avant || !e.apres) return tete + `<p class="vide">Une seule extraction importée : importez la suivante (le mois prochain, par exemple) pour voir les articles qui changent de classe, dérivent ou deviennent dormants.</p></div>`;
+  const options = (choisi) => historique.map(p => `<option data-sans-traduction value="${esc(p.id)}" ${p.id === choisi ? "selected" : ""}>${periodeImport(p)}</option>`).join("");
+  const choix = `<div class="barre-outils"><label>Import de référence <select id="evoAvant">${options(e.avant.id)}</select></label>
+    <label>comparé à <select id="evoApres">${options(e.apres.id)}</select></label></div>`;
+  if (!e.disponible) return tete + choix + `<p class="vide">L'un de ces imports a été enregistré avant le suivi article par article : réimportez son extraction pour le comparer.</p></div>`;
+  const liste = LISTES_EVOLUTION.find(l => l.cle === ongletEvolution);
+  const lignes = e[liste.cle];
+  return tete + `<p class="sous">${f0.format(e.nbArticlesCommuns)} références présentes dans les deux imports, classées avec les réglages par défaut pour rester comparables.
+      Dérive : consommation annuelle qui varie de plus de ${f0.format(e.seuilDerive * 100)} %.</p>${choix}
+    <div class="transitions">${matriceTransition("ABC", e.transitionsAbc)}${matriceTransition("XYZ", e.transitionsXyz)}</div>
+    <nav class="onglets-evolution">${LISTES_EVOLUTION.map(l => `<button data-liste="${l.cle}" class="${l.cle === ongletEvolution ? "actif" : ""}">${l.titre} <b>${f0.format(e.compteurs[l.nb])}</b></button>`).join("")}</nav>
+    ${lignes.length ? tableChangements(lignes, liste.cle) : `<p class="vide">${liste.vide}</p>`}
+    ${e.compteurs[liste.nb] > lignes.length ? `<p class="motif">${f0.format(lignes.length)} premières lignes sur ${f0.format(e.compteurs[liste.nb])}.</p>` : ""}</div>`;
+}
+
+const periodeImport = p => `${jourFr(p.du)} → ${jourFr(p.au)}`;
+
+function matriceTransition(axe, t) {
+  const classes = [...new Set([...Object.keys(t), ...Object.values(t).flatMap(Object.keys)])].sort();
+  if (!classes.length) return "";
+  return `<table class="mini transition"><thead><tr><th>${axe} avant ↓ / après →</th>${classes.map(c => `<th class="n">${esc(c)}</th>`).join("")}</tr></thead><tbody>
+    ${classes.map(a => `<tr><th>${esc(a)}</th>${classes.map(b => { const n = t[a]?.[b] || 0; return `<td class="n ${a === b ? "diag" : n ? "change" : ""}">${n ? f0.format(n) : "·"}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+function tableChangements(lignes, cle) {
+  const classe = x => x ? `${esc(x.classeAbc)}${esc(x.classeXyz)}` : "—";
+  return `<div style="overflow-x:auto"><table class="mini liste-changements"><thead><tr><th>Article</th><th>Famille</th><th>Segment</th>
+    <th class="n">Conso / an avant</th><th class="n">après</th><th class="n">Variation</th><th class="n">Stock</th></tr></thead><tbody>
+    ${lignes.map(c => `<tr><td><b>${esc(c.code)}</b> <span class="motif">${esc(c.site)}</span><br><span class="motif" data-sans-traduction>${esc(c.designation)}</span></td>
+      <td data-sans-traduction>${esc(c.famille)}</td><td class="num" data-sans-traduction>${classe(c.avant)} → ${classe(c.apres)}</td>
+      <td class="n">${c.avant ? keur(c.avant.valeurConsommation) : "—"}</td><td class="n">${c.apres ? keur(c.apres.valeurConsommation) : "—"}</td>
+      <td class="n">${c.variationConsommation == null ? "—" : (c.variationConsommation > 0 ? "+" : "") + f0.format(c.variationConsommation * 100) + " %"}</td>
+      <td class="n">${keur((c.apres || c.avant).valeurStock)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function installerChangements() {
+  document.querySelectorAll(".onglets-evolution button").forEach(b => b.onclick = () => { ongletEvolution = b.dataset.liste; $("changements").outerHTML = vueChangements(); installerChangements(); });
+  if ($("evoAvant")) {
+    $("evoAvant").onchange = $("evoApres").onchange = () => { choixEvolution = { avant: $("evoAvant").value, apres: $("evoApres").value }; chargerEvolution(); };
+  }
+}
+
+function installerDirection() {
+  if (historique.length < 2) return;
+  if (evolutionArticles) installerChangements(); else chargerEvolution();
 }
 
 window.addEventListener("hashchange", afficher);

@@ -163,6 +163,24 @@ final class Doublures {
         Historique() {
             super(com.koob.domaine.modele.historique.PointHistorique::id);
         }
+
+        final Map<String, com.koob.domaine.modele.historique.PhotoArticles> photos = new LinkedHashMap<>();
+
+        @Override
+        public void supprimer(String cle) {
+            super.supprimer(cle);
+            photos.remove(cle);
+        }
+
+        @Override
+        public void enregistrerArticles(com.koob.domaine.modele.historique.PhotoArticles photo) {
+            photos.put(photo.id(), photo);
+        }
+
+        @Override
+        public Optional<com.koob.domaine.modele.historique.PhotoArticles> articles(String id) {
+            return Optional.ofNullable(photos.get(id));
+        }
     }
 
     static final class Entrepot implements EntrepotCube {

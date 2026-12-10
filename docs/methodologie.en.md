@@ -429,6 +429,25 @@ The buyer can correct a quantity or remove a line; the exported file uses the co
 decimal separator and date format of the chosen **mapping**, so it loads into the ERP like the extract. The
 operations view's suggestions (buyer view) reason on the same position.
 
+### Change from one analysis to the next {#evolution-d-une-analyse-a-l-autre}
+
+Each import saves, next to its key indicators, the state of every item as seen by the analysis **with the default
+settings** (ABC and XYZ classes, annual consumption in units and in euros, final stock, dormant), so that two imports
+stay comparable whatever the current settings. Two imports are compared on the items present in both (same code,
+same site):
+
+- **class change**: different ABC or XYZ class; the transition matrix counts the items of each class before against
+  each class after;
+- **consumption drift**: change in annual consumption Δ = C_after / C_before − 1 with |Δ| > 30%, only if the annual
+  consumption exceeds €100 before or after (below that the change is negligible) and C_before > 0;
+- **new dormant item**: consumed before, dormant now (it is not counted as a drift); **dormant item moving again**:
+  dormant before, consumed now;
+- **new or missing items**: present in only one of the two imports.
+
+Class changes are sorted by annual consumption in euros, drifts by consumption change in euros, new dormant and
+missing items by stock value. Each list shows the first 200 items with the total count. An import saved before this
+feature has no item-level state: import its extract again to compare it.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -494,6 +513,7 @@ where they need an expert's eye.
 | Rescheduling open orders | `domaine/service/ServiceEchelonnement.java` |
 | Order proposal | `domaine/service/ServicePropositionCommandes.java` |
 | Service level / stock trade-off | `domaine/service/ServiceArbitrage.java` |
+| Change from one analysis to the next | `domaine/service/ComparaisonAnalyses.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

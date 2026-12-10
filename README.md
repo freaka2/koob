@@ -254,7 +254,9 @@ conservé d'un import à l'autre, chargé depuis « Données & mappings » puis 
   coût de possession par famille, stock dormant à examiner pour dépréciation. **Évolution d'un import à l'autre** :
   chaque import photographie la valeur du stock, le surstock, le dormant, le service obtenu et la note de qualité
   (réglages par défaut, pour rester comparables) ; réimporter la même extraction met son point à jour
-  (`~/.koob/historique`).
+  (`~/.koob/historique`). **Ce qui a changé, article par article** entre deux imports au choix : matrices de
+  transition ABC et XYZ, articles qui changent de classe, dérives de consommation (± 30 %), nouveaux dormants,
+  dormants qui repartent, références apparues ou disparues.
 
 **Échelonnement des commandes ouvertes** (`/echelonnement.html`) : avec l'extraction des commandes d'achat non
 soldées (SAP ME2M / ME2N, EKPO / EKET), chaque échéance est replacée au jour où le stock projeté atteindrait la
@@ -279,6 +281,7 @@ format de date du mapping ERP choisi (note de méthode, §7).
 | POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions et historique, recharge l'exemple |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
 | GET | `/api/historique` | indicateurs clés de chaque extraction importée, du plus ancien au plus récent |
+| GET | `/api/historique/evolution?avant=&apres=` | ce qui a changé article par article entre deux imports (par défaut les deux derniers) |
 | DELETE | `/api/historique` | vide l'historique des imports |
 | GET | `/api/version` | version installée (application de bureau), sans rien demander à l'extérieur |
 | POST | `/api/version/verifier` | compare à la dernière version publiée sur GitHub (sur demande de l'utilisateur) |

@@ -440,6 +440,27 @@ L'approvisionneur peut corriger une quantité ou retirer une ligne ; le fichier 
 (article, site, unité, prix), le séparateur décimal et le format de date du **mapping** choisi, pour se recharger
 dans l'ERP comme l'extraction. Les suggestions du pilotage (§ approvisionneur) raisonnent sur la même position.
 
+### Évolution d'une analyse à l'autre
+
+Chaque import enregistre, à côté de ses indicateurs clés, l'état de chaque article vu par l'analyse **avec les
+réglages par défaut** (classes ABC et XYZ, consommation annuelle en unités et en euros, stock final, dormant), pour
+que deux imports restent comparables quels que soient les réglages du moment. Deux imports se comparent sur les
+articles présents des deux côtés (même code, même site) :
+
+- **changement de classe** : classe ABC ou XYZ différente ; la matrice de transition compte les articles de chaque
+  classe avant vers chaque classe après ;
+- **dérive de consommation** : variation de la consommation annuelle Δ = C_après / C_avant − 1 avec |Δ| > 30 %,
+  seulement si la consommation annuelle dépasse 100 € avant ou après (en dessous, l'écart est négligeable) et si
+  C_avant > 0 ;
+- **nouveau dormant** : article consommé avant, dormant maintenant (il n'est pas compté en dérive) ;
+  **dormant qui repart** : dormant avant, consommé maintenant ;
+- **références apparues ou disparues** : présentes dans un seul des deux imports.
+
+Les changements de classe sont triés par consommation annuelle en euros, les dérives par écart de consommation en
+euros, les nouveaux dormants et les références disparues par valeur de stock. Chaque liste affiche les 200 premiers
+articles, avec le nombre total. Un import enregistré avant cette fonction n'a pas d'état par article : il faut
+réimporter son extraction pour le comparer.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -506,6 +527,7 @@ solides et où ils demandent un regard d'expert.
 | Rééchelonnement des commandes ouvertes | `domaine/service/ServiceEchelonnement.java` |
 | Proposition de commandes | `domaine/service/ServicePropositionCommandes.java` |
 | Arbitrage taux de service / stock | `domaine/service/ServiceArbitrage.java` |
+| Évolution d'une analyse à l'autre | `domaine/service/ComparaisonAnalyses.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la
