@@ -37,7 +37,7 @@
     {
       id: "appro", titre: "Approvisionneur", detail: "commandes du jour, fournisseurs",
       question: "Que dois-je commander, décaler ou ne plus commander aujourd'hui ?", pilotage: "appro",
-      menu: [["Mes commandes", "/pilotage.html#appro"], ["Proposition", "/commandes.html"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
+      menu: [["Mes commandes", "/pilotage.html#appro"], ["Proposition", "/commandes.html"], ["Prévision", "/prevision.html"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
         ["Fournisseurs", "/fournisseurs.html"], ["Décisions", "/decisions.html"]],
       etapes: [
         ["Passer les commandes du jour", "/pilotage.html#appro", "Urgences, commandes groupées par fournisseur, réceptions à décaler."],

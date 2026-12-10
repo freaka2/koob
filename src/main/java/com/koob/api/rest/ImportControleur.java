@@ -7,10 +7,12 @@ import com.koob.domaine.port.entrant.ImporterCommandesOuvertes;
 import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
+import com.koob.domaine.port.entrant.AnnoterArticles;
 import com.koob.domaine.port.entrant.GererScenarios;
 import com.koob.domaine.port.entrant.PiloterDecisions;
 import com.koob.domaine.port.entrant.SuivreHistorique;
 import com.koob.domaine.modele.decision.Decision;
+import com.koob.domaine.modele.note.NoteArticle;
 import com.koob.domaine.modele.scenario.Scenario;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -44,11 +46,14 @@ public class ImportControleur {
     private final GererScenarios scenarios;
     private final PiloterDecisions decisions;
     private final SuivreHistorique historique;
+    private final AnnoterArticles notes;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
                             ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
-                            GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique) {
+                            GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique,
+                            AnnoterArticles notes) {
         this.historique = historique;
+        this.notes = notes;
         this.scenarios = scenarios;
         this.decisions = decisions;
         this.organisation = organisation;
@@ -102,7 +107,7 @@ public class ImportControleur {
     }
 
     /**
-     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios et les décisions, puis recharge
+     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions et les notes, puis recharge
      * l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation) avec un historique neuf. Les
      * mappings sont gardés.
      */
@@ -113,6 +118,9 @@ public class ImportControleur {
         }
         for (Scenario scenario : scenarios.lister()) {
             scenarios.supprimer(scenario.id());
+        }
+        for (NoteArticle note : notes.lister()) {
+            notes.supprimer(note.id());
         }
         historique.effacer();
         return importerExemple();

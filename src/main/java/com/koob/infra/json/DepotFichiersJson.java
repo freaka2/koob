@@ -106,8 +106,16 @@ public class DepotFichiersJson<T> {
         }
     }
 
-    /** Identifiant contraint (minuscules, chiffres, tirets) : pas de traversée de chemin possible. */
+    /**
+     * Identifiant contraint (minuscules, chiffres, tirets) : pas de traversée de chemin possible. Le chemin obtenu
+     * est en plus vérifié : il doit rester dans le répertoire du dépôt.
+     */
     private Path fichier(String id) {
-        return repertoire.resolve(chiffrement.nomFichier(Identifiants.exiger(id, nature)) + ".json");
+        Path base = repertoire.toAbsolutePath().normalize();
+        Path fichier = base.resolve(chiffrement.nomFichier(Identifiants.exiger(id, nature)) + ".json").normalize();
+        if (!fichier.startsWith(base) || fichier.equals(base)) {
+            throw new IllegalArgumentException("Identifiant de " + nature + " invalide : " + id);
+        }
+        return fichier;
     }
 }

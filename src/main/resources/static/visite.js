@@ -334,7 +334,7 @@
   };
 
   const ECRANS = { "/": "Tableau de bord", "/pilotage.html": "Pilotage", "/decisions.html": "Décisions",
-    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/commandes.html": "Proposition de commandes", "/fournisseurs.html": "Fiabilité fournisseurs", "/import.html": "Importer",
+    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/commandes.html": "Proposition de commandes", "/fournisseurs.html": "Fiabilité fournisseurs", "/prevision.html": "Prévision de consommation", "/import.html": "Importer",
     "/donnees.html": "Données & mappings" };
 
   /* ---------- État ---------- */

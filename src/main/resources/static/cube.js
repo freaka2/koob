@@ -204,10 +204,20 @@ function celluleAxe(d, v, r, classe = "") {
   const actions = v == null ? "" : `<span class="actions"><button type="button" data-garder="${esc(d)}" data-valeur="${esc(v)}" title="Ne garder que cette valeur">=</button>`
     + `<button type="button" data-exclure="${esc(d)}" data-valeur="${esc(v)}" title="Exclure cette valeur">≠</button>`
     + (d === "ARTICLE" ? lienFiche(v, cube.filtres.SITE?.length === 1 ? cube.filtres.SITE[0] : null) : "") + "</span>";
-  return `<td class="${classe}">${valeurHtml(d, v, r)}${actions}</td>`;
+  const note = d === "ARTICLE" && v != null ? marqueNote(v, cube.filtres.SITE?.length === 1 ? cube.filtres.SITE[0] : null) : "";
+  return `<td class="${classe}">${valeurHtml(d, v, r)}${note}${actions}</td>`;
 }
 /** Lien vers la fiche de l'article sur le tableau de bord (site facultatif : le premier trouvé). */
 const lienFiche = (code, site) => `<a class="fiche" href="/#article=${encodeURIComponent(site ? code + "@" + site : code)}" title="Ouvrir la fiche de l'article">fiche</a>`;
+/** Notes sur les articles (décision prise et sa raison), chargées une fois avec la page. */
+let notesArticles = [];
+/** Repère des notes d'un article, leur texte en infobulle ; site inconnu : toutes les notes du code. */
+function marqueNote(code, site) {
+  const notes = notesArticles.filter(n => n.code === code && (!site || !n.site || n.site === site));
+  if (!notes.length) return "";
+  const texte = notes.map(n => (n.site ? n.site + " : " : "") + n.texte).join("\n");
+  return ` <span class="note-article" data-sans-traduction title="${esc(texte)}">✎${notes.length > 1 ? notes.length : ""}</span>`;
+}
 const num = (v, classe = "") => `<td class="n ${classe} ${v < 0 ? "neg" : ""}" data-v="${v}">${nf0.format(v)}</td>`;
 
 function afficherCube() {
@@ -448,7 +458,7 @@ async function pageDetail() {
     $("detailMeta").innerHTML = `<span>${nf0.format(page.total)} mouvement(s)</span>, <span>du plus récent au plus ancien</span>`;
     $("detailCorps").innerHTML = `<thead><tr><th>Date</th><th>Article</th><th>Site</th><th>Magasin</th><th>Type</th><th>Code ERP</th><th class="n">Quantité</th><th class="n">Valeur (€)</th></tr></thead><tbody>`
       + detail.lignes.map(l => `<tr><td>${dateFr.format(new Date(l.date + "T12:00:00"))}</td>`
-        + `<td><span data-sans-traduction>${esc(l.codeArticle)}${l.designation ? " · " + esc(l.designation) : ""}</span> ${lienFiche(l.codeArticle, l.site)}</td>`
+        + `<td><span data-sans-traduction>${esc(l.codeArticle)}${l.designation ? " · " + esc(l.designation) : ""}</span>${marqueNote(l.codeArticle, l.site)} ${lienFiche(l.codeArticle, l.site)}</td>`
         + `<td><span data-sans-traduction>${esc(l.site)}</span></td><td><span data-sans-traduction>${esc(l.magasin ?? "")}</span></td>`
         + `<td>${esc(TYPES[l.type]?.[0] || l.type)}</td><td><span data-sans-traduction>${esc(l.codeOrigine ?? "")}</span></td>`
         + num(Number(l.quantite)) + (l.valeur == null ? "<td></td>" : num(Number(l.valeur))) + "</tr>").join("") + "</tbody>";
@@ -685,7 +695,7 @@ async function chargerValeursConnues() {
 
 /** Appelé par la page une fois le modèle interne chargé. */
 async function demarrerCube() {
-  cube.etat = await appel("/api/etat").catch(() => null);
+  [cube.etat, notesArticles] = await Promise.all([appel("/api/etat").catch(() => null), appel("/api/notes").catch(() => [])]);
   chargerValeursConnues();
   const partage = lireLien();
   if (partage) { appliquer(partage); $("cube").scrollIntoView(); }

@@ -504,6 +504,62 @@ test("la fiabilité fournisseurs compare délai réel et délai ERP, puis export
   }
 });
 
+test("la prévision est rejouée sur le passé et comparée à la moyenne", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/prevision.html", { waitUntil: "networkidle" });
+    await onglet.locator(".kpis").waitFor();
+    const b = await (await fetch(BASE + "/api/prevision", { method: "POST" })).json();
+    assert.ok(b.nbArticlesEvalues > 0 && b.nbArticlesMieuxQueMoyenne > 0);
+    assert.equal(await onglet.locator("#tableMethodes tbody tr").count(), 4);
+    assert.equal(await onglet.locator("#tableArticles tbody tr").count(), b.articles.length);
+    await onglet.locator("#filtre").selectOption("mieux");
+    assert.equal(await onglet.locator("#tableArticles tbody tr").count(), b.articles.filter(a => a.retenue !== "MOYENNE").length);
+    // Le détail d'un article trace la consommation et les prévisions rejouées.
+    await onglet.locator("#tableArticles tbody tr").first().click();
+    await onglet.locator("#detail svg").waitFor();
+    assert.equal(await onglet.locator("#detail circle").count(), b.mois.length);
+    assert.equal(await onglet.locator("#detail path").count(), 3, "réel, méthode retenue, moyenne");
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("une note posée dans la fiche article se retrouve dans le cube", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  onglet.on("dialog", d => d.accept());
+  try {
+    const { articles } = await (await fetch(BASE + "/api/analyse")).json();
+    const a = articles[1];
+    await onglet.goto(`${BASE}/#article=${encodeURIComponent(a.code + "@" + a.site)}`, { waitUntil: "networkidle" });
+    await onglet.locator("#ajouterNote").click();
+    await onglet.fill("#texteNote", "Stock gonflé volontairement : arrêt fournisseur en août");
+    await onglet.fill("#revoirNote", "2099-09-01");
+    await onglet.locator("#formNote button[type=submit]").click();
+    await onglet.locator("#notesArticle .note").waitFor();
+    assert.match(await onglet.locator("#notesArticle .note").innerText(), /arrêt fournisseur en août[\s\S]*à revoir le/);
+    const notes = await (await fetch(`${BASE}/api/notes?code=${encodeURIComponent(a.code)}&site=${encodeURIComponent(a.site)}`)).json();
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].aRevoir, "2099-09-01");
+    // Le cube filtré sur l'article montre le repère de la note, son texte en infobulle.
+    const etat = { axes: ["ARTICLE"], types: [], du: "", au: "", sousTotaux: false, filtres: { ARTICLE: [a.code] },
+      exclusions: {}, colonnes: null, mesure: "quantite", graphique: false, comparer: null, tri: null };
+    await onglet.goto(`${BASE}/donnees.html#cube=${encodeURIComponent(JSON.stringify(etat))}`, { waitUntil: "networkidle" });
+    const repere = onglet.locator("#resultat .note-article").first();
+    await repere.waitFor();
+    assert.match(await repere.getAttribute("title"), /arrêt fournisseur en août/);
+    // Suppression depuis la fiche.
+    await onglet.goto(`${BASE}/#article=${encodeURIComponent(a.code + "@" + a.site)}`, { waitUntil: "networkidle" });
+    await onglet.locator("#notesArticle [data-supprimer]").click();
+    await onglet.waitForFunction(() => document.querySelector("#ajouterNote") && !document.querySelector("#notesArticle .note"));
+    assert.equal((await (await fetch(BASE + "/api/notes")).json()).length, 0);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

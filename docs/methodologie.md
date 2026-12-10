@@ -477,6 +477,27 @@ euros, les nouveaux dormants et les références disparues par valeur de stock. 
 articles, avec le nombre total. Un import enregistré avant cette fonction n'a pas d'état par article : il faut
 réimporter son extraction pour le comparer.
 
+### Prévision de la consommation
+
+La consommation de chaque article est ramenée au mois (mois de bord couverts à moins de 80 % écartés). Quatre
+méthodes prévoient le mois suivant à partir des mois y₁ … yₜ₋₁ :
+
+- **moyenne de l'historique** : moyenne de tous les mois disponibles, la référence à battre ;
+- **moyenne mobile** : moyenne des trois derniers mois ;
+- **lissage exponentiel** : niveau ℓ = 0,3 × y + 0,7 × ℓ, départ à la moyenne des trois premiers mois ;
+- **lissage avec saisonnalité** (deux ans d'historique au moins) : indice de chaque mois de l'année
+  sᵢ = moyenne de ce mois / moyenne générale sur les dernières années complètes ; lissage exponentiel de y / s, puis
+  prévision = niveau × s du mois prévu.
+
+**Contrôle a posteriori.** Chaque méthode est rejouée à partir du 7ᵉ mois : le mois t est prévu avec les seuls mois
+antérieurs, puis comparé au réel. Pour un article (trois mois contrôlés au moins), l'erreur absolue moyenne de la
+méthode est divisée par celle de la moyenne sur les mêmes mois. Une méthode n'est retenue que si ce rapport est au
+plus 0,9 (erreur réduite d'au moins 10 %) ; la meilleure l'emporte, sinon la moyenne reste. Sur l'ensemble :
+erreur = Σ |prévision − réel| × prix / Σ réel × prix, biais = Σ (prévision − réel) × prix / Σ réel × prix.
+
+Les prévisions sont indicatives : elles ne modifient ni le stock de sécurité ni le point de commande, qui reposent sur
+la demande moyenne et sa dispersion (§3). Elles disent si la consommation récente s'écarte durablement de la moyenne.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -545,6 +566,7 @@ solides et où ils demandent un regard d'expert.
 | Arbitrage taux de service / stock | `domaine/service/ServiceArbitrage.java` |
 | Évolution d'une analyse à l'autre | `domaine/service/ComparaisonAnalyses.java` |
 | Fiabilité fournisseurs | `domaine/service/ServiceFiabiliteFournisseurs.java` |
+| Prévision et contrôle a posteriori | `domaine/service/ServicePrevision.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la
