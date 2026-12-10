@@ -27,6 +27,7 @@ import com.koob.domaine.service.ServicePilotage;
 import com.koob.domaine.service.ServicePropositionCommandes;
 import com.koob.infra.organisation.DepotOrganisationJson;
 import com.koob.domaine.service.ServiceReceptions;
+import com.koob.domaine.service.ServicePrevision;
 import com.koob.domaine.service.ServiceReseau;
 import com.koob.domaine.service.ServiceScenarios;
 import com.koob.domaine.service.ServiceVersion;
@@ -177,6 +178,11 @@ public class ConfigurationKoob {
     @Bean
     public ServiceFiabiliteFournisseurs serviceFiabiliteFournisseurs(AnalyserStocks analyse, DepotMappings mappings) {
         return new ServiceFiabiliteFournisseurs(analyse, mappings);
+    }
+
+    @Bean
+    public ServicePrevision servicePrevision(ServiceAnalyse analyse) {
+        return new ServicePrevision(analyse);
     }
 
     @Bean

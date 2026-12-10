@@ -464,6 +464,27 @@ Class changes are sorted by annual consumption in euros, drifts by consumption c
 missing items by stock value. Each list shows the first 200 items with the total count. An import saved before this
 feature has no item-level state: import its extract again to compare it.
 
+### Consumption forecast {#prevision-de-la-consommation}
+
+Each item's consumption is aggregated by month (edge months covered less than 80% are dropped). Four methods
+forecast the next month from months y₁ … yₜ₋₁:
+
+- **average of the history**: mean of all available months, the benchmark to beat;
+- **moving average**: mean of the last three months;
+- **exponential smoothing**: level ℓ = 0.3 × y + 0.7 × ℓ, starting from the mean of the first three months;
+- **smoothing with seasonality** (at least two years of history): index of each calendar month
+  sᵢ = mean of that month / overall mean over the last complete years; exponential smoothing of y / s, then
+  forecast = level × s of the forecast month.
+
+**Backtest.** Each method is replayed from the 7th month on: month t is forecast with only the earlier months, then
+compared with actual consumption. For an item (at least three months checked), the method's mean absolute error is
+divided by the average's over the same months. A method is kept only if this ratio is at most 0.9 (error reduced by
+at least 10%); the best one wins, otherwise the average stays. Overall: error = Σ |forecast − actual| × price /
+Σ actual × price, bias = Σ (forecast − actual) × price / Σ actual × price.
+
+Forecasts are indicative: they change neither the safety stock nor the reorder point, which rely on average demand
+and its dispersion (§3). They show whether recent consumption is drifting lastingly away from the average.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -531,6 +552,7 @@ where they need an expert's eye.
 | Service level / stock trade-off | `domaine/service/ServiceArbitrage.java` |
 | Change from one analysis to the next | `domaine/service/ComparaisonAnalyses.java` |
 | Supplier reliability | `domaine/service/ServiceFiabiliteFournisseurs.java` |
+| Forecast and backtest | `domaine/service/ServicePrevision.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

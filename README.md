@@ -56,6 +56,8 @@ rien ne quitte le poste.
   Excel, paramétrage des classes et des politiques).
 - `/commandes.html` : proposition de commandes du jour (position = stock + commandes ouvertes sous le point de
   commande, quantités au minimum, au multiple et à la palette, corrections à la main, export au format du mapping ERP).
+- `/prevision.html` : prévision de la consommation mensuelle (moyenne mobile, lissage, saisonnalité) rejouée sur le
+  passé, et comparée à la simple moyenne pour savoir si elle vaut mieux.
 - `/fournisseurs.html` : fiabilité fournisseurs (délai réel des réceptions face au délai ERP, ponctualité,
   stock de sécurité dû aux écarts, article par article ; export des délais à corriger au format du mapping ERP).
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
@@ -319,6 +321,7 @@ l'option « aléa fournisseur » est active (note de méthode, §7).
 | POST | `/api/pilotage/appro?horizon=10` | corps : paramètres d'analyse ; suggestions de commande et portefeuilles |
 | POST | `/api/commandes/proposition` | corps `{parametres, options}` : articles sous leur point de commande et quantités proposées |
 | POST | `/api/commandes/proposition/export?mapping=` | corps `{parametres, options, ajustements}` : fichier de chargement ERP (CSV) |
+| POST | `/api/prevision` | corps = paramètres : prévision mensuelle par article et contrôle a posteriori des méthodes |
 | POST | `/api/fournisseurs/fiabilite` | corps = paramètres : délai réel face au délai ERP, par fournisseur et par article |
 | POST | `/api/fournisseurs/fiabilite/export?mapping=` | corps = paramètres : délais à corriger dans l'ERP (CSV) |
 | POST | `/api/pilotage/atelier` | corps : paramètres d'analyse ; bord de ligne, tournées, goulots |

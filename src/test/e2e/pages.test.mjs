@@ -504,6 +504,28 @@ test("la fiabilité fournisseurs compare délai réel et délai ERP, puis export
   }
 });
 
+test("la prévision est rejouée sur le passé et comparée à la moyenne", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/prevision.html", { waitUntil: "networkidle" });
+    await onglet.locator(".kpis").waitFor();
+    const b = await (await fetch(BASE + "/api/prevision", { method: "POST" })).json();
+    assert.ok(b.nbArticlesEvalues > 0 && b.nbArticlesMieuxQueMoyenne > 0);
+    assert.equal(await onglet.locator("#tableMethodes tbody tr").count(), 4);
+    assert.equal(await onglet.locator("#tableArticles tbody tr").count(), b.articles.length);
+    await onglet.locator("#filtre").selectOption("mieux");
+    assert.equal(await onglet.locator("#tableArticles tbody tr").count(), b.articles.filter(a => a.retenue !== "MOYENNE").length);
+    // Le détail d'un article trace la consommation et les prévisions rejouées.
+    await onglet.locator("#tableArticles tbody tr").first().click();
+    await onglet.locator("#detail svg").waitFor();
+    assert.equal(await onglet.locator("#detail circle").count(), b.mois.length);
+    assert.equal(await onglet.locator("#detail path").count(), 3, "réel, méthode retenue, moyenne");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

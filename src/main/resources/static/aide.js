@@ -44,6 +44,8 @@
       + "demande pendant le délai + stock de sécurité.", "parametres-derives"],
     stockMax: ["Stock maximum", "Stock de sécurité + taille de lot : le stock le plus haut qu'atteint une gestion conforme "
       + "aux paramètres cibles. Au-delà, c'est du surstock.", "parametres-derives"],
+    wape: ["Erreur de prévision", "Somme des écarts absolus entre prévision et consommation réelle, divisée par la "
+      + "consommation réelle, sur les mois rejoués ; chaque article pèse selon sa valeur consommée.", "prevision-de-la-consommation"],
     couverture: ["Couverture", "Nombre de jours de consommation que le stock permet de servir, au rythme moyen de la "
       + "période.", "5-situation-actuelle"],
     commandesAn: ["Commandes par an", "Nombre de commandes passées chaque année : réceptions réelles côté actuel, demande "

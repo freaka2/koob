@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Prévision</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+#detail { --serie-1: #257de0; --serie-2: #f47230; --serie-3: #8a8f98; }
+@media (prefers-color-scheme: dark) { #detail { --serie-1: #338ced; --serie-2: #e76624; --serie-3: #9aa0a8; } }
+#detail svg { width: 100%; max-width: 860px; height: auto; display: block; }
+#detail svg text { font-size: 11px; fill: var(--doux); }
+.legende { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--doux); margin: 4px 0 8px; }
+.legende i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; margin-right: 5px; vertical-align: 3px; }
+.barre { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.barre label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.barre select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.defile { overflow-x: auto; }
+table.prev td, table.prev th { font-size: 13px; }
+table.prev tr[data-cle] { cursor: pointer; }
+table.prev tr.choisi td { background: var(--accent-doux); }
+.mieux { color: var(--gain); font-weight: 600; }
+.motif { color: var(--doux); font-size: 12px; }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html" class="actif">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+  <div class="droite"><span class="num" id="periode" data-sans-traduction></span></div>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Prévision de consommation</h2>
+      <p class="sous" style="margin:0">Chaque méthode est rejouée sur le passé : le mois est prévu avec les seuls mois qui le précèdent, puis comparé
+        à ce qui a été consommé. Une méthode n'est retenue pour un article que si elle se trompe nettement moins que la simple moyenne.</p></div>
+  </div>
+  <div id="contenu"><div class="chargement">Contrôle des prévisions…</div></div>
+</main>
+
+<script src="/commun.js"></script>
+<script>
+const METHODES = {
+  MOYENNE: "Moyenne de l'historique", MOYENNE_MOBILE: "Moyenne mobile 3 mois",
+  LISSAGE: "Lissage exponentiel", LISSAGE_SAISONNIER: "Lissage avec saisonnalité",
+};
+let bilan, filtre = "", choisi = null;
+
+const cle = a => a.code + "@" + a.site;
+const pourcent = v => v == null ? "—" : pct.format(v);
+const signePct = v => v == null ? "—" : (v > 0.005 ? "+" : "") + pct.format(v);
+const LOCALE = window.koobI18n?.langue === "en" ? "en-GB" : "fr-FR";
+const nomMois = m => new Date(m + "-01T00:00:00").toLocaleDateString(LOCALE, { month: "short", year: "2-digit" });
+const methode = (a, m) => a.methodes.find(x => x.methode === m);
+
+function afficher() {
+  const b = bilan;
+  if (!b.nbArticlesEvalues) {
+    $("contenu").innerHTML = `<div class="carte vide">Pas assez d'historique : il faut au moins
+      <span>${b.minHistorique + 3}</span> mois complets pour rejouer une prévision et la contrôler sur trois mois.</div>`;
+    return;
+  }
+  const moyenne = b.methodes.find(m => m.methode === "MOYENNE");
+  const meilleure = b.methodes.filter(m => m.disponible && m.methode !== "MOYENNE").sort((x, y) => x.wape - y.wape)[0];
+  $("contenu").innerHTML = `
+  ${b.saisonnaliteDisponible ? "" : `<p class="info">La saisonnalité demande deux ans d'historique au moins (et trois mois de plus pour la contrôler) :
+    importez une extraction plus longue pour l'essayer.</p>`}
+  <div class="kpis">
+    <div class="carte kpi"><div class="libelle">Articles contrôlés</div><div class="valeur num">${fmt0.format(b.nbArticlesEvalues)}</div>
+      <div class="detail"><span>${fmt0.format(b.mois.length - b.minHistorique)}</span> <span>mois rejoués chacun</span></div></div>
+    <div class="carte kpi vert"><div class="libelle">Une prévision bat la moyenne</div><div class="valeur num">${fmt0.format(b.nbArticlesMieuxQueMoyenne)}</div>
+      <div class="detail"><span>erreur réduite d'au moins</span> <span>${pct.format(b.seuilGain)}</span></div></div>
+    <div class="carte kpi"><div class="libelle" data-aide="wape">Erreur de la moyenne</div><div class="valeur num">${pourcent(moyenne.wape)}</div>
+      <div class="detail">écart absolu / consommation, en valeur</div></div>
+    ${meilleure ? `<div class="carte kpi bleu"><div class="libelle">Erreur de la meilleure méthode</div><div class="valeur num">${pourcent(meilleure.wape)}</div>
+      <div class="detail">${METHODES[meilleure.methode]}</div></div>` : ""}
+  </div>
+  <div class="carte"><h3>Les méthodes, sur tous les articles contrôlés</h3>
+    <p class="sous">Erreurs pondérées par la valeur consommée. Biais positif : la méthode prévoit trop.</p>
+    <div class="defile"><table class="prev" id="tableMethodes"><thead><tr><th>Méthode</th><th class="n">Erreur</th><th class="n">Biais</th>
+      <th class="n">Erreur / moyenne</th><th class="n">Fait mieux que la moyenne</th><th class="n">Retenue pour</th></tr></thead><tbody>
+    ${b.methodes.map(m => `<tr><td>${METHODES[m.methode]}</td>${m.disponible ? `<td class="n">${pourcent(m.wape)}</td><td class="n">${signePct(m.biais)}</td>
+      <td class="n ${m.ratioMoyenne < 1 - 1e-9 ? "mieux" : ""}">${m.ratioMoyenne == null ? "—" : fmt1.format(m.ratioMoyenne * 100) + " %"}</td>
+      <td class="n">${m.methode === "MOYENNE" ? "—" : fmt0.format(m.nbMieuxQueMoyenne)}</td><td class="n">${fmt0.format(m.nbRetenue)}</td>`
+      : `<td colspan="5" class="motif">historique trop court</td>`}</tr>`).join("")}
+    </tbody></table></div></div>
+  <div id="zoneDetail">${choisi ? detail(choisi) : ""}</div>
+  ${tableArticles()}`;
+  installer();
+}
+
+function tableArticles() {
+  const b = bilan;
+  const lignes = b.articles.filter(a => !filtre || (filtre === "mieux" ? a.retenue !== "MOYENNE" : a.retenue === "MOYENNE"));
+  return `<div class="carte"><h3>Articles</h3>
+    <div class="barre"><label>Afficher <select id="filtre">
+      <option value="" ${filtre === "" ? "selected" : ""}>Tous</option>
+      <option value="mieux" ${filtre === "mieux" ? "selected" : ""}>Une prévision bat la moyenne</option>
+      <option value="moyenne" ${filtre === "moyenne" ? "selected" : ""}>La moyenne suffit</option></select></label></div>
+    <p class="sous">Les plus gros consommateurs d'abord. Cliquez une ligne pour voir la prévision rejouée mois par mois.</p>
+    <div class="defile"><table class="prev" id="tableArticles"><thead><tr><th>Article</th><th>Segment</th><th class="n">Conso / an</th><th>Méthode retenue</th>
+      <th class="n">Erreur réduite</th>${b.moisPrevus.map(m => `<th class="n" data-sans-traduction>${nomMois(m)}</th>`).join("")}</tr></thead><tbody>
+    ${lignes.map(a => { const r = methode(a, a.retenue); return `<tr data-cle="${esc(cle(a))}" class="${choisi === cle(a) ? "choisi" : ""}">
+      <td><b>${esc(a.code)}</b> <span class="motif">${esc(a.site)}</span><br><span class="motif" data-sans-traduction>${esc(a.designation)}</span></td>
+      <td class="num" data-sans-traduction>${esc(a.classeAbc + a.classeXyz)}</td><td class="n">${euros(a.valeurConsommation)}</td><td>${METHODES[a.retenue]}</td>
+      <td class="n ${a.gainSurMoyenne > 0 ? "mieux" : ""}">${a.gainSurMoyenne > 0 ? pct.format(a.gainSurMoyenne) : "—"}</td>
+      ${(r?.prochains || []).map(v => `<td class="n">${qte(v)}</td>`).join("")}</tr>`; }).join("")}
+    </tbody></table></div>
+    ${b.nbArticlesEvalues > b.articles.length ? `<p class="motif"><span>${fmt0.format(b.articles.length)}</span> premiers articles sur <span>${fmt0.format(b.nbArticlesEvalues)}</span>.</p>` : ""}</div>`;
+}
+
+/** Consommation réelle, prévisions rejouées (méthode retenue et moyenne) et mois à venir. */
+function detail(k) {
+  const a = bilan.articles.find(x => cle(x) === k);
+  if (!a) return "";
+  const retenue = methode(a, a.retenue), moyenne = methode(a, "MOYENNE");
+  const mois = [...bilan.mois, ...bilan.moisPrevus];
+  const n = bilan.mois.length;
+  const valeurs = [...a.historique, ...retenue.previsionsPassees, ...retenue.prochains, ...moyenne.previsionsPassees].filter(v => v != null);
+  const max = Math.max(...valeurs, 1) * 1.1;
+  const L = 860, H = 260, G = 54, D = 30, Hh = 16, B = 26;
+  const X = i => G + i * (L - G - D) / (mois.length - 1);
+  const Y = v => Hh + (1 - v / max) * (H - Hh - B);
+  const trace = (points, couleur, pointille) => {
+    const d = points.map(([i, v], j) => `${j ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+    return `<path d="${d}" fill="none" stroke="${couleur}" stroke-width="2" ${pointille ? `stroke-dasharray="5 4"` : ""} stroke-linejoin="round"/>`;
+  };
+  const serie = tab => tab.map((v, i) => [i, v]).filter(([, v]) => v != null);
+  let svg = `<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Consommation mensuelle et prévisions" data-sans-traduction>`;
+  for (let k2 = 0; k2 <= 4; k2++) {
+    const v = max / 1.1 * k2 / 4;
+    svg += `<line x1="${G}" x2="${L - D}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--trait)"/><text x="${G - 6}" y="${Y(v) + 4}" text-anchor="end">${qte(v)}</text>`;
+  }
+  mois.forEach((m, i) => { if (i % Math.ceil(mois.length / 12) === 0 || i === n) svg += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${nomMois(m)}</text>`; });
+  svg += `<rect x="${X(n - 0.5)}" y="${Hh}" width="${X(mois.length - 1) - X(n - 0.5) + D}" height="${H - Hh - B}" fill="var(--fond)"/>`;
+  svg += trace(serie(moyenne.previsionsPassees).concat(moyenne.prochains.map((v, j) => [n + j, v])), "var(--serie-3)", true);
+  if (a.retenue !== "MOYENNE") {
+    svg += trace(serie(retenue.previsionsPassees).concat(retenue.prochains.map((v, j) => [n + j, v])), "var(--serie-2)", true);
+  }
+  svg += trace(serie(a.historique), "var(--serie-1)", false);
+  a.historique.forEach((v, i) => svg += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--serie-1)" stroke="var(--carte)" stroke-width="2"><title>${nomMois(mois[i])} : ${qte(v)}</title></circle>`);
+  const lignes = [`<span><i style="border-color:var(--serie-1)"></i>Consommation réelle</span>`,
+    a.retenue !== "MOYENNE" ? `<span><i style="border-color:var(--serie-2);border-top-style:dashed"></i>${METHODES[a.retenue]}</span>` : "",
+    `<span><i style="border-color:var(--serie-3);border-top-style:dashed"></i>${METHODES.MOYENNE}</span>`];
+  return `<div class="carte" id="detail"><h3><span data-sans-traduction>${esc(a.code)} · ${esc(a.designation)}</span></h3>
+    <p class="sous">Chaque point pointillé est la prévision faite avec les seuls mois antérieurs ; la zone grisée, les mois à venir.
+      <a href="/#article=${encodeURIComponent(a.code + "@" + a.site)}">Ouvrir la fiche</a></p>
+    <div class="legende">${lignes.join("")}</div>${svg}</svg>
+    <table class="prev"><thead><tr><th>Méthode</th><th class="n">Erreur moyenne par mois</th><th class="n">Biais</th><th class="n">Erreur / moyenne</th></tr></thead><tbody>
+    ${a.methodes.map(m => `<tr><td>${METHODES[m.methode]}${m.methode === a.retenue ? ` <span class="motif">(retenue)</span>` : ""}</td>
+      <td class="n">${qte(m.erreurMoyenne)} ${esc(a.unite || "")}</td><td class="n">${m.biais > 0 ? "+" : ""}${qte(m.biais)}</td>
+      <td class="n">${m.ratioMoyenne == null ? "—" : fmt1.format(m.ratioMoyenne * 100) + " %"}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function installer() {
+  document.querySelectorAll("#tableArticles tr[data-cle]").forEach(tr => tr.onclick = () => {
+    choisi = choisi === tr.dataset.cle ? null : tr.dataset.cle;
+    afficher();
+    if (choisi) $("detail").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  $("filtre").onchange = e => { filtre = e.target.value; afficher(); };
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    bilan = await envoyer("/api/prevision", "POST", await parametresCourants());
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; return; }
+  $("periode").textContent = bilan.mois.length ? nomMois(bilan.mois[0]) + " → " + nomMois(bilan.mois.at(-1)) : "";
+  afficher();
+});
+</script>
+</body>
+</html>
