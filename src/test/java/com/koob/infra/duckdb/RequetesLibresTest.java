@@ -16,6 +16,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class RequetesLibresTest {
 
@@ -120,5 +122,15 @@ class RequetesLibresTest {
     void explique_les_tables_disponibles() {
         assertThatThrownBy(() -> entrepot.requeteLibre("SELECT * FROM stocks", 10))
                 .hasMessageContaining("articles, mouvements, receptions, commandes_ouvertes");
+    }
+
+    @Test
+    void retire_les_points_virgules_et_commentaires_de_fin_en_temps_lineaire() {
+        assertEquals("SELECT 1", RequetesLibres.sansFin("SELECT 1;"));
+        assertEquals("SELECT 1", RequetesLibres.sansFin("SELECT 1; -- fin\n -- encore\n;"));
+        assertEquals("SELECT ';' -- a;b", RequetesLibres.sansFin("SELECT ';' -- a;b"));
+        assertEquals("SELECT 1 -- x", RequetesLibres.sansFin("SELECT 1 -- x"));
+        String piege = ";" + "--".repeat(50_000);
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(1), () -> RequetesLibres.sansFin(piege));
     }
 }

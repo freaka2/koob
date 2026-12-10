@@ -75,9 +75,40 @@ final class RequetesLibres {
     private RequetesLibres() {
     }
 
+    /**
+     * Retire les points-virgules finaux, chacun éventuellement suivi de commentaires « -- ». Une boucle plutôt qu'une
+     * expression régulière : chaque caractère est lu une fois au plus, quelle que soit la requête reçue.
+     */
+    static String sansFin(String sql) {
+        String r = sql.strip();
+        int fin = r.length();
+        for (int i = r.lastIndexOf(';', fin - 1); i >= 0 && queDesCommentaires(r, i + 1, fin);
+                i = r.lastIndexOf(';', fin - 1)) {
+            fin = i;
+        }
+        return r.substring(0, fin).strip();
+    }
+
+    /** Vrai si chaque ligne de {@code r[debut, fin)} est vide ou commence par « -- ». */
+    private static boolean queDesCommentaires(String r, int debut, int fin) {
+        boolean debutDeLigne = true;
+        for (int i = debut; i < fin; i++) {
+            char c = r.charAt(i);
+            if (c == '\n') {
+                debutDeLigne = true;
+            } else if (debutDeLigne && !Character.isWhitespace(c)) {
+                if (!r.startsWith("--", i)) {
+                    return false;
+                }
+                debutDeLigne = false;
+            }
+        }
+        return true;
+    }
+
     static ResultatRequete executer(Connection connexion, String sql, int limite) {
         // Point-virgule final, éventuellement suivi de commentaires de fin de ligne : retiré avant l'encapsulation.
-        String requete = sql.strip().replaceAll(";\\s*(--[^\\n]*\\s*)*$", "");
+        String requete = sansFin(sql);
         valider(connexion, requete);
         String cte = TABLES.entrySet().stream().map(e -> e.getKey() + " AS (" + e.getValue() + ")")
                 .collect(Collectors.joining(",\n"));

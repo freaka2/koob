@@ -575,7 +575,7 @@ const MOIS_NOMS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juille
 const valeursConnues = {};
 
 function comprendre(question) {
-  const t = sansAccents(question), etat = structuredClone(ETAT_VIDE), compris = [];
+  const t = sansAccents(question), etat = structuredClone(ETAT_VIDE);
   // Axes : les mots qui suivent « par », « chaque », « quels »… (« la famille X » est un filtre, pas un axe), dans
   // l'ordre de la phrase.
   const AMORCE = /(^\s*|(\bpar|\bchaque|\bselon|\bquel(le)?s?|\bles( \d+)?( plus| moins)?|\btop( \d+)?|\bdes|\bet)\s+)$/;
