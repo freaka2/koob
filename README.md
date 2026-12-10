@@ -66,6 +66,10 @@ rien ne quitte le poste.
 - `/decisions.html` : journal des décisions (proposition, validation, application, export ERP, mesure des
   gains réalisés), scénarios de réglages comparés et **arbitrage taux de service / stock** (courbe par classe ABC du
   stock de sécurité qu'exige chaque taux, coût d'un point de service, taux cible à essayer sur le tableau de bord).
+- `/revue.html` : **revue mensuelle des stocks**, trois pages A4 à imprimer ou enregistrer en PDF (indicateurs et
+  écart à l'import précédent, ce qu'il faut retenir, changements de classe, dérives et nouveaux dormants, commandes
+  urgentes, surstocks, fournisseurs à recadrer, notes à revoir, décisions en cours) ; site, auteur et commentaire
+  se saisissent sur la page et restent dans le navigateur.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :

@@ -496,6 +496,7 @@ function vueDirection() {
     <div class="kpi violet"><div class="l" data-aide="dormant">Provision à examiner</div><div class="v num">${keur(s.stockDormantValeur)}</div><div class="d">${s.nbArticlesDormants} articles sans sortie sur la période</div></div>
     <div class="kpi ${s.tauxServiceObserveGlobal != null && s.tauxServiceObserveGlobal < s.tauxServiceGlobal ? "rouge" : "vert"}"><div class="l">Service obtenu → visé</div><div class="v num">${pct(s.tauxServiceObserveGlobal)}</div><div class="d">cible ${pct(s.tauxServiceGlobal)}</div></div>
   </div>
+  <p class="pas-imprime"><a href="/revue.html">Imprimer la revue mensuelle des stocks</a></p>
   ${vueEvolution()}
   ${historique.length > 1 ? vueChangements() : ""}
   <div class="carte"><h2>Ce que coûte le stock, famille par famille</h2>

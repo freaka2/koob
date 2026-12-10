@@ -479,6 +479,36 @@ test("la vue direction compare deux imports article par article", async () => {
   }
 });
 
+test("la revue mensuelle tient sur trois pages A4 et compare à l'import précédent", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/revue.html", { waitUntil: "networkidle" });
+    await onglet.locator(".page").first().waitFor();
+    assert.equal(await onglet.locator(".page").count(), 3);
+    const texte = await onglet.locator("#revue").innerText();
+    assert.match(texte, /Valeur du stock[\s\S]*depuis l'import précédent[\s\S]*Ce qu'il faut retenir[\s\S]*commandes à passer/i);
+    assert.match(texte, /Changent de classe[\s\S]*Commandes urgentes[\s\S]*Fournisseurs à recadrer/i);
+    // Un champ laissé vide ne s'imprime pas ; un champ rempli est gardé et recopié sur chaque page.
+    await onglet.locator("[data-champ=site]").first().evaluate(e => { e.textContent = "Usine de Lyon"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.revue")).site), "Usine de Lyon");
+    assert.equal(await onglet.locator("[data-champ=site]").last().innerText(), "Usine de Lyon");
+    await onglet.emulateMedia({ media: "print" });
+    assert.equal(await onglet.locator("[data-champ=commentaire]").isVisible(), false);
+    const debordes = await onglet.evaluate(() => {
+      const a4 = 297 * 96 / 25.4;
+      return [...document.querySelectorAll(".page")].filter(p => p.offsetHeight > a4 + 1).map(p => p.querySelector("h1, h2")?.textContent);
+    });
+    assert.deepEqual(debordes, []);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la fiabilité fournisseurs compare délai réel et délai ERP, puis exporte les délais à corriger", async () => {
   const contexte = await navigateur.newContext({ acceptDownloads: true });
   const onglet = await contexte.newPage();
