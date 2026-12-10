@@ -111,8 +111,8 @@ public class ConfigurationKoob {
     }
 
     @Bean
-    public ServiceCube serviceCube(EntrepotCube entrepot) {
-        return new ServiceCube(entrepot);
+    public ServiceCube serviceCube(EntrepotCube entrepot, ServiceAnalyse analyse) {
+        return new ServiceCube(entrepot, analyse);
     }
 
     @Bean

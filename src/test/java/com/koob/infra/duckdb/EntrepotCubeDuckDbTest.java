@@ -1,12 +1,15 @@
 package com.koob.infra.duckdb;
 
 import com.koob.domaine.modele.Article;
+import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.ExtractionInvalideException;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.appro.CommandeOuverte;
 import com.koob.domaine.modele.cube.CelluleCube;
 import com.koob.domaine.modele.cube.Dimension;
+import com.koob.domaine.modele.cube.LigneMouvement;
+import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -140,6 +144,54 @@ class EntrepotCubeDuckDbTest {
         assertThat(entrepot.commandesOuvertes()).containsExactly(c1, c2);
         entrepot.remplacer(List.of(article("Z", "X", "1")), List.of());
         assertThat(entrepot.commandesOuvertes()).isEmpty();
+    }
+
+    private static RequeteCube requete(List<Dimension> axes, Map<Dimension, Set<String>> filtres,
+                                       Map<Dimension, Set<String>> exclusions) {
+        return new RequeteCube(axes, Set.of(), null, null, false, filtres, exclusions, null);
+    }
+
+    @Test
+    void filtre_et_exclut_des_valeurs_d_axe() {
+        var seulementAcier = requete(List.of(Dimension.ARTICLE), Map.of(Dimension.FAMILLE, Set.of("ACIER")),
+                Map.of(Dimension.TYPE_MOUVEMENT, Set.of("RECEPTION")));
+
+        assertThat(entrepot.interroger(seulementAcier).cellules())
+                .extracting(c -> c.coordonnees().get(Dimension.ARTICLE) + "=" + c.quantite().stripTrailingZeros().toPlainString())
+                .containsExactly("A=-8", "B=-1");
+        // La valeur affichée pour une famille absente se filtre comme les autres.
+        var sansFamille = requete(List.of(), Map.of(Dimension.FAMILLE, Set.of("(sans famille)")), null);
+        assertThat(entrepot.interroger(sansFamille).cellules().getFirst().nbMouvements()).isEqualTo(1);
+    }
+
+    @Test
+    void detaille_les_mouvements_d_une_case_du_plus_recent_au_plus_ancien() {
+        var janvierA = requete(List.of(), Map.of(Dimension.ARTICLE, Set.of("A"), Dimension.MOIS, Set.of("2025-01")), null);
+
+        PageMouvements page = entrepot.mouvements(janvierA, 0, 1);
+
+        assertThat(page.total()).isEqualTo(2);
+        assertThat(page.lignes()).singleElement().satisfies(l -> {
+            assertThat(l.date()).isEqualTo(LocalDate.parse("2025-01-10"));
+            assertThat(l.designation()).isEqualTo("Article A");
+            assertThat(l.type()).isEqualTo(TypeMouvement.CONSOMMATION);
+            assertThat(l.valeur()).isEqualByComparingTo("-10");
+        });
+        assertThat(entrepot.mouvements(janvierA, 1, 10).lignes()).extracting(LigneMouvement::type)
+                .containsExactly(TypeMouvement.RECEPTION);
+    }
+
+    @Test
+    void regroupe_par_classe_issue_de_l_analyse_sans_rien_ecrire() {
+        var classes = Map.of(
+                new CleArticle("A", "1000"), Map.of(Dimension.CLASSE_ABC, "A", Dimension.SEGMENT, "AX"),
+                new CleArticle("B", "1000"), Map.of(Dimension.CLASSE_ABC, "B", Dimension.SEGMENT, "BZ"));
+        var parClasse = new RequeteCube(List.of(Dimension.CLASSE_ABC), Set.of(TypeMouvement.CONSOMMATION), null, null,
+                false, null, Map.of(Dimension.SEGMENT, Set.of("BZ")), classes);
+
+        assertThat(entrepot.interroger(parClasse).cellules())
+                .extracting(c -> c.coordonnees().get(Dimension.CLASSE_ABC) + "=" + c.nbMouvements())
+                .containsExactly("(non classé)=1", "A=2");
     }
 
     private static Article article(String code, String famille, String prix) {

@@ -183,9 +183,7 @@ final class Doublures {
         public ResultatCube interroger(RequeteCube requete) {
             Map<List<String>, com.koob.domaine.modele.cube.CelluleCube> cellules = new LinkedHashMap<>();
             for (MouvementStock m : mouvements) {
-                if ((!requete.types().isEmpty() && !requete.types().contains(m.type()))
-                        || (requete.du() != null && m.date().isBefore(requete.du()))
-                        || (requete.au() != null && m.date().isAfter(requete.au()))) {
+                if (!retenu(requete, m)) {
                     continue;
                 }
                 Map<com.koob.domaine.modele.cube.Dimension, String> coord = new LinkedHashMap<>();
@@ -193,8 +191,7 @@ final class Doublures {
                     coord.put(d, switch (d) {
                         case ARTICLE -> m.codeArticle();
                         case SITE -> m.site();
-                        case TYPE_MOUVEMENT -> m.type().name();
-                        default -> throw new UnsupportedOperationException(d.name());
+                        default -> valeur(requete, d, m);
                     });
                 }
                 cellules.merge(List.copyOf(coord.values()),
@@ -203,6 +200,57 @@ final class Doublures {
                                 a.quantite().add(b.quantite()), java.math.BigDecimal.ZERO, a.nbMouvements() + 1));
             }
             return new ResultatCube(requete.dimensions(), List.copyOf(cellules.values()));
+        }
+
+        /** Valeur d'un axe pour un mouvement : article, site, type, ou classement issu de l'analyse. */
+        private static String valeur(RequeteCube requete, com.koob.domaine.modele.cube.Dimension d, MouvementStock m) {
+            return switch (d) {
+                case ARTICLE -> m.codeArticle();
+                case SITE -> m.site();
+                case MAGASIN -> m.magasin();
+                case TYPE_MOUVEMENT -> m.type().name();
+                default -> {
+                    if (!d.issueDeLAnalyse()) {
+                        throw new UnsupportedOperationException(d.name());
+                    }
+                    var c = requete.classements().get(m.cleArticle());
+                    yield c == null || c.get(d) == null ? RequeteCube.NON_CLASSE : c.get(d);
+                }
+            };
+        }
+
+        private static boolean retenu(RequeteCube requete, MouvementStock m) {
+            if ((!requete.types().isEmpty() && !requete.types().contains(m.type()))
+                    || (requete.du() != null && m.date().isBefore(requete.du()))
+                    || (requete.au() != null && m.date().isAfter(requete.au()))) {
+                return false;
+            }
+            for (var f : requete.filtres().entrySet()) {
+                if (!f.getValue().contains(valeur(requete, f.getKey(), m))) {
+                    return false;
+                }
+            }
+            for (var f : requete.exclusions().entrySet()) {
+                if (f.getValue().contains(valeur(requete, f.getKey(), m))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public com.koob.domaine.modele.cube.PageMouvements mouvements(RequeteCube requete, int debut, int limite) {
+            List<MouvementStock> retenus = mouvements.stream().filter(m -> retenu(requete, m))
+                    .sorted(Comparator.comparing(MouvementStock::date).reversed()).toList();
+            Map<CleArticle, Article> parCle = new java.util.HashMap<>();
+            articles.forEach(a -> parCle.put(a.cle(), a));
+            return new com.koob.domaine.modele.cube.PageMouvements(retenus.size(), debut,
+                    retenus.stream().skip(debut).limit(limite).map(m -> {
+                        Article a = parCle.get(m.cleArticle());
+                        return new com.koob.domaine.modele.cube.LigneMouvement(m.date(), m.codeArticle(),
+                                a == null ? null : a.designation(), m.site(), m.magasin(), m.type(),
+                                m.codeOrigine(), m.quantite(), a == null ? null : m.quantite().multiply(a.prixUnitaire()));
+                    }).toList());
         }
 
         @Override

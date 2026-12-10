@@ -5,6 +5,7 @@ import com.koob.domaine.modele.CleArticle;
 import com.koob.domaine.modele.MouvementStock;
 import com.koob.domaine.modele.analyse.FluxJournalier;
 import com.koob.domaine.modele.cube.EtatEntrepot;
+import com.koob.domaine.modele.cube.PageMouvements;
 import com.koob.domaine.modele.cube.RequeteCube;
 import com.koob.domaine.modele.cube.ResultatCube;
 
@@ -23,6 +24,12 @@ public interface EntrepotCube {
     void remplacer(List<Article> articles, Iterable<MouvementStock> mouvements);
 
     ResultatCube interroger(RequeteCube requete);
+
+    /**
+     * Mouvements qui satisfont les types, dates, filtres et exclusions de la requête (ses axes sont ignorés),
+     * du plus récent au plus ancien.
+     */
+    PageMouvements mouvements(RequeteCube requete, int debut, int limite);
 
     EtatEntrepot etat();
 
