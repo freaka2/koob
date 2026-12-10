@@ -37,6 +37,26 @@
   tr.total td { background:var(--total); font-weight:600; }
   .oblig { color:var(--erreur); }
   .champ select { width:100%; } .champ input { width:100%; margin-top:4px; }
+  /* Exploration du cube */
+  .questions { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+  .questions button { background:var(--total); color:var(--texte); border:1px solid var(--trait); border-radius:16px; padding:5px 12px; }
+  .questions button.actif { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .cube-reglages { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; border-top:1px solid var(--trait); padding-top:4px; }
+  .cube-reglages h3 { margin-top:10px; }
+  .puces { display:flex; flex-wrap:wrap; gap:6px; }
+  .puces button { background:var(--carte); color:var(--texte); border:1px solid var(--trait); border-radius:16px; padding:4px 11px; text-align:left; }
+  .puces button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .puces button .rang { display:inline-block; min-width:16px; font-weight:700; margin-right:4px; }
+  button.lien { background:none; color:var(--accent); padding:0; text-decoration:underline; }
+  .cube-resume { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin:16px 0 8px; color:var(--doux); }
+  table.cube th[data-tri] { cursor:pointer; user-select:none; }
+  table.cube th[data-tri]:hover { color:var(--accent); }
+  table.cube td.vide { color:transparent; }
+  table.cube tr.total td { background:var(--total); }
+  table.cube tr.general td { border-top:2px solid var(--texte); }
+  table.cube .barre { display:inline-block; height:8px; border-radius:2px; background:var(--accent); opacity:.35; margin-right:6px; vertical-align:middle; }
+  table.cube .neg { color:var(--doux); }
+  #suiteCube button { margin-top:10px; }
 </style>
 <script src="/anonymisation.js"></script>
 <script src="/espace.js"></script>
@@ -173,20 +193,42 @@
   </section>
 
   <section id="cube">
-    <h2>Cube des mouvements</h2>
-    <div class="ligne" id="dimensions"></div>
-    <div class="ligne" style="margin-top:10px" id="types"></div>
-    <div class="ligne" style="margin-top:10px">
-      <label>Du <input type="date" id="du"></label>
-      <label>Au <input type="date" id="au"></label>
-      <label><input type="checkbox" id="sousTotaux" checked> Sous-totaux</label>
-      <button id="interroger">Interroger</button>
+    <h2>Explorer les mouvements (cube)</h2>
+    <p class="aide">Tous les mouvements importés, additionnés comme vous le voulez : partez d'une question toute prête, ou
+      composez la vôtre en trois choix. Le tableau se met à jour tout seul. Utile pour rapprocher les totaux de l'ERP.</p>
+    <div class="questions" id="questions" role="group" aria-label="Questions toutes prêtes"></div>
+    <div class="cube-reglages">
+      <div>
+        <h3>① Regrouper par</h3>
+        <p class="aide">Cliquez les axes dans l'ordre voulu : le premier forme les grands groupes, le suivant les détaille.</p>
+        <div class="puces" id="axes"></div>
+        <p class="aide" id="ordreAxes"></p>
+      </div>
+      <div>
+        <h3>② Quels mouvements ?</h3>
+        <p class="aide">Aucun coché = tous les mouvements.</p>
+        <div class="puces" id="types"></div>
+      </div>
+      <div>
+        <h3>③ Sur quelle période ?</h3>
+        <div class="ligne"><label>Du <input type="date" id="du"></label><label>au <input type="date" id="au"></label></div>
+        <div class="ligne" style="margin-top:8px">
+          <button type="button" class="lien" data-periode="tout">Toute la période</button>
+          <button type="button" class="lien" data-periode="12">12 derniers mois</button>
+          <button type="button" class="lien" data-periode="3">3 derniers mois</button>
+        </div>
+        <label style="margin-top:10px"><input type="checkbox" id="sousTotaux" checked> Sous-totaux par groupe</label>
+      </div>
     </div>
-    <div class="tableau" style="margin-top:14px"><table id="resultat"></table></div>
+    <div class="cube-resume">
+      <span id="resume"></span>
+      <button type="button" class="secondaire" id="exporterCube">Exporter (Excel)</button>
+    </div>
+    <div class="tableau"><table id="resultat" class="cube"></table></div>
+    <div id="suiteCube"></div>
   </section>
 </main>
 <script>
-const DIMENSIONS = ["FAMILLE","ARTICLE","SITE","MAGASIN","TYPE_MOUVEMENT","ANNEE","MOIS"];
 const LIBELLES_CONVENTION = { SIGNEE: "déjà signées", SELON_TYPE: "selon le type de mouvement", SELON_SENS: "selon une colonne sens" };
 const FIXE = "__fixe__";
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
@@ -416,34 +458,208 @@ $("mapSupprimer").onclick = async () => {
 };
 
 /* ---------- Cube ---------- */
-function cases(conteneur, valeurs, cochees) {
-  conteneur.innerHTML = valeurs.map(v =>
-    `<label><input type="checkbox" value="${v}" ${cochees.includes(v) ? "checked" : ""}> ${joli(v)}</label>`).join("");
-}
-const cochees = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+const AXES = {
+  FAMILLE: ["Famille", "Famille d'articles de l'ERP"],
+  ARTICLE: ["Article", "Chaque référence, avec sa désignation"],
+  SITE: ["Site", "Usine, dépôt ou division"],
+  MAGASIN: ["Magasin", "Magasin ou emplacement de stockage"],
+  TYPE_MOUVEMENT: ["Type de mouvement", "Réception, consommation, vente…"],
+  ANNEE: ["Année", "Année du mouvement"],
+  MOIS: ["Mois", "Mois du mouvement"],
+};
+const TYPES = {
+  RECEPTION: ["Réceptions", "Entrées : fournisseurs, retours de production"],
+  CONSOMMATION: ["Consommations", "Sorties pour la production ou un centre de coût"],
+  VENTE: ["Ventes", "Sorties livrées aux clients"],
+  TRANSFERT: ["Transferts", "Entre magasins ou entre sites"],
+  AJUSTEMENT: ["Ajustements", "Écarts d'inventaire, rebuts, régularisations"],
+  AUTRE: ["Autres", "Mouvements sans type reconnu"],
+};
+const QUESTIONS = [
+  { libelle: "Consommation par mois", axes: ["MOIS"], types: ["CONSOMMATION"], sousTotaux: true },
+  { libelle: "Familles qui consomment le plus", axes: ["FAMILLE"], types: ["CONSOMMATION"], sousTotaux: false, tri: ["valeur", -1] },
+  { libelle: "Entrées et sorties par mois", axes: ["MOIS", "TYPE_MOUVEMENT"], types: [], sousTotaux: true },
+  { libelle: "Consommation par site et magasin", axes: ["SITE", "MAGASIN"], types: ["CONSOMMATION"], sousTotaux: true },
+  { libelle: "Articles les plus mouvementés", axes: ["ARTICLE"], types: [], sousTotaux: false, tri: ["nbMouvements", -1] },
+  { libelle: "Ajustements d'inventaire par article", axes: ["ARTICLE"], types: ["AJUSTEMENT"], sousTotaux: false, tri: ["valeur", 1] },
+];
+const PAGE_CUBE = 200;
+const cube = { axes: ["FAMILLE"], types: ["CONSOMMATION"], tri: null, resultat: null, affichees: PAGE_CUBE, etat: null };
+const moisFr = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric" });
+const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
-async function interroger() {
-  const p = new URLSearchParams();
-  const dims = DIMENSIONS.filter(d => cochees("dimensions").includes(d));
-  if (dims.length) p.set("dimensions", dims.join(","));
-  if (cochees("types").length) p.set("types", cochees("types").join(","));
-  if ($("du").value) p.set("du", $("du").value);
-  if ($("au").value) p.set("au", $("au").value);
-  p.set("sousTotaux", $("sousTotaux").checked);
-  try {
-    const r = await appel("/api/cube?" + p);
-    const entete = r.dimensions.map(d => `<th>${joli(d)}</th>`).join("")
-      + `<th class="n">Quantité</th><th class="n">Valeur (€)</th><th class="n">Mouvements</th>`;
-    const lignes = r.cellules.map(c => {
-      const total = Object.values(c.coordonnees).some(v => v === null) || r.dimensions.length === 0;
-      return `<tr class="${total ? "total" : ""}">`
-        + r.dimensions.map(d => `<td>${esc(c.coordonnees[d] ?? "Total")}</td>`).join("")
-        + `<td class="n">${nf.format(c.quantite)}</td><td class="n">${nf.format(c.valeur)}</td><td class="n">${nf.format(c.nbMouvements)}</td></tr>`;
-    }).join("");
-    $("resultat").innerHTML = `<thead><tr>${entete}</tr></thead><tbody>${lignes}</tbody>`;
-  } catch (e) { $("resultat").innerHTML = `<tr><td class="erreur">${esc(e.message)}</td></tr>`; }
+function libelleValeur(dim, v, r) {
+  if (v == null) return "";
+  if (dim === "MOIS") return moisFr.format(new Date(v + "-01T12:00:00"));
+  if (dim === "TYPE_MOUVEMENT") return (TYPES[v] || [v])[0];
+  if (dim === "ARTICLE" && r.libellesArticles[v]) return `${v} · ${r.libellesArticles[v]}`;
+  return v;
 }
-$("interroger").onclick = interroger;
+
+/** Valeur d'axe en HTML : les données (codes, désignations, familles…) ne sont pas traduites. */
+function valeurHtml(dim, v, r) {
+  const t = esc(libelleValeur(dim, v, r));
+  return dim === "MOIS" || dim === "TYPE_MOUVEMENT" ? t : `<span data-sans-traduction>${t}</span>`;
+}
+
+function dessinerReglages() {
+  $("questions").innerHTML = QUESTIONS.map((q, i) => `<button type="button" data-question="${i}">${esc(q.libelle)}</button>`).join("");
+  $("axes").innerHTML = Object.entries(AXES).map(([k, [l, d]]) => {
+    const rang = cube.axes.indexOf(k);
+    return `<button type="button" data-axe="${k}" title="${esc(d)}" aria-pressed="${rang >= 0}">${rang >= 0 ? `<span class="rang">${rang + 1}</span>` : ""}${esc(l)}</button>`;
+  }).join("");
+  $("ordreAxes").innerHTML = cube.axes.length
+    ? "<span>Lignes :</span> " + cube.axes.map(a => `<b>${esc(AXES[a][0])}</b>`).join(" › ")
+    : "Aucun axe : un seul total pour tous les mouvements.";
+  $("types").innerHTML = Object.entries(TYPES).filter(([k]) => !modele || modele.typesMouvement.includes(k)).map(([k, [l, d]]) =>
+    `<button type="button" data-type="${k}" title="${esc(d)}" aria-pressed="${cube.types.includes(k)}">${esc(l)}</button>`).join("");
+}
+
+$("questions").onclick = e => {
+  const b = e.target.closest("[data-question]"); if (!b) return;
+  const q = QUESTIONS[b.dataset.question];
+  cube.axes = [...q.axes]; cube.types = [...q.types]; cube.tri = q.tri || null;
+  $("sousTotaux").checked = q.sousTotaux;
+  dessinerReglages();
+  $("questions").querySelectorAll("button").forEach(x => x.classList.toggle("actif", x === b));
+  interroger();
+};
+$("axes").onclick = e => {
+  const b = e.target.closest("[data-axe]"); if (!b) return;
+  const k = b.dataset.axe, i = cube.axes.indexOf(k);
+  if (i >= 0) cube.axes.splice(i, 1); else cube.axes.push(k);
+  modifie();
+};
+$("types").onclick = e => {
+  const b = e.target.closest("[data-type]"); if (!b) return;
+  const k = b.dataset.type, i = cube.types.indexOf(k);
+  if (i >= 0) cube.types.splice(i, 1); else cube.types.push(k);
+  modifie();
+};
+document.querySelectorAll("[data-periode]").forEach(b => b.onclick = () => {
+  const fin = cube.etat?.derniereDate;
+  if (b.dataset.periode === "tout" || !fin) { $("du").value = ""; $("au").value = ""; }
+  else {
+    const d = new Date(fin + "T12:00:00"); d.setMonth(d.getMonth() - Number(b.dataset.periode)); d.setDate(d.getDate() + 1);
+    $("du").value = d.toISOString().slice(0, 10); $("au").value = fin;
+  }
+  modifie();
+});
+["du", "au", "sousTotaux"].forEach(id => $(id).onchange = modifie);
+function modifie() {
+  $("questions").querySelectorAll("button").forEach(x => x.classList.remove("actif"));
+  dessinerReglages();
+  interroger();
+}
+
+let attenteCube, numeroCube = 0;
+async function interroger() {
+  clearTimeout(attenteCube);
+  attenteCube = setTimeout(async () => {
+    const p = new URLSearchParams();
+    if (cube.axes.length) p.set("dimensions", cube.axes.join(","));
+    if (cube.types.length) p.set("types", cube.types.join(","));
+    if ($("du").value) p.set("du", $("du").value);
+    if ($("au").value) p.set("au", $("au").value);
+    p.set("sousTotaux", $("sousTotaux").checked && cube.axes.length > 0);
+    const numero = ++numeroCube;   // une réponse plus lente ne doit pas écraser la plus récente
+    try {
+      const reponse = await appel("/api/cube?" + p);
+      if (numero !== numeroCube) return;
+      cube.resultat = reponse;
+      cube.affichees = PAGE_CUBE;
+      afficherCube();
+    } catch (e) { if (numero !== numeroCube) return; $("resultat").innerHTML = `<tr><td class="erreur">${esc(e.message)}</td></tr>`; $("resume").textContent = ""; }
+  }, 150);
+}
+
+/** Sorties seules (consommations, ventes) : affichées en positif, plus naturel à lire. */
+const SORTIES = ["CONSOMMATION", "VENTE"];
+const signeCube = () => cube.types.length && cube.types.every(t => SORTIES.includes(t)) ? -1 : 1;
+
+/** Lignes à afficher : triées si demandé (sans sous-totaux), le total général toujours en dernier. */
+function lignesCube(r) {
+  const estTotal = c => r.dimensions.length > 0 && Object.values(c.coordonnees).some(v => v == null);
+  const general = r.cellules.filter(c => r.dimensions.length > 0 && r.dimensions.every(d => c.coordonnees[d] == null));
+  let lignes = r.cellules.filter(c => !general.includes(c));
+  if (cube.tri && !lignes.some(estTotal)) {
+    const [cle, sens] = cube.tri;
+    const signe = cle === "nbMouvements" ? 1 : signeCube();
+    lignes = [...lignes].sort((a, b) => sens * signe * (Number(a[cle]) - Number(b[cle])));
+  }
+  return { lignes, general, estTotal };
+}
+
+function afficherCube() {
+  const r = cube.resultat;
+  const signe = signeCube();
+  const { lignes, general, estTotal } = lignesCube(r);
+  const detail = lignes.filter(c => !estTotal(c));
+  const max = Math.max(1, ...detail.map(c => Math.abs(Number(c.valeur))));
+  const tri = cle => cube.tri && cube.tri[0] === cle ? (cube.tri[1] < 0 ? " ▼" : " ▲") : "";
+  const triable = r.dimensions.length > 0 && !lignes.some(estTotal);
+  const th = (cle, texte, titre) => `<th class="n" ${triable ? `data-tri="${cle}"` : ""} title="${esc(titre)}"><span>${texte}</span>${tri(cle)}</th>`;
+  const entete = (r.dimensions.length ? r.dimensions.map(d => `<th>${esc(AXES[d]?.[0] || d)}</th>`).join("") : "<th></th>")
+    + (signe < 0 ? th("quantite", "Quantité sortie", "Quantité consommée ou vendue")
+      : th("quantite", "Quantité nette", "Entrées comptées en +, sorties en −"))
+    + (signe < 0 ? th("valeur", "Valeur sortie (€)", "Quantité × prix unitaire de l'article")
+      : th("valeur", "Valeur (€)", "Quantité × prix unitaire de l'article ; sorties en −"))
+    + th("nbMouvements", "Mouvements", "Nombre de lignes de mouvement additionnées");
+  const precedente = {};
+  const ligne = (c, general) => {
+    const total = general || estTotal(c);
+    let cellules = r.dimensions.length ? "" : "<td>Total</td>";
+    r.dimensions.forEach((d, i) => {
+      const v = c.coordonnees[d];
+      if (general) { cellules += i === 0 ? `<td>Total général</td>` : "<td></td>"; return; }
+      if (total) {
+        // Sous-total : « Total <groupe> » sous la colonne du groupe, rien ailleurs.
+        const groupe = r.dimensions.findIndex(x => c.coordonnees[x] == null) - 1;
+        cellules += i === groupe ? `<td><span>Total</span> ${valeurHtml(d, v, r)}</td>` : "<td></td>";
+        return;
+      }
+      // Valeur répétée du groupe parent : estompée pour faire ressortir les groupes.
+      const groupe = r.dimensions.slice(0, i + 1).map(x => c.coordonnees[x]).join("\u0001");
+      const repete = !total && i < r.dimensions.length - 1 && precedente[i] === groupe;
+      precedente[i] = groupe;
+      cellules += `<td class="${repete ? "vide" : ""}">${valeurHtml(d, v, r)}</td>`;
+    });
+    const val = signe * Number(c.valeur), q = signe * Number(c.quantite);
+    const barre = total ? "" : `<span class="barre" style="width:${Math.round(60 * Math.abs(val) / max)}px"></span>`;
+    return `<tr class="${total ? "total" : ""} ${general ? "general" : ""}">${cellules}
+      <td class="n ${q < 0 ? "neg" : ""}">${nf0.format(q)}</td><td class="n">${barre}${nf0.format(val)}</td><td class="n">${nf0.format(c.nbMouvements)}</td></tr>`;
+  };
+  const visibles = r.dimensions.length ? lignes.slice(0, cube.affichees) : [];
+  const fin = r.dimensions.length ? general : r.cellules;
+  $("resultat").innerHTML = `<thead><tr>${entete}</tr></thead><tbody>${visibles.map(c => ligne(c, false)).join("")}`
+    + fin.map(c => ligne(c, true)).join("") + "</tbody>";
+  const reste = r.dimensions.length ? lignes.length - visibles.length : 0;
+  $("suiteCube").innerHTML = reste > 0 ? `<button type="button" class="secondaire" id="plusCube">Afficher ${nf0.format(Math.min(reste, PAGE_CUBE))} lignes de plus (${nf0.format(reste)} restantes)</button>` : "";
+  if (reste > 0) $("plusCube").onclick = () => { cube.affichees += PAGE_CUBE; afficherCube(); };
+  const somme = cle => (r.dimensions.length ? detail : r.cellules).reduce((t, c) => t + Number(c[cle]), 0);
+  $("resume").innerHTML = `<span>${nf0.format(r.dimensions.length ? detail.length : 1)} ligne(s)</span> · <span>${nf0.format(somme("nbMouvements"))} mouvements</span> · `
+    + `${nf0.format(signe * somme("valeur"))} € <span>${signe < 0 ? "sortis" : "(entrées − sorties)"}</span>`
+    + (triable ? " · <span>cliquez un en-tête de colonne chiffrée pour trier</span>" : "");
+  $("resultat").querySelectorAll("th[data-tri]").forEach(t => t.onclick = () => {
+    const cle = t.dataset.tri;
+    cube.tri = [cle, cube.tri && cube.tri[0] === cle ? -cube.tri[1] : -1];
+    afficherCube();
+  });
+}
+
+$("exporterCube").onclick = () => {
+  const r = cube.resultat; if (!r) return;
+  const { lignes, general } = lignesCube(r);
+  const cel = v => { const t = String(v ?? ""); return /[;"\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; };
+  const num = v => String(v).replace(".", ",");
+  const csv = [[...r.dimensions.map(d => AXES[d]?.[0] || d), signeCube() < 0 ? "Quantité sortie" : "Quantité nette",
+    signeCube() < 0 ? "Valeur sortie (€)" : "Valeur (€)", "Mouvements"].map(cel).join(";")]
+    .concat([...lignes, ...(r.dimensions.length ? general : [])].map(c => [...r.dimensions.map(d => c.coordonnees[d] == null ? "Total" : libelleValeur(d, c.coordonnees[d], r)),
+      num(signeCube() * c.quantite), num(signeCube() * c.valeur), c.nbMouvements].map(cel).join(";"))).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "koob-cube.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
 
 /* ---------- Réceptions de commandes d'achat ---------- */
 let champsReceptions = [];
@@ -547,10 +763,10 @@ for (const [fichier, bouton, url] of [["fichierAffectations", "importerAffectati
   modele = await appel("/api/modele-interne");
   $("mConvention").innerHTML = modele.conventionsSigne.map(c => `<option value="${c}">${LIBELLES_CONVENTION[c]}</option>`).join("");
   $("mTypeDefaut").innerHTML = modele.typesMouvement.map(t => `<option value="${t}">${joli(t)}</option>`).join("");
-  cases($("dimensions"), DIMENSIONS, ["FAMILLE"]);
-  cases($("types"), modele.typesMouvement, ["CONSOMMATION"]);
+  dessinerReglages();
   await chargerMappings();
   await rafraichirEtat();
+  cube.etat = await appel("/api/etat").catch(() => null);
   interroger();
 })();
 </script>

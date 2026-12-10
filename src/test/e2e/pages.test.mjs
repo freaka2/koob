@@ -172,6 +172,32 @@ test("la note de qualité de l'exemple s'affiche et s'exporte", async () => {
   }
 });
 
+test("le cube répond à une question toute prête et se recompose axe par axe", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/donnees.html#cube", { waitUntil: "networkidle" });
+    await onglet.click("#questions >> text=Consommation par site et magasin");
+    await onglet.waitForFunction(() => /^Site\s+Magasin/.test(document.querySelector("#resultat thead")?.innerText || "")
+      && document.querySelector("#resultat tbody tr.general"));
+    assert.match(await onglet.locator("#resultat thead").innerText(), /Site\s+Magasin\s+Quantité sortie/);
+    assert.match(await onglet.locator("#resultat tbody tr.total").first().innerText(), /^Total \S+/);
+    assert.match(await onglet.locator("#resume").innerText(), /ligne\(s\) · [\d\s\u202f]+ mouvements · [\d\s\u202f]+ € sortis/);
+    assert.match(await onglet.locator("#ordreAxes").innerText(), /Site › Magasin/);
+    // Axe article seul, sans sous-totaux : chaque ligne montre la désignation à côté du code.
+    await onglet.click('#axes [data-axe="SITE"]');
+    await onglet.click('#axes [data-axe="MAGASIN"]');
+    await onglet.click('#axes [data-axe="ARTICLE"]');
+    await onglet.uncheck("#sousTotaux");
+    await onglet.waitForFunction(() => document.querySelector("#resultat thead th")?.textContent === "Article");
+    assert.match(await onglet.locator("#resultat tbody tr").first().innerText(), /^\S+ · \S/);
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporterCube")]);
+    assert.equal(telechargement.suggestedFilename(), "koob-cube.csv");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la démo se remet à zéro depuis le menu des profils", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();
