@@ -7,6 +7,14 @@ public final class Parametrage {
     }
 
     /** Ce qui classe les articles en ABC. */
+    /** Ce que mesure le second axe de la matrice (classes XYZ). */
+    public enum CritereXyz {
+        /** Coefficient de variation de la demande par maille : X régulier, Z erratique. */
+        REGULARITE,
+        /** Prix unitaire, en tranches : reflet de la taille, du poids ou de la criticité de la pièce. */
+        PRIX_UNITAIRE
+    }
+
     public enum CritereAbc {
         /** Valeur consommée (quantité × prix) : le classement de référence. */
         VALEUR,

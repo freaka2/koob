@@ -103,6 +103,11 @@ koob also computes the **average demand interval** (ADI, Syntetos and Boylan):
 ADI = n / number of buckets with consumption
 ```
 
+**Other second axis: price bands.** In the settings, the XYZ axis can rank items by **unit price** instead of
+regularity: X up to the first threshold (€5 by default), Y up to the second (€50), Z above. Crossed with the ABC on
+the number of issues, it links handling frequency to the size or weight of parts. The segment policies must be
+adapted to this new meaning of the columns; demand regularity is still measured to flag irregular demand.
+
 An item is flagged **“irregular demand”** if `ADI > 1.32` (intermittent demand) or `CV > 1` (erratic demand).
 For these items, the normal distribution assumption of §3 is fragile: see §4 and §8.
 

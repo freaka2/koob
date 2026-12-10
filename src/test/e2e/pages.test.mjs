@@ -131,6 +131,29 @@ test("les jours fériés et les fermetures se règlent dans les paramètres", as
   }
 });
 
+test("la matrice croise l'ABC des mouvements avec des tranches de prix réglées au curseur", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  try {
+    await onglet.goto(BASE + "/", { waitUntil: "networkidle" });
+    await onglet.click("#btnParametres");
+    await onglet.selectOption("#pCritere", "NB_SORTIES");
+    await onglet.selectOption("#pCritereXyz", "PRIX_UNITAIRE");
+    assert.equal(await onglet.locator('[data-xyz-borne="0"]').inputValue(), "5");
+    await onglet.locator('[data-curseur="xyz"]').first().fill("400");   // échelle logarithmique : 10 €
+    assert.equal(await onglet.locator('[data-xyz-borne="0"]').inputValue(), "10");
+    await onglet.locator('[data-curseur="abc"]').first().fill("70");
+    assert.equal(await onglet.locator('[data-abc-borne="0"]').inputValue(), "70");
+    await onglet.click("#btnRecalculer");
+    await onglet.waitForFunction(() => resultat.parametres.critereXyz === "PRIX_UNITAIRE");
+    assert.match(await onglet.locator("#axesMatrice").innerText(), /nombre de mouvements[\s\S]*X ≤ 10,00 €/);
+    assert.equal(await onglet.evaluate("resultat.parametres.classesAbc[0].borne"), 70);
+    await onglet.evaluate(() => localStorage.clear());
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la note de qualité de l'exemple s'affiche et s'exporte", async () => {
   const contexte = await navigateur.newContext({ acceptDownloads: true });
   const onglet = await contexte.newPage();
