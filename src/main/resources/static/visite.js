@@ -173,6 +173,12 @@
     texte: () => "Chaque décision fige les paramètres cibles d'un périmètre et le gain attendu. Une fois appliquée dans "
       + "l'ERP, koob <b>mesure le gain réel</b> sur les extractions suivantes.",
   };
+  const PLAN = {
+    page: "/actions.html", cible: ".kpis",
+    titre: "Le plan d'actions",
+    texte: () => `${kpi("Actions ouvertes")} actions ouvertes, dont ${kpi("En retard")} en retard : quoi, qui, pour quand. `
+      + "Le point quotidien, la revue hebdomadaire et la revue mensuelle lisent ce même plan (bouton <b>Rituels</b>).",
+  };
   const PROPOSER = {
     page: "/commandes.html", cible: ".kpis",
     titre: "Le fichier pour l'ERP",
@@ -225,9 +231,9 @@
           titre: "Les fournisseurs à recadrer",
           texte: () => "Un fournisseur en retard oblige tous les portefeuilles à surstocker : retards et délais réels, "
             + "et le stock de sécurité que coûte chacun." },
-        ECHELONNER, DECIDER],
+        ECHELONNER, DECIDER, PLAN],
       fin: "Vous avez vu où est le surstock, l'effet d'une politique, les portefeuilles et les fournisseurs à recadrer, "
-        + "puis comment consigner et mesurer les décisions.",
+        + "puis comment consigner et mesurer les décisions et suivre le plan d'actions des rituels.",
     },
     appro: {
       titre: "Visite Approvisionneur",
@@ -327,14 +333,14 @@
         { page: "/donnees.html", cible: "#cube",
           titre: "Contrôler avec le client",
           texte: () => "Avant tout diagnostic : les totaux par site, type de mouvement et mois, à rapprocher de l'ERP avec le client." },
-        MATRICE, FOURNISSEURS, ET_SI, EFFET, DECIDER],
+        MATRICE, FOURNISSEURS, ET_SI, EFFET, DECIDER, PLAN],
       fin: "Vous avez vu le diagnostic, son contrôle, les leviers chiffrés et le plan d'actions. "
         + "La présentation sert de restitution au comité, sur les chiffres du client.",
     },
   };
 
   const ECRANS = { "/": "Tableau de bord", "/pilotage.html": "Pilotage", "/decisions.html": "Décisions",
-    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/commandes.html": "Proposition de commandes", "/fournisseurs.html": "Fiabilité fournisseurs", "/prevision.html": "Prévision de consommation", "/revue.html": "Revue mensuelle", "/import.html": "Importer",
+    "/reseau.html": "Réseau & SDLI", "/echelonnement.html": "Échelonnement", "/commandes.html": "Proposition de commandes", "/fournisseurs.html": "Fiabilité fournisseurs", "/prevision.html": "Prévision de consommation", "/revue.html": "Revue mensuelle", "/actions.html": "Plan d'actions", "/import.html": "Importer",
     "/donnees.html": "Données & mappings" };
 
   /* ---------- État ---------- */

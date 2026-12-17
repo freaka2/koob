@@ -485,6 +485,31 @@ at least 10%); the best one wins, otherwise the average stays. Overall: error = 
 Forecasts are indicative: they change neither the safety stock nor the reorder point, which rely on average demand
 and its dispersion (§3). They show whether recent consumption is drifting lastingly away from the average.
 
+### Action plan and meetings {#plan-d-actions-et-rituels}
+
+Actions decided in meetings (daily meeting, weekly review, monthly review, gemba walk) make up a single plan: what,
+who, by when, and the item concerned if any. An action is **open** while it is "to do" or "in progress". Day D is
+today's date, not the data date.
+
+- **Overdue**: open action whose due date is before D.
+- **Due this week**: open action whose due date falls between D and D + 6.
+- **Deadlines met** = actions done on time / actions done with a due date, over the last 30 days (D − 29 to D). An
+  action is done on time if the day it is set to "done" is no later than its due date; that day is kept while it
+  stays done, and cleared if it is reopened. Actions without a due date are left out of the rate; with no action
+  done with a due date, it is not measured.
+- **Workload per owner**: open and overdue actions of each person, the most overdue first.
+
+The meetings read the same calculations as the other screens, at the data date:
+
+- **Daily meeting**: threatened stockouts = urgent lines of the order proposal (position below safety stock);
+  deliveries to chase = open-order deliveries whose due date is before the data date, or that rescheduling proposes
+  to bring forward; actions overdue or due by tomorrow at the latest.
+- **Weekly review**: indicators and change since the previous import (as in the monthly review), orders to place by
+  supplier, suppliers to address, items where rescheduling changes at least one delivery, consumption drifts,
+  proposed or approved decisions, open actions.
+
+Safety, quality and participants are entered on the page and stay in the browser.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -553,6 +578,7 @@ where they need an expert's eye.
 | Change from one analysis to the next | `domaine/service/ComparaisonAnalyses.java` |
 | Supplier reliability | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Forecast and backtest | `domaine/service/ServicePrevision.java` |
+| Action plan, overdue actions, deadlines met | `domaine/service/ServicePlanActions.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

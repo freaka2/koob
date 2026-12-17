@@ -3,6 +3,7 @@ package com.koob.infra.hebergement;
 import com.koob.domaine.port.sortant.DepotDecisions;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotNotes;
+import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotOrganisation;
 import com.koob.domaine.port.sortant.DepotScenarios;
@@ -13,6 +14,7 @@ final class EspaceCourant {
 
     record Depots(StockageCube cube, DepotMappings mappings, DepotScenarios scenarios, DepotDecisions decisions,
                   DepotOrganisation organisation, DepotHistorique historique, DepotNotes notes,
+                  DepotActions actions,
                   Correspondances correspondances) {
     }
 

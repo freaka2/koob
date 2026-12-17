@@ -11,6 +11,12 @@ import com.koob.domaine.modele.decision.Decision;
 import com.koob.domaine.modele.decision.DemandeDecision;
 import com.koob.domaine.modele.decision.ProcessusDecisionnel;
 import com.koob.domaine.modele.scenario.Scenario;
+import com.koob.api.rest.ActionControleur;
+import com.koob.domaine.modele.plan.ActionPlan;
+import com.koob.domaine.modele.plan.BilanActions;
+import com.koob.domaine.modele.plan.Rituel;
+import com.koob.domaine.modele.plan.SaisieAction;
+import com.koob.domaine.modele.plan.StatutAction;
 import com.koob.api.rest.MappingControleur;
 import com.koob.domaine.modele.ResumeImport;
 import com.koob.domaine.modele.TypeMouvement;
@@ -30,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
         "koob.organisation.fichier=target/test-organisation.json",
         "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions",
-        "koob.historique.repertoire=target/test-historique"})
+        "koob.historique.repertoire=target/test-historique", "koob.notes.repertoire=target/test-notes",
+        "koob.actions.repertoire=target/test-actions"})
 class KoobApplicationTest {
 
     @Autowired
@@ -59,6 +66,9 @@ class KoobApplicationTest {
 
     @Autowired
     com.koob.api.rest.HistoriqueControleur historique;
+
+    @Autowired
+    ActionControleur actions;
 
     @Test
     void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
@@ -142,17 +152,43 @@ class KoobApplicationTest {
         decisions.proposer(new DemandeDecision("Essai", ProcessusDecisionnel.REVUE_PARAMETRAGE, "Supply", null,
                 scenario.id(), null, new DemandeDecision.Perimetre(List.of(), null, null, null, false, 5)));
 
+        actions.ajouter(new SaisieAction("À effacer", null, null, null, null, null, null, null));
+
         ResumeImport resume = imports.reinitialiserDemonstration();
 
         assertThat(resume.nbArticles()).isEqualTo(180);
         assertThat(scenarios.lister()).isEmpty();
         assertThat(decisions.lister()).isEmpty();
+        // Le plan d'actions revient aux actions de l'exemple
+        assertThat(actions.lister()).hasSize(5).extracting(ActionPlan::titre).doesNotContain("À effacer");
         // L'historique repart de l'exemple seul, quelle que soit la date de l'import précédent
         assertThat(historique.lister()).singleElement().satisfies(point -> {
             assertThat(point.nbArticles()).isEqualTo(180);
             assertThat(point.valeurStock()).isPositive();
             assertThat(point.scoreQualite()).isEqualTo(92);
         });
+    }
+
+    @Test
+    void suit_une_action_du_plan_par_l_api() throws Exception {
+        imports.reinitialiserDemonstration();
+        BilanActions avant = actions.bilan();
+
+        ActionPlan action = actions.ajouter(new SaisieAction("Relancer Fixations Duval", "Julie", null,
+                Rituel.QUOTIDIEN, "200580", "1000", null, null));
+        assertThat(actions.lister()).contains(action);
+        assertThat(actions.bilan().nbOuvertes()).isEqualTo(avant.nbOuvertes() + 1);
+
+        ActionPlan modifiee = actions.modifier(action.id(), new SaisieAction("Relancer Fixations Duval", "Paul", null,
+                null, "200580", "1000", "Livraison promise jeudi", null));
+        assertThat(modifiee.responsable()).isEqualTo("Paul");
+        assertThat(modifiee.rituel()).isEqualTo(Rituel.QUOTIDIEN);
+        ActionPlan faite = actions.changerStatut(action.id(), new ActionControleur.ChangementStatut(StatutAction.FAITE));
+        assertThat(faite.faiteLe()).isNotNull();
+        assertThat(actions.bilan().nbFaitesPeriode()).isEqualTo(avant.nbFaitesPeriode() + 1);
+
+        assertThat(actions.supprimer(action.id()).getStatusCode().value()).isEqualTo(204);
+        assertThat(actions.bilan()).isEqualTo(avant);
     }
 
     @Test

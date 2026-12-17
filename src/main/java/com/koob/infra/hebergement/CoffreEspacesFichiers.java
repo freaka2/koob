@@ -7,6 +7,7 @@ import com.koob.infra.json.Chiffrement;
 import com.koob.infra.json.DepotDecisionsJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotNotesJson;
+import com.koob.infra.json.DepotActionsJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
 import com.koob.infra.organisation.DepotOrganisationJson;
@@ -142,6 +143,7 @@ public final class CoffreEspacesFichiers implements CoffreEspaces {
                 new DepotOrganisationJson(json, dossier.resolve("organisation.bin"), chiffrement),
                 new DepotHistoriqueJson(json, dossier.resolve("historique"), chiffrement),
                 new DepotNotesJson(json, dossier.resolve("notes"), chiffrement),
+                new DepotActionsJson(json, dossier.resolve("actions"), chiffrement),
                 new Correspondances(dossier.resolve("correspondances.bin"), chiffrement));
     }
 

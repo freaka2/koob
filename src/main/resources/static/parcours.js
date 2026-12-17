@@ -13,7 +13,7 @@
       id: "direction", titre: "Direction", detail: "DG, DAF, contrôle de gestion",
       question: "Combien d'argent dort dans les stocks, et que gagne-t-on à agir ?", pilotage: "direction",
       menu: [["Synthèse", "/"], ["Coût par famille", "/pilotage.html#direction"], ["Décisions", "/decisions.html"],
-        ["Revue mensuelle", "/revue.html"], ["Présenter", "/presentation.html"], ["Méthode", "/methode.html"]],
+        ["Revue mensuelle", "/revue.html"], ["Plan d'actions", "/actions.html"], ["Présenter", "/presentation.html"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Mesurer l'argent immobilisé", "/", "Stock, surstock et gain de trésorerie possible, en tête du tableau de bord."],
         ["Voir ce que coûte le stock", "/pilotage.html#direction", "Coût de possession famille par famille, lecture pour le comité de direction."],
@@ -26,13 +26,16 @@
       id: "supply", titre: "Responsable supply chain", detail: "politique de stock, manager appro",
       question: "Où est le surstock, quelle politique appliquer, et qui doit agir ?", pilotage: "manager",
       menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Échelonnement", "/echelonnement.html"], ["Décisions", "/decisions.html"],
-        ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
+        ["Rituels", "/rituels.html#quotidien"], ["Plan d'actions", "/actions.html"], ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Repérer le surstock", "/#matrice", "Matrice ABC/XYZ : cliquez un segment pour filtrer les références."],
         ["Simuler une politique", "/#sTaux", "« Et si… ? » : taux de service, délais, coût de possession."],
         ["Comparer les portefeuilles", "/pilotage.html#manager", "Surstock, dormants et service, approvisionneur par approvisionneur."],
         ["Décider et suivre", "/decisions.html", "Consigner la décision, puis mesurer son effet au prochain import."],
         ["Appliquer dans l'ERP", "/#sectionTout", "Exporter vers Excel les paramètres cibles à saisir dans l'ERP."],
+        ["Animer le point quotidien", "/rituels.html#quotidien", "Quinze minutes devant le tableau : ruptures, réceptions à relancer, actions dues."],
+        ["Tenir la revue hebdomadaire", "/rituels.html#hebdomadaire", "Indicateurs, commandes, rééchelonnement et plan d'actions de la semaine."],
+        ["Suivre le plan d'actions", "/actions.html", "Quoi, qui, pour quand : les actions décidées en réunion, jusqu'à leur clôture."],
         ["Tenir la revue mensuelle", "/revue.html", "La synthèse imprimable du mois, à commenter en réunion."],
       ],
     },
@@ -40,7 +43,7 @@
       id: "appro", titre: "Approvisionneur", detail: "commandes du jour, fournisseurs",
       question: "Que dois-je commander, décaler ou ne plus commander aujourd'hui ?", pilotage: "appro",
       menu: [["Mes commandes", "/pilotage.html#appro"], ["Proposition", "/commandes.html"], ["Prévision", "/prevision.html"], ["Échelonnement", "/echelonnement.html"], ["Mes références", "/#sectionTout"],
-        ["Fournisseurs", "/fournisseurs.html"], ["Décisions", "/decisions.html"]],
+        ["Fournisseurs", "/fournisseurs.html"], ["Point quotidien", "/rituels.html#quotidien"], ["Décisions", "/decisions.html"]],
       etapes: [
         ["Passer les commandes du jour", "/pilotage.html#appro", "Urgences, commandes groupées par fournisseur, réceptions à décaler."],
         ["Préparer le fichier pour l'ERP", "/commandes.html", "Quantités au minimum, au multiple et à la palette, commandes en cours déduites."],
@@ -95,7 +98,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Réseau", "/reseau.html"], ["Plan d'actions", "/decisions.html"], ["Restitution", "/presentation.html"],
+        ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],
@@ -107,11 +110,13 @@
         ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
+        ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
       ],
     },
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
+    ["Plan d'actions", "/actions.html"],
     ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
     ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];
@@ -242,8 +247,9 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
    */
   async function reinitialiserDemo() {
     if (!confirm("Remettre la démo à zéro ?\n\nL'exemple est rechargé (articles, mouvements, réceptions, commandes, "
-      + "organisation) ; les scénarios et les décisions sont supprimés ; les réglages, le profil et les choix faits "
-      + "dans ce navigateur sont oubliés. Les mappings sont gardés.")) return false;
+      + "organisation) ; les scénarios, les décisions et les notes sont supprimés, le plan d'actions revient à celui de "
+      + "l'exemple ; les réglages, le profil et les choix faits dans ce navigateur sont oubliés. Les mappings sont "
+      + "gardés.")) return false;
     const r = await fetch("/api/imports/exemple/reinitialiser", { method: "POST" });
     if (!r.ok) {
       let msg = r.status + " " + r.statusText;

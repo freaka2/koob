@@ -12,10 +12,10 @@
   --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --dormant: #8a5cf5; --alerte: #b7791f; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.outils { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
 .outils .titre { font-weight: 800; font-size: 18px; margin-right: 12px; } .outils .titre span { color: var(--accent); }
 .outils .aide { color: var(--doux); }
-.outils .droite { margin-left: auto; display: flex; gap: 10px; }
+.outils .droite { margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px; }
 button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
 button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 18mm 18mm 16mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
@@ -93,7 +93,7 @@ table.mini th, table.mini td { padding: 3px 5px; font-size: 8.5pt; }
 <div class="outils">
   <div class="titre">koob<span>.</span></div>
   <span class="aide">Revue mensuelle des stocks, trois pages à imprimer · les champs soulignés se modifient</span>
-  <div class="droite"><a class="bouton" href="/pilotage.html#direction">Retour au pilotage</a>
+  <div class="droite"><a class="bouton" href="/rituels.html#quotidien">Autres rituels</a><a class="bouton" href="/actions.html">Plan d'actions</a><a class="bouton" href="/pilotage.html#direction">Retour au pilotage</a>
     <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
 </div>
 <div id="revue"><div class="chargement">Préparation de la revue…</div></div>
@@ -138,7 +138,7 @@ function chiffre(libelle, valeur, avant, format, mauvaiseHausse, classe = "", fo
 }
 
 function construire(d) {
-  const { analyse: r, historique: h, evolution: e, proposition: p, fournisseurs: f, decisions, notes } = d;
+  const { analyse: r, historique: h, evolution: e, proposition: p, fournisseurs: f, decisions, notes, actions, bilan } = d;
   const s = r.synthese, apres = h.at(-1), avant = h.length > 1 ? h.at(-2) : null;
   const pts = v => v == null ? "—" : fmt1.format(v * 100) + " pt";
   const echues = notes.filter(n => n.aRevoir && n.aRevoir <= aujourdhui());
@@ -163,6 +163,8 @@ function construire(d) {
     <span>urgentes, pour</span> <b class="num">${euros(p.valeurTotale)}</b>.`);
   if (f?.receptionsChargees) retenir.push(`<b>${fmt0.format(f.nbACorriger)}</b> <span>délais fournisseurs à corriger dans l'ERP ; les écarts coûtent</span>
     <b class="num">${euros(f.impactSecuriteValeur)}</b> <span>de stock de sécurité.</span>`);
+  if (bilan?.nbOuvertes) retenir.push(`<b>${fmt0.format(bilan.nbOuvertes)}</b> <span>actions ouvertes au plan, dont</span>
+    <b>${fmt0.format(bilan.nbEnRetard)}</b> <span>en retard</span>${bilan.tauxTenue == null ? "." : `<span>; échéances tenues sur 30 jours :</span> <b>${pct.format(bilan.tauxTenue)}</b>.`}`);
   if (echues.length) retenir.push(echues.length === 1 ? `<span>Une note sur un article est à revoir.</span>`
     : `<b>${fmt0.format(echues.length)}</b> <span>notes sur des articles sont à revoir.</span>`);
   pages.push(page(`<h2>Revue mensuelle des stocks</h2>
@@ -198,6 +200,7 @@ function construire(d) {
   // ---- 3. À traiter ce mois
   const surstock = [...r.articles].sort((a, b) => b.gains.surstockValeur - a.gains.surstockValeur).filter(a => a.gains.surstockValeur > 0);
   const actives = decisions.filter(x => x.statut !== "ABANDONNEE" && x.statut !== "APPLIQUEE");
+  const retards = actions.filter(x => (x.statut === "A_FAIRE" || x.statut === "EN_COURS") && x.echeance && x.echeance < bilan.jour);
   pages.push(page(`<h2>À traiter ce mois</h2>
     <div class="deux">
       <div>${liste("Commandes urgentes", urgentes, [["Quantité", x => qte(x.quantite)], ["Valeur", x => euros(x.valeur)]])}</div>
@@ -212,9 +215,14 @@ function construire(d) {
         ${echues.slice(0, LIGNES).map(n => `<tr><td><b>${esc(n.code)}</b> <span class="doux">${esc(n.site)}</span></td><td data-sans-traduction>${esc(n.texte)}</td><td class="d num echue">${jour(n.aRevoir)}</td></tr>`).join("")}</tbody></table>`
         : `<p class="vide">Aucune note à revoir.</p>`}</div>
     </div>
-    <h3>Décisions en cours</h3>${actives.length ? `<table class="mini"><thead><tr><th>Décision</th><th>Statut</th><th class="d">Réf.</th><th class="d">Gain / an attendu</th></tr></thead><tbody>
-      ${actives.slice(0, LIGNES).map(x => `<tr><td data-sans-traduction><b>${esc(x.titre)}</b></td><td>${STATUTS[x.statut] || esc(x.statut)}</td><td class="d num">${x.attendu.nbArticles}</td><td class="d num">${euros(x.attendu.gainAnnuel)}</td></tr>`).join("")}</tbody></table>`
-      : `<p class="vide">Aucune décision en cours.</p>`}`, 3));
+    <div class="deux">
+      <div><h3>Décisions en cours</h3>${actives.length ? `<table class="mini"><thead><tr><th>Décision</th><th>Statut</th><th class="d">Gain / an attendu</th></tr></thead><tbody>
+        ${actives.slice(0, 5).map(x => `<tr><td data-sans-traduction><b>${esc(x.titre)}</b></td><td>${STATUTS[x.statut] || esc(x.statut)}</td><td class="d num">${euros(x.attendu.gainAnnuel)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vide">Aucune décision en cours.</p>`}</div>
+      <div><h3>Plan d'actions : en retard</h3>${retards.length ? `<table class="mini"><thead><tr><th>Action</th><th>Qui</th><th class="d">Pour le</th></tr></thead><tbody>
+        ${retards.slice(0, 5).map(x => `<tr><td data-sans-traduction>${esc(x.titre)}</td><td data-sans-traduction>${esc(x.responsable || "—")}</td><td class="d num echue">${jour(x.echeance)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vide">${actions.length ? "Aucune action en retard." : "Aucune action au plan."}</p>`}</div>
+    </div>`, 3));
 
   $("revue").innerHTML = pages.join("");
 }
@@ -228,11 +236,12 @@ async function demarrer() {
     }
     const p = await parametresCourants();
     const poster = url => envoyer(url, "POST", url.includes("commandes") ? { parametres: p } : p);
-    const [analyse, historique, evolution, proposition, fournisseurs, decisions, notes] = await Promise.all([
+    const [analyse, historique, evolution, proposition, fournisseurs, decisions, notes, actions, bilan] = await Promise.all([
       poster("/api/analyse"), api("/api/historique").catch(() => []), api("/api/historique/evolution").catch(() => null),
       poster("/api/commandes/proposition").catch(() => null), poster("/api/fournisseurs/fiabilite").catch(() => null),
-      api("/api/decisions").catch(() => []), api("/api/notes").catch(() => [])]);
-    construire({ analyse, historique, evolution, proposition, fournisseurs, decisions, notes });
+      api("/api/decisions").catch(() => []), api("/api/notes").catch(() => []),
+      api("/api/actions").catch(() => []), api("/api/actions/bilan").catch(() => null)]);
+    construire({ analyse, historique, evolution, proposition, fournisseurs, decisions, notes, actions, bilan });
   } catch (e) {
     $("revue").innerHTML = `<div class="chargement erreur"><span>Revue impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
   }

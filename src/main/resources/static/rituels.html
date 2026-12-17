@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Rituels</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --dormant: #8a5cf5; --alerte: #b7791f; --alerte-doux: #fdf3e1; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .onglets { display: flex; gap: 4px; flex-wrap: wrap; }
+.outils .onglets a { text-decoration: none; color: var(--doux); padding: 6px 12px; border-radius: 8px; }
+.outils .onglets a.actif { background: var(--accent-doux); color: var(--accent); font-weight: 600; }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit { padding: 3px 9px; font-size: 9.5pt; }
+.page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 14mm 15mm 16mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; display: flex; justify-content: space-between; color: var(--doux); font-size: 8.5pt; border-top: 1px solid var(--trait); padding-top: 4px; }
+h2 { font-size: 18pt; margin: 0 0 2px; }
+h2 + .chapeau { color: var(--doux); margin: 0 0 10px; font-size: 10pt; }
+h3 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 10px 0 5px; display: flex; gap: 8px; align-items: baseline; }
+h3 .duree { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+[contenteditable] { outline: none; border-bottom: 1px dashed var(--trait); min-width: 30mm; display: inline-block; }
+[contenteditable]:empty::before { content: attr(placeholder); color: var(--doux); }
+[contenteditable]:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.ordre { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 4px; padding: 0; list-style: none; counter-reset: o; }
+.ordre li { border: 1px solid var(--trait); border-radius: 8px; padding: 6px 8px; font-size: 9pt; position: relative; counter-increment: o; }
+.ordre li b { display: block; font-size: 9.5pt; }
+.ordre li b::before { content: counter(o) ". "; color: var(--accent); }
+.ordre li .min { color: var(--accent); font-weight: 700; }
+.sqcdp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0; }
+.sqcdp .tuile { border: 1px solid var(--trait); border-radius: 10px; padding: 8px 10px; position: relative; }
+.sqcdp .lettre { position: absolute; top: 6px; right: 9px; font-weight: 900; font-size: 16pt; color: var(--trait); }
+.sqcdp .l { color: var(--doux); font-size: 8.5pt; padding-right: 20px; }
+.sqcdp .v { font-size: 17pt; font-weight: 800; letter-spacing: -.5px; }
+.sqcdp .v [contenteditable] { min-width: 12mm; }
+.sqcdp .d { color: var(--doux); font-size: 8pt; }
+.sqcdp .rouge .v { color: var(--perte); } .sqcdp .vert .v { color: var(--gain); }
+.chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+.chiffre { border: 1px solid var(--trait); border-radius: 10px; padding: 8px 10px; }
+.chiffre .l { color: var(--doux); font-size: 8.5pt; }
+.chiffre .v { font-size: 15pt; font-weight: 800; letter-spacing: -.5px; }
+.chiffre .d { color: var(--doux); font-size: 8pt; }
+.chiffre.rouge .v { color: var(--perte); } .chiffre.vert .v { color: var(--gain); } .chiffre.violet .v { color: var(--dormant); }
+.chiffre .d .hausse { color: var(--perte); } .chiffre .d .baisse { color: var(--gain); }
+table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); padding: 3px 5px; border-bottom: 1.5px solid var(--texte); }
+td { padding: 3px 5px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+th.d, td.d { text-align: right; }
+td select { font: inherit; font-size: 8.5pt; border: 1px solid var(--trait); border-radius: 5px; padding: 1px 3px; background: #fff; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.deux > * { min-width: 0; }
+.doux { color: var(--doux); }
+.vide { color: var(--doux); font-style: italic; margin: 4px 0; }
+.retard { color: var(--perte); font-weight: 700; }
+.deux-lignes { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.ligne { display: block; max-width: 48mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.etiquette { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 0 5px; border-radius: 4px; background: var(--alerte-doux); color: var(--alerte); white-space: nowrap; }
+.etiquette.rouge { background: var(--perte-doux); color: var(--perte); }
+table.vierge td { height: 8mm; }
+.ajout { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; padding: 8px; border-radius: 8px; background: var(--accent-doux); font-size: 9.5pt; }
+.ajout input { font: inherit; font-size: 9.5pt; padding: 4px 6px; border: 1px solid var(--trait); border-radius: 6px; }
+.ajout input[name=titre] { flex: 1 1 60mm; }
+.ajout .erreur { color: var(--perte); flex-basis: 100%; }
+.bilan { font-size: 9.5pt; margin: 2px 0 6px; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .outils, .ecran { display: none !important; }
+  .page { margin: 0; box-shadow: none; break-after: page; }
+  .page:last-child { break-after: auto; }
+  [contenteditable] { border-bottom: 0; }
+  [contenteditable]:empty { display: none; }
+  td select { border: 0; appearance: none; padding: 0; }
+  tr, .chiffre, .tuile, .ordre li { break-inside: avoid; }
+}
+@media not print { .imprime { display: none; } }
+@media screen and (max-width: 230mm) {
+  .page { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; }
+  .ordre, .sqcdp { grid-template-columns: repeat(2, 1fr); } .chiffres { grid-template-columns: repeat(2, 1fr); }
+}
+@media screen and (max-width: 600px) { .deux { grid-template-columns: 1fr; } .defile { overflow-x: auto; } }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <nav class="onglets">
+    <a href="#quotidien" data-rituel="quotidien">Point quotidien</a>
+    <a href="#hebdomadaire" data-rituel="hebdomadaire">Revue hebdomadaire</a>
+    <a href="/revue.html">Revue mensuelle</a>
+  </nav>
+  <div class="droite"><a class="bouton" href="/actions.html">Plan d'actions</a><a class="bouton" href="/pilotage.html">Retour au pilotage</a>
+    <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
+</div>
+<div id="rituel"><div class="chargement">Préparation du rituel…</div></div>
+
+<script src="/commun.js"></script>
+<script>
+const CLE_RITUELS = "koob.rituels";
+const STATUTS = { A_FAIRE: "À faire", EN_COURS: "En cours", FAITE: "Faite", ABANDONNEE: "Abandonnée" };
+const STATUTS_DECISION = { PROPOSEE: "Proposée", VALIDEE: "Validée", APPLIQUEE: "Appliquée", ABANDONNEE: "Abandonnée" };
+const RITUEL_ACTION = { quotidien: "QUOTIDIEN", hebdomadaire: "HEBDOMADAIRE" };
+let donnees = null;
+
+/* ---------- Champs saisis sur la page, gardés dans le navigateur ---------- */
+function champs() {
+  try { return JSON.parse(localStorage.getItem(CLE_RITUELS)) || {}; } catch (_) { return {}; }
+}
+function editable(cle, defaut) {
+  const v = champs()[cle];
+  return `<span contenteditable="true" spellcheck="false" data-champ="${cle}" placeholder="${esc(defaut)}">${esc(v || "")}</span>`;
+}
+document.addEventListener("input", e => {
+  const c = e.target.closest?.("[data-champ]");
+  if (!c) return;
+  const tout = champs(); tout[c.dataset.champ] = c.textContent.trim();
+  document.querySelectorAll(`[data-champ="${c.dataset.champ}"]`).forEach(autre => { if (autre !== c) autre.textContent = c.textContent; });
+  try { localStorage.setItem(CLE_RITUELS, JSON.stringify(tout)); } catch (_) {}
+});
+
+/* ---------- Mise en forme ---------- */
+const jour = iso => iso ? new Date(iso.length > 10 ? iso : iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
+const article = x => `<b>${esc(x.code)}</b> <span class="doux">${esc(x.site || "")}</span><span class="ligne doux" data-sans-traduction title="${esc(x.designation || "")}">${esc(x.designation || "")}</span>`;
+const fournisseur = nom => `<span class="ligne" data-sans-traduction title="${esc(nom || "")}">${esc(nom || "—")}</span>`;
+const personne = r => r ? `<span data-sans-traduction>${esc(r)}</span>` : `<span class="doux">à désigner</span>`;
+const ouverte = a => a.statut === "A_FAIRE" || a.statut === "EN_COURS";
+/** Numéro de semaine ISO 8601 (la semaine 1 contient le premier jeudi de l'année). */
+function semaineIso(iso) {
+  const d = new Date(iso + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7);
+  const premierJeudi = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d - premierJeudi) / 864e5 - 3 + (premierJeudi.getUTCDay() + 6) % 7) / 7);
+}
+function plusJours(iso, n) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+function page(nom, contenu, numero, total) {
+  return `<section class="page">${contenu}
+    <div class="pied"><span><span>${nom}</span> · ${editable("equipe", "Équipe ou secteur")}</span><span><span>koob · page</span> <span>${numero}</span>/<span>${total}</span></span></div></section>`;
+}
+function ordreDuJour(points) {
+  return `<ol class="ordre">${points.map(([titre, minutes, detail]) => `<li><b>${titre}</b><span class="min">${minutes} min</span> · <span>${detail}</span></li>`).join("")}</ol>`;
+}
+function liste(lignes, colonnes, vide, max) {
+  if (!lignes.length) return `<p class="vide">${vide}</p>`;
+  return `<div class="defile"><table><thead><tr>${colonnes.map(c => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr></thead><tbody>
+    ${lignes.slice(0, max).map(x => `<tr>${colonnes.map(c => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    ${lignes.length > max ? `<p class="doux" style="font-size:8.5pt;margin:2px 0"><span>et</span> <span>${fmt0.format(lignes.length - max)}</span> <span>autres</span></p>` : ""}`;
+}
+/** Valeur et écart à l'import précédent ; « hausse » en rouge quand monter est une mauvaise nouvelle. */
+function chiffre(libelle, valeur, avant, format, mauvaiseHausse, classe = "", formatEcart = format) {
+  let d = "";
+  if (avant != null && valeur != null) {
+    const e = valeur - avant;
+    const sens = Math.abs(e) < 1e-9 ? "" : (e > 0) === mauvaiseHausse ? "hausse" : "baisse";
+    d = `<span class="${sens}" data-sans-traduction>${e > 0 ? "+" : ""}${formatEcart(e)}</span> <span>depuis l'import précédent</span>`;
+  }
+  return `<div class="chiffre ${classe}"><div class="l">${libelle}</div><div class="v num" data-sans-traduction>${valeur == null ? "—" : format(valeur)}</div><div class="d">${d}</div></div>`;
+}
+
+/* ---------- Plan d'actions, commun aux rituels ---------- */
+function tableActions(actions, vide, max) {
+  const j = donnees.bilan.jour;
+  return liste(actions, [
+    ["Action", a => `<span class="deux-lignes" title="${esc(a.titre)}"><span data-sans-traduction>${esc(a.titre)}</span>${a.code ? ` <span class="doux">(${esc(a.code)})</span>` : ""}</span>`],
+    ["Qui", a => personne(a.responsable)],
+    ["Pour quand", a => a.echeance ? `<span class="num ${a.echeance < j ? "retard" : ""}">${jour(a.echeance)}</span>` : "—", "d"],
+    ["Statut", a => `<select data-action="${esc(a.id)}" aria-label="Statut">${options(STATUTS, a.statut)}</select>`],
+  ], vide, max);
+}
+function nouvellesActions(rituel, lignesVierges) {
+  return `<table class="vierge imprime"><thead><tr><th>Quoi</th><th style="width:30%">Qui</th><th style="width:18%">Pour quand</th></tr></thead>
+    <tbody>${"<tr><td></td><td></td><td></td></tr>".repeat(lignesVierges)}</tbody></table>
+    <form class="ajout ecran" data-rituel="${rituel}">
+      <input name="titre" required maxlength="300" placeholder="Nouvelle action : quoi ?">
+      <input name="responsable" maxlength="80" placeholder="Qui ?" list="responsables">
+      <input name="echeance" type="date" aria-label="Pour quand ?">
+      <button class="primaire petit" type="submit">Ajouter au plan</button>
+      <span class="erreur"></span>
+    </form>`;
+}
+
+/* ---------- Point quotidien ---------- */
+function quotidien() {
+  const { analyse: r, proposition: p, echelonnement: e, actions, bilan: b } = donnees;
+  const j = b.jour, demain = plusJours(j, 1);
+  const urgentes = p ? p.lignes.filter(l => l.urgente) : [];
+  const echeances = e?.commandesChargees ? e.articles.flatMap(s => s.lignes.map(l => ({ ...l, code: s.code, site: s.site, designation: s.designation })))
+    .filter(l => l.dateActuelle < e.au || l.action === "AVANCER")
+    .sort((x, y) => x.dateActuelle.localeCompare(y.dateActuelle)) : [];
+  const aSuivre = actions.filter(a => ouverte(a) && a.echeance && a.echeance <= demain);
+  const contenu = `<h2>Point quotidien</h2>
+    <p class="chapeau"><span>Le</span> <span class="num">${jour(j)}</span> · <span>15 minutes, debout, devant le tableau</span> ·
+      <span>animé par</span> ${editable("animateurQuotidien", "Animateur")} · <span>données au</span> <span class="num">${jour(r.synthese.au)}</span></p>
+    ${ordreDuJour([["Sécurité, qualité", 2, "tour de table, incidents d'hier"], ["Ruptures", 4, "références qui menacent de manquer"],
+      ["Réceptions", 3, "livraisons en retard ou à avancer"], ["Plan d'actions", 4, "en retard, dues aujourd'hui ou demain"],
+      ["Nouvelles actions", 2, "quoi, qui, pour quand"]])}
+    <h3>Indicateurs du jour</h3>
+    <div class="sqcdp">
+      <div class="tuile"><span class="lettre">S</span><div class="l">Sécurité : jours sans accident</div><div class="v num">${editable("joursSansAccident", "—")}</div><div class="d">saisi par l'équipe</div></div>
+      <div class="tuile"><span class="lettre">Q</span><div class="l">Qualité : non-conformités d'hier</div><div class="v num">${editable("nonConformites", "—")}</div><div class="d">saisi par l'équipe</div></div>
+      <div class="tuile"><span class="lettre">C</span><div class="l">Coût : valeur du stock</div><div class="v num" data-sans-traduction>${euros(r.synthese.valeurStockActuel)}</div><div class="d"><span>dont surstock</span> <span data-sans-traduction>${euros(r.synthese.surstockValeur)}</span></div></div>
+      <div class="tuile ${urgentes.length ? "rouge" : "vert"}"><span class="lettre">D</span><div class="l">Délai : ruptures menacées</div><div class="v num">${fmt0.format(urgentes.length)}</div><div class="d"><span>${fmt0.format(echeances.length)}</span> <span>réceptions à relancer</span></div></div>
+      <div class="tuile ${b.nbEnRetard ? "rouge" : "vert"}"><span class="lettre">P</span><div class="l">Plan : actions en retard</div><div class="v num">${fmt0.format(b.nbEnRetard)}</div><div class="d"><span>sur</span> <span>${fmt0.format(b.nbOuvertes)}</span> <span>ouvertes</span></div></div>
+    </div>
+    <div class="deux">
+      <div><h3>Ruptures menacées : commander et relancer <span class="duree">4 min</span></h3>
+        ${liste(urgentes, [["Article", article], ["Stock / sécurité", x => `<span class="num">${qte(x.stock)} / ${qte(x.stockSecurite)}</span> <span class="doux">${esc(x.unite || "")}</span>`, "d"],
+          ["Fournisseur", x => fournisseur(x.fournisseur)]], "Aucune référence sous son stock de sécurité.", 4)}</div>
+      <div><h3>Réceptions à relancer <span class="duree">3 min</span></h3>
+        ${!e?.commandesChargees ? `<p class="vide">Aucune commande ouverte chargée : importez-les dans Données &amp; mappings.</p>`
+          : liste(echeances, [["Article", article], ["Fournisseur", x => fournisseur(x.fournisseur)],
+            ["Prévue le", x => `<span class="num">${jour(x.dateActuelle)}</span><br>${x.dateActuelle < e.au ? `<span class="etiquette rouge">en retard</span>`
+              : `<span class="etiquette"><span>avancer au</span> <span>${jour(x.nouvelleDate)}</span></span>`}`, "d"]], "Aucune livraison en retard ni à avancer.", 4)}</div>
+    </div>
+    <h3>Plan d'actions : en retard, dues aujourd'hui ou demain <span class="duree">4 min</span></h3>
+    ${tableActions(aSuivre, "Aucune action due d'ici demain.", 4)}
+    <h3>Nouvelles actions <span class="duree">2 min</span></h3>
+    ${nouvellesActions("QUOTIDIEN", 2)}`;
+  return page("Point quotidien", contenu, 1, 1);
+}
+
+/* ---------- Revue hebdomadaire ---------- */
+function hebdomadaire() {
+  const { analyse: r, historique: h, evolution: ev, proposition: p, echelonnement: e, fournisseurs: f, actions, bilan: b, decisions } = donnees;
+  const s = r.synthese, apres = h.at(-1), avant = h.length > 1 ? h.at(-2) : null;
+  const pts = v => v == null ? "—" : fmt1.format(v * 100) + " pt";
+  const ouvertes = actions.filter(ouverte);
+  const reechelonner = e?.commandesChargees ? e.articles.filter(x => x.nbModifiees > 0) : [];
+  const enCours = decisions.filter(x => x.statut === "PROPOSEE" || x.statut === "VALIDEE");
+  const page1 = `<h2>Revue hebdomadaire appro et planning</h2>
+    <p class="chapeau"><span>Semaine</span> <span class="num">${semaineIso(b.jour)}</span> · <span>le</span> <span class="num">${jour(b.jour)}</span> ·
+      <span>45 minutes</span> · <span>animée par</span> ${editable("animateurHebdo", "Animateur")} · <span>données au</span> <span class="num">${jour(s.au)}</span></p>
+    <p class="chapeau" style="margin-top:-6px"><span>Participants :</span> ${editable("participantsHebdo", "appro, planning, magasin, production")}</p>
+    ${ordreDuJour([["Indicateurs", 10, "tendance depuis l'import précédent"], ["Commandes", 10, "à passer, fournisseurs à recadrer"],
+      ["Rééchelonnement", 10, "commandes en cours à décaler ou annuler"], ["Plan d'actions", 10, "retards, charge de chacun"],
+      ["Escalade", 5, "ce qui monte en revue mensuelle"]])}
+    <h3>Indicateurs de la semaine <span class="duree">10 min</span></h3>
+    <div class="chiffres">
+      ${chiffre("Valeur du stock", apres?.valeurStock ?? s.valeurStockActuel, avant?.valeurStock, euros, true)}
+      ${chiffre("Surstock", apres?.surstockValeur ?? s.surstockValeur, avant?.surstockValeur, euros, true, "rouge")}
+      ${chiffre("Stock dormant", apres?.stockDormantValeur ?? s.stockDormantValeur, avant?.stockDormantValeur, euros, true, "violet")}
+      ${chiffre("Service obtenu", apres?.tauxServiceObserve, avant?.tauxServiceObserve, v => pct.format(v), false, "", pts)}
+    </div>
+    <div class="chiffres">
+      ${chiffre("Ruptures menacées", p?.nbUrgentes, null, v => fmt0.format(v), true, p?.nbUrgentes ? "rouge" : "vert")}
+      ${chiffre("Commandes à passer", p?.valeurTotale, null, euros, true)}
+      ${chiffre("Actions en retard", b.nbEnRetard, null, v => fmt0.format(v), true, b.nbEnRetard ? "rouge" : "vert")}
+      ${chiffre("Échéances tenues (30 j)", b.tauxTenue, null, v => pct.format(v), false, b.tauxTenue != null && b.tauxTenue < 0.8 ? "rouge" : "vert")}
+    </div>
+    <h3>Commandes à passer, par fournisseur <span class="duree">10 min</span></h3>
+    <div class="deux">
+      <div>${liste(p ? p.fournisseurs : [], [["Fournisseur", x => `<b data-sans-traduction>${esc(x.fournisseur || "—")}</b>`], ["Lignes", x => fmt0.format(x.nbLignes), "d"],
+        ["Urgentes", x => x.nbUrgentes ? `<span class="retard">${fmt0.format(x.nbUrgentes)}</span>` : "—", "d"], ["Valeur", x => euros(x.valeur), "d"]], "Rien à commander.", 7)}</div>
+      <div><b style="font-size:9pt">Fournisseurs à recadrer</b>
+        ${f?.receptionsChargees ? liste(f.fournisseurs, [["Fournisseur", x => `<span data-sans-traduction>${esc(x.mesure.fournisseur)}</span>`],
+          ["À l'heure", x => x.mesure.tauxALHeure == null ? "—" : pct.format(x.mesure.tauxALHeure), "d"],
+          ["Écart au délai ERP", x => x.ecartMoyenJours == null ? "—" : `<span data-sans-traduction>${(x.ecartMoyenJours > 0 ? "+" : "") + fmt1.format(x.ecartMoyenJours)} j</span>`, "d"]], "Aucun fournisseur mesuré.", 6)
+          : `<p class="vide">Aucune réception chargée.</p>`}</div>
+    </div>`;
+  const page2 = `<h3>Commandes en cours à rééchelonner <span class="duree">10 min</span></h3>
+    ${!e?.commandesChargees ? `<p class="vide">Aucune commande ouverte chargée.</p>` : liste(reechelonner, [["Article", article],
+      ["Fournisseur", x => fournisseur(x.fournisseur)],
+      ["Échéances", x => `<span>${fmt0.format(x.nbModifiees)}</span> / <span>${fmt0.format(x.nbEcheances)}</span> <span>à revoir</span>`, "d"],
+      ["Annulées", x => x.nbAnnulees ? fmt0.format(x.nbAnnulees) : "—", "d"],
+      ["Trésorerie libérée", x => euros(x.tresorerieLiberee), "d"]], "Aucune échéance à décaler, avancer ou annuler.", 6)}
+    <div class="deux">
+      <div><h3>Consommation en dérive</h3>
+        ${ev?.disponible ? liste(ev.derives, [["Article", article], ["Variation", x => x.variationConsommation == null ? "—" : `<span data-sans-traduction>${(x.variationConsommation > 0 ? "+" : "") + fmt0.format(x.variationConsommation * 100)} %</span>`, "d"]],
+          "Aucune dérive de plus de 30 %.", 5)
+          : `<p class="vide">La comparaison demande deux imports : elle apparaîtra au prochain import.</p>`}</div>
+      <div><h3>Décisions en cours</h3>
+        ${liste(enCours, [["Décision", x => `<b data-sans-traduction>${esc(x.titre)}</b>`], ["Statut", x => STATUTS_DECISION[x.statut] || esc(x.statut)],
+          ["Gain / an", x => euros(x.attendu?.gainAnnuel), "d"]], "Aucune décision proposée ou validée.", 5)}</div>
+    </div>
+    <h3>Plan d'actions <span class="duree">10 min</span></h3>
+    <p class="bilan"><b class="num">${fmt0.format(b.nbOuvertes)}</b> <span>ouvertes, dont</span> <b class="num ${b.nbEnRetard ? "retard" : ""}">${fmt0.format(b.nbEnRetard)}</b> <span>en retard et</span>
+      <b class="num">${fmt0.format(b.nbAEcheanceSemaine)}</b> <span>à échéance cette semaine</span> ·
+      ${b.responsables.map(c => `${personne(c.responsable)} <b class="num">${fmt0.format(c.nbOuvertes)}</b>${c.nbEnRetard ? ` (<span class="retard">${fmt0.format(c.nbEnRetard)}</span>)` : ""}`).join(" · ")}</p>
+    ${tableActions(ouvertes, "Aucune action ouverte.", 6)}
+    <h3>Escalade en revue mensuelle <span class="duree">5 min</span></h3>
+    <p>${editable("escaladeHebdo", "Ce que l'équipe ne peut pas régler seule : arbitrage, budget, décision de la direction…")}</p>
+    <h3>Nouvelles actions</h3>
+    ${nouvellesActions("HEBDOMADAIRE", 3)}`;
+  return page("Revue hebdomadaire", page1, 1, 2) + page("Revue hebdomadaire", page2, 2, 2);
+}
+
+/* ---------- Affichage et interactions ---------- */
+function rituelCourant() { const r = location.hash.slice(1); return RITUEL_ACTION[r] ? r : "quotidien"; }
+
+function afficher() {
+  const r = rituelCourant();
+  document.querySelectorAll("[data-rituel]").forEach(a => a.classList.toggle("actif", a.dataset.rituel === r));
+  document.title = "koob · " + (r === "quotidien" ? "Point quotidien" : "Revue hebdomadaire");
+  const noms = [...new Set(donnees.actions.map(a => a.responsable).filter(Boolean))];
+  $("rituel").innerHTML = (r === "quotidien" ? quotidien() : hebdomadaire())
+    + `<datalist id="responsables">${noms.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  document.querySelectorAll("select[data-action]").forEach(s => s.onchange = async () => {
+    try { await envoyer(`/api/actions/${encodeURIComponent(s.dataset.action)}/statut`, "POST", { statut: s.value }); await rechargerActions(); }
+    catch (err) { alert(err.message); }
+  });
+  document.querySelectorAll("form.ajout").forEach(f => f.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = n => f.elements[n].value.trim();
+    try {
+      await envoyer("/api/actions", "POST", { titre: v("titre"), responsable: v("responsable"), echeance: v("echeance") || null, rituel: f.dataset.rituel });
+      await rechargerActions();
+    } catch (err) { f.querySelector(".erreur").textContent = err.message; }
+  });
+}
+
+async function rechargerActions() {
+  [donnees.actions, donnees.bilan] = await Promise.all([api("/api/actions"), api("/api/actions/bilan")]);
+  afficher();
+}
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) {
+      $("rituel").innerHTML = `<div class="chargement">Aucune donnée chargée. <a href="/import.html">Importer des données</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a>.</div>`;
+      return;
+    }
+    const p = await parametresCourants();
+    const avec = { parametres: p };
+    const [analyse, historique, evolution, proposition, echelonnement, fournisseurs, decisions, actions, bilan] = await Promise.all([
+      envoyer("/api/analyse", "POST", p), api("/api/historique").catch(() => []), api("/api/historique/evolution").catch(() => null),
+      envoyer("/api/commandes/proposition", "POST", avec).catch(() => null), envoyer("/api/echelonnement", "POST", avec).catch(() => null),
+      envoyer("/api/fournisseurs/fiabilite", "POST", p).catch(() => null), api("/api/decisions").catch(() => []),
+      api("/api/actions"), api("/api/actions/bilan")]);
+    donnees = { analyse, historique, evolution, proposition, echelonnement, fournisseurs, decisions, actions, bilan };
+    afficher();
+  } catch (e) {
+    $("rituel").innerHTML = `<div class="chargement erreur"><span>Rituel impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
+  }
+}
+window.addEventListener("hashchange", () => { if (donnees) afficher(); });
+$("imprimer").onclick = () => window.print();
+demarrer();
+</script>
+</body>
+</html>

@@ -23,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "koob.hebergement.echecs-par-quart-heure=1000",
         "koob.mappings.repertoire=target/test-mappings-h", "koob.organisation.fichier=target/test-organisation-h.json",
         "koob.scenarios.repertoire=target/test-scenarios-h", "koob.decisions.repertoire=target/test-decisions-h",
-        "koob.historique.repertoire=target/test-historique-h"})
+        "koob.historique.repertoire=target/test-historique-h",
+        "koob.notes.repertoire=target/test-notes-h", "koob.actions.repertoire=target/test-actions-h"})
 class HebergementTest {
 
     static final String ADMIN = "jeton-admin-de-test-assez-long";

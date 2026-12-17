@@ -357,10 +357,17 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
     const scenario = await (await fetch(BASE + "/api/scenarios", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ libelle: "À effacer" }) })).json();
     assert.ok(scenario.id, "scénario non créé");
+    const action = await (await fetch(BASE + "/api/actions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ titre: "Action à effacer" }) })).json();
+    assert.ok(action.id, "action non créée");
     onglet.once("dialog", d => d.accept());
     await onglet.click(".profil-bouton");
     await Promise.all([onglet.waitForURL(BASE + "/"), onglet.click("[data-reinitialiser]")]);
     assert.deepEqual(await (await fetch(BASE + "/api/scenarios")).json(), []);
+    // Le plan d'actions revient à celui de l'exemple.
+    const actions = await (await fetch(BASE + "/api/actions")).json();
+    assert.equal(actions.length, 5);
+    assert.ok(!actions.some(a => a.titre === "Action à effacer"));
     assert.deepEqual(await onglet.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("koob."))), ["koob.acces"]);
     await onglet.evaluate(() => localStorage.clear());
   } finally {
@@ -585,6 +592,112 @@ test("une note posée dans la fiche article se retrouve dans le cube", async () 
     await onglet.locator("#notesArticle [data-supprimer]").click();
     await onglet.waitForFunction(() => document.querySelector("#ajouterNote") && !document.querySelector("#notesArticle .note"));
     assert.equal((await (await fetch(BASE + "/api/notes")).json()).length, 0);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("le plan d'actions suit une action de sa création à sa clôture", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  const bilan = async () => (await fetch(BASE + "/api/actions/bilan")).json();
+  try {
+    const avant = await bilan();
+    assert.ok(avant.nbOuvertes > 0, "l'exemple pose des actions");
+    await onglet.goto(BASE + "/actions.html", { waitUntil: "networkidle" });
+    assert.equal(await onglet.locator("#tablePlan tbody tr").count(), avant.nbOuvertes);
+    // Une action dont l'échéance est passée arrive en tête, en retard.
+    const hier = new Date(Date.now() - 864e5 * 2).toISOString().slice(0, 10);
+    await onglet.click("#nouvelle");
+    await onglet.fill("#aTitre", "Recompter l'emplacement C-12");
+    await onglet.fill("#aResponsable", "Magasinier");
+    await onglet.fill("#aEcheance", hier);
+    await onglet.selectOption("#aRituel", "GEMBA");
+    await onglet.locator("#formAction button[type=submit]").click();
+    await onglet.waitForFunction(n => document.querySelectorAll("#tablePlan tbody tr").length === n + 1, avant.nbOuvertes);
+    assert.equal(await onglet.locator("#kRetard").innerText(), String(avant.nbEnRetard + 1));
+    const ligne = onglet.locator("#tablePlan tbody tr", { hasText: "Recompter l'emplacement C-12" });
+    assert.match(await ligne.innerText(), /Magasinier[\s\S]*Gemba walk/);
+    assert.equal(await ligne.locator("td.retard").count(), 1);
+    // Le filtre par responsable ne garde que ses actions.
+    await onglet.locator(".charge", { hasText: "Magasinier" }).click();
+    const lignes = await onglet.locator("#tablePlan tbody tr").count();
+    const actions = await (await fetch(BASE + "/api/actions")).json();
+    assert.equal(lignes, actions.filter(a => a.responsable === "Magasinier" && ["A_FAIRE", "EN_COURS"].includes(a.statut)).length);
+    // Faite aujourd'hui, après l'échéance : elle sort des ouvertes et compte comme une échéance manquée.
+    await onglet.locator("#tablePlan tbody tr", { hasText: "Recompter l'emplacement C-12" }).locator("[data-statut]").selectOption("FAITE");
+    await onglet.waitForFunction(n => document.querySelector("#kOuvertes")?.textContent === String(n), avant.nbOuvertes);
+    const apres = await bilan();
+    assert.equal(apres.nbEnRetard, avant.nbEnRetard);
+    assert.equal(apres.nbFaitesPeriode, avant.nbFaitesPeriode + 1);
+    assert.ok(apres.tauxTenue < (avant.tauxTenue ?? 1.01));
+    const faite = (await (await fetch(BASE + "/api/actions")).json()).find(a => a.titre === "Recompter l'emplacement C-12");
+    assert.equal(faite.statut, "FAITE");
+    assert.equal(faite.rituel, "GEMBA");
+    // Suppression depuis le formulaire.
+    await onglet.selectOption("#fAffichage", "toutes");
+    onglet.once("dialog", d => d.accept());
+    await onglet.locator("#tablePlan tbody tr", { hasText: "Recompter l'emplacement C-12" }).locator("[data-modifier]").click();
+    await onglet.click("#supprimerAction");
+    await onglet.waitForFunction(() => !document.querySelector("#tablePlan")?.innerText.includes("Recompter"));
+    assert.deepEqual(await bilan(), avant);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("les rituels tiennent sur A4 et versent leurs actions au plan", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  const debordes = () => onglet.evaluate(() => {
+    const a4 = 297 * 96 / 25.4;
+    return [...document.querySelectorAll(".page")].filter(p => p.offsetHeight > a4 + 1).map(p => p.querySelector("h2, h3")?.textContent);
+  });
+  try {
+    await onglet.goto(BASE + "/rituels.html#quotidien", { waitUntil: "networkidle" });
+    await onglet.locator(".page").first().waitFor();
+    assert.equal(await onglet.locator(".page").count(), 1);
+    const texte = await onglet.locator("#rituel").innerText();
+    assert.match(texte, /Point quotidien[\s\S]*Indicateurs du jour[\s\S]*Ruptures menacées[\s\S]*Réceptions à relancer[\s\S]*Plan d'actions/i);
+    const p = await (await fetch(BASE + "/api/commandes/proposition", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+    assert.ok(p.nbUrgentes > 0, "l'exemple a des ruptures menacées");
+    assert.match(texte, new RegExp(`Délai : ruptures menacées\\s*${p.nbUrgentes}`, "i"));
+    // Une action décidée pendant le point rejoint le plan, marquée « quotidien ».
+    await onglet.fill("form.ajout input[name=titre]", "Appeler Fixations Duval pour la livraison de jeudi");
+    await onglet.fill("form.ajout input[name=responsable]", "Approvisionneur");
+    await onglet.fill("form.ajout input[name=echeance]", new Date().toISOString().slice(0, 10));
+    await onglet.locator("form.ajout button[type=submit]").click();
+    await onglet.locator("#rituel td", { hasText: "Appeler Fixations Duval" }).waitFor();
+    const creee = (await (await fetch(BASE + "/api/actions")).json()).find(a => a.titre.startsWith("Appeler Fixations Duval"));
+    assert.equal(creee.rituel, "QUOTIDIEN");
+    // Le champ saisi est gardé dans le navigateur ; le formulaire ne s'imprime pas, les lignes vierges oui.
+    await onglet.locator("[data-champ=equipe]").first().evaluate(e => { e.textContent = "Atelier usinage"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.rituels")).equipe), "Atelier usinage");
+    await onglet.emulateMedia({ media: "print" });
+    assert.equal(await onglet.locator("form.ajout").isVisible(), false);
+    assert.equal(await onglet.locator("table.vierge").isVisible(), true);
+    assert.deepEqual(await debordes(), []);
+    await onglet.emulateMedia({ media: "screen" });
+    // Revue hebdomadaire : deux pages, l'action y est suivie et se clôt depuis la page.
+    await onglet.locator("a[data-rituel=hebdomadaire]").click();
+    await onglet.waitForFunction(() => document.querySelectorAll(".page").length === 2);
+    const hebdo = await onglet.locator("#rituel").innerText();
+    assert.match(hebdo, /Revue hebdomadaire[\s\S]*Commandes à passer, par fournisseur[\s\S]*Commandes en cours à rééchelonner[\s\S]*Plan d'actions[\s\S]*Escalade/i);
+    assert.equal(await onglet.locator(".page").first().locator(".pied").innerText().then(t => t.includes("Atelier usinage")), true);
+    await onglet.locator(`select[data-action="${creee.id}"]`).selectOption("FAITE");
+    await onglet.waitForFunction(id => !document.querySelector(`select[data-action="${id}"]`), creee.id);
+    await onglet.emulateMedia({ media: "print" });
+    assert.deepEqual(await debordes(), []);
+    await fetch(`${BASE}/api/actions/${creee.id}`, { method: "DELETE" });
+    await onglet.evaluate(() => localStorage.clear());
+    assert.deepEqual(erreurs, []);
   } finally {
     await contexte.close();
   }

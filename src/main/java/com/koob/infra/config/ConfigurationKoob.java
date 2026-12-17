@@ -4,6 +4,7 @@ import com.koob.domaine.modele.mapping.Mapping;
 import com.koob.domaine.port.entrant.AnalyserStocks;
 import com.koob.domaine.port.sortant.DepotDecisions;
 import com.koob.domaine.port.sortant.DepotNotes;
+import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
@@ -19,6 +20,7 @@ import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
 import com.koob.domaine.service.ServiceNotes;
+import com.koob.domaine.service.ServicePlanActions;
 import com.koob.domaine.service.ServiceEchelonnement;
 import com.koob.domaine.service.ServiceImport;
 import com.koob.domaine.service.ServiceMapping;
@@ -39,6 +41,7 @@ import com.koob.infra.hebergement.DepotsRoutes;
 import com.koob.infra.extraction.LecteurTableauTexte;
 import com.koob.infra.json.DepotDecisionsJson;
 import com.koob.infra.json.DepotNotesJson;
+import com.koob.infra.json.DepotActionsJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
@@ -219,6 +222,17 @@ public class ConfigurationKoob {
     @Bean
     public ServiceNotes serviceNotes(DepotNotes depot, Clock horloge) {
         return new ServiceNotes(depot, horloge);
+    }
+
+    @Bean
+    public DepotActions depotActions(JsonMapper json, @Value("${koob.actions.repertoire}") Path repertoire,
+                                     @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Actions() : new DepotActionsJson(json, repertoire);
+    }
+
+    @Bean
+    public ServicePlanActions servicePlanActions(DepotActions depot, Clock horloge) {
+        return new ServicePlanActions(depot, horloge);
     }
 
     @Bean
