@@ -197,9 +197,10 @@ class KoobApplicationTest {
         assertThat(r.precedente().scoreGlobal()).isEqualTo(60.0);
         assertThat(maturite.obtenir(r.evaluation().id())).isEqualTo(r);
 
-        toutAQuatre.put("T1", 0);
+        Map<String, Integer> terrainAZero = new java.util.HashMap<>(toutAQuatre);
+        terrainAZero.put("T1", 0);
         ResultatMaturite modifiee = maturite.modifier(r.evaluation().id(), new SaisieEvaluation("exemple ·  mécanique de précision",
-                "DAF", java.time.LocalDate.now(), toutAQuatre, "Terrain à reprendre"));
+                "DAF", java.time.LocalDate.now(), terrainAZero, "Terrain à reprendre"));
         assertThat(modifiee.axes()).filteredOn(a -> a.code().equals("TERRAIN")).singleElement()
                 .satisfies(a -> assertThat(a.score()).isEqualTo(75.0));
 
