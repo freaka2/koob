@@ -1,8 +1,7 @@
 package com.koob.domaine.modele.maturite;
 
 import java.time.LocalDate;
-import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -15,8 +14,16 @@ import java.util.Map;
 public record SaisieEvaluation(String entreprise, String repondant, LocalDate date, Map<String, Integer> reponses,
                                String commentaire) {
 
-    /** Copie des réponses (une note nulle y reste permise), que l'appelant ne peut plus modifier. */
+    /** Copie des réponses, que l'appelant ne peut plus modifier ; une affirmation sans note en est retirée. */
     public SaisieEvaluation {
-        reponses = reponses == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(reponses));
+        Map<String, Integer> notees = new HashMap<>();
+        if (reponses != null) {
+            reponses.forEach((code, note) -> {
+                if (code != null && note != null) {
+                    notees.put(code, note);
+                }
+            });
+        }
+        reponses = Map.copyOf(notees);
     }
 }
