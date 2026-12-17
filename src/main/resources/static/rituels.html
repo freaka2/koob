@@ -25,7 +25,7 @@ button.petit { padding: 3px 9px; font-size: 9.5pt; }
 .page .pied { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; display: flex; justify-content: space-between; color: var(--doux); font-size: 8.5pt; border-top: 1px solid var(--trait); padding-top: 4px; }
 h2 { font-size: 18pt; margin: 0 0 2px; }
 h2 + .chapeau { color: var(--doux); margin: 0 0 10px; font-size: 10pt; }
-h3 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 14px 0 6px; display: flex; gap: 8px; align-items: baseline; }
+h3 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 10px 0 5px; display: flex; gap: 8px; align-items: baseline; }
 h3 .duree { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--accent); }
 .num { font-variant-numeric: tabular-nums; }
 [contenteditable] { outline: none; border-bottom: 1px dashed var(--trait); min-width: 30mm; display: inline-block; }
@@ -61,6 +61,8 @@ td select { font: inherit; font-size: 8.5pt; border: 1px solid var(--trait); bor
 .doux { color: var(--doux); }
 .vide { color: var(--doux); font-style: italic; margin: 4px 0; }
 .retard { color: var(--perte); font-weight: 700; }
+.deux-lignes { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.ligne { display: block; max-width: 48mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .etiquette { display: inline-block; font-size: 7.5pt; font-weight: 700; padding: 0 5px; border-radius: 4px; background: var(--alerte-doux); color: var(--alerte); white-space: nowrap; }
 .etiquette.rouge { background: var(--perte-doux); color: var(--perte); }
 table.vierge td { height: 8mm; }
@@ -132,7 +134,8 @@ document.addEventListener("input", e => {
 
 /* ---------- Mise en forme ---------- */
 const jour = iso => iso ? new Date(iso.length > 10 ? iso : iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
-const article = x => `<b>${esc(x.code)}</b> <span class="doux">${esc(x.site || "")}</span><br><span class="doux" data-sans-traduction>${esc(x.designation || "")}</span>`;
+const article = x => `<b>${esc(x.code)}</b> <span class="doux">${esc(x.site || "")}</span><span class="ligne doux" data-sans-traduction title="${esc(x.designation || "")}">${esc(x.designation || "")}</span>`;
+const fournisseur = nom => `<span class="ligne" data-sans-traduction title="${esc(nom || "")}">${esc(nom || "—")}</span>`;
 const personne = r => r ? `<span data-sans-traduction>${esc(r)}</span>` : `<span class="doux">à désigner</span>`;
 const ouverte = a => a.statut === "A_FAIRE" || a.statut === "EN_COURS";
 /** Numéro de semaine ISO 8601 (la semaine 1 contient le premier jeudi de l'année). */
@@ -172,7 +175,7 @@ function chiffre(libelle, valeur, avant, format, mauvaiseHausse, classe = "", fo
 function tableActions(actions, vide, max) {
   const j = donnees.bilan.jour;
   return liste(actions, [
-    ["Action", a => `<span data-sans-traduction>${esc(a.titre)}</span>${a.code ? ` <span class="doux">(${esc(a.code)})</span>` : ""}`],
+    ["Action", a => `<span class="deux-lignes" title="${esc(a.titre)}"><span data-sans-traduction>${esc(a.titre)}</span>${a.code ? ` <span class="doux">(${esc(a.code)})</span>` : ""}</span>`],
     ["Qui", a => personne(a.responsable)],
     ["Pour quand", a => a.echeance ? `<span class="num ${a.echeance < j ? "retard" : ""}">${jour(a.echeance)}</span>` : "—", "d"],
     ["Statut", a => `<select data-action="${esc(a.id)}" aria-label="Statut">${options(STATUTS, a.statut)}</select>`],
@@ -216,17 +219,17 @@ function quotidien() {
     <div class="deux">
       <div><h3>Ruptures menacées : commander et relancer <span class="duree">4 min</span></h3>
         ${liste(urgentes, [["Article", article], ["Stock / sécurité", x => `<span class="num">${qte(x.stock)} / ${qte(x.stockSecurite)}</span> <span class="doux">${esc(x.unite || "")}</span>`, "d"],
-          ["Fournisseur", x => `<span data-sans-traduction>${esc(x.fournisseur || "—")}</span>`]], "Aucune référence sous son stock de sécurité.", 5)}</div>
+          ["Fournisseur", x => fournisseur(x.fournisseur)]], "Aucune référence sous son stock de sécurité.", 4)}</div>
       <div><h3>Réceptions à relancer <span class="duree">3 min</span></h3>
         ${!e?.commandesChargees ? `<p class="vide">Aucune commande ouverte chargée : importez-les dans Données &amp; mappings.</p>`
-          : liste(echeances, [["Article", article], ["Fournisseur", x => `<span data-sans-traduction>${esc(x.fournisseur || "—")}</span>`],
+          : liste(echeances, [["Article", article], ["Fournisseur", x => fournisseur(x.fournisseur)],
             ["Prévue le", x => `<span class="num">${jour(x.dateActuelle)}</span><br>${x.dateActuelle < e.au ? `<span class="etiquette rouge">en retard</span>`
-              : `<span class="etiquette"><span>avancer au</span> <span>${jour(x.nouvelleDate)}</span></span>`}`, "d"]], "Aucune livraison en retard ni à avancer.", 5)}</div>
+              : `<span class="etiquette"><span>avancer au</span> <span>${jour(x.nouvelleDate)}</span></span>`}`, "d"]], "Aucune livraison en retard ni à avancer.", 4)}</div>
     </div>
     <h3>Plan d'actions : en retard, dues aujourd'hui ou demain <span class="duree">4 min</span></h3>
-    ${tableActions(aSuivre, "Aucune action due d'ici demain.", 6)}
+    ${tableActions(aSuivre, "Aucune action due d'ici demain.", 4)}
     <h3>Nouvelles actions <span class="duree">2 min</span></h3>
-    ${nouvellesActions("QUOTIDIEN", 3)}`;
+    ${nouvellesActions("QUOTIDIEN", 2)}`;
   return page("Point quotidien", contenu, 1, 1);
 }
 
@@ -267,14 +270,14 @@ function hebdomadaire() {
           ["À l'heure", x => x.mesure.tauxALHeure == null ? "—" : pct.format(x.mesure.tauxALHeure), "d"],
           ["Écart au délai ERP", x => x.ecartMoyenJours == null ? "—" : `<span data-sans-traduction>${(x.ecartMoyenJours > 0 ? "+" : "") + fmt1.format(x.ecartMoyenJours)} j</span>`, "d"]], "Aucun fournisseur mesuré.", 6)
           : `<p class="vide">Aucune réception chargée.</p>`}</div>
-    </div>
-    <h3>Commandes en cours à rééchelonner <span class="duree">10 min</span></h3>
+    </div>`;
+  const page2 = `<h3>Commandes en cours à rééchelonner <span class="duree">10 min</span></h3>
     ${!e?.commandesChargees ? `<p class="vide">Aucune commande ouverte chargée.</p>` : liste(reechelonner, [["Article", article],
-      ["Fournisseur", x => `<span data-sans-traduction>${esc(x.fournisseur || "—")}</span>`],
+      ["Fournisseur", x => fournisseur(x.fournisseur)],
       ["Échéances", x => `<span>${fmt0.format(x.nbModifiees)}</span> / <span>${fmt0.format(x.nbEcheances)}</span> <span>à revoir</span>`, "d"],
       ["Annulées", x => x.nbAnnulees ? fmt0.format(x.nbAnnulees) : "—", "d"],
-      ["Trésorerie libérée", x => euros(x.tresorerieLiberee), "d"]], "Aucune échéance à décaler, avancer ou annuler.", 6)}`;
-  const page2 = `<div class="deux">
+      ["Trésorerie libérée", x => euros(x.tresorerieLiberee), "d"]], "Aucune échéance à décaler, avancer ou annuler.", 6)}
+    <div class="deux">
       <div><h3>Consommation en dérive</h3>
         ${ev?.disponible ? liste(ev.derives, [["Article", article], ["Variation", x => x.variationConsommation == null ? "—" : `<span data-sans-traduction>${(x.variationConsommation > 0 ? "+" : "") + fmt0.format(x.variationConsommation * 100)} %</span>`, "d"]],
           "Aucune dérive de plus de 30 %.", 5)
@@ -287,7 +290,7 @@ function hebdomadaire() {
     <p class="bilan"><b class="num">${fmt0.format(b.nbOuvertes)}</b> <span>ouvertes, dont</span> <b class="num ${b.nbEnRetard ? "retard" : ""}">${fmt0.format(b.nbEnRetard)}</b> <span>en retard et</span>
       <b class="num">${fmt0.format(b.nbAEcheanceSemaine)}</b> <span>à échéance cette semaine</span> ·
       ${b.responsables.map(c => `${personne(c.responsable)} <b class="num">${fmt0.format(c.nbOuvertes)}</b>${c.nbEnRetard ? ` (<span class="retard">${fmt0.format(c.nbEnRetard)}</span>)` : ""}`).join(" · ")}</p>
-    ${tableActions(ouvertes, "Aucune action ouverte.", 10)}
+    ${tableActions(ouvertes, "Aucune action ouverte.", 6)}
     <h3>Escalade en revue mensuelle <span class="duree">5 min</span></h3>
     <p>${editable("escaladeHebdo", "Ce que l'équipe ne peut pas régler seule : arbitrage, budget, décision de la direction…")}</p>
     <h3>Nouvelles actions</h3>
