@@ -35,6 +35,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /** De bout en bout : jeu SAP d'exemple → mapping prédéfini → domaine → DuckDB → cube. */
 @SpringBootTest(properties = {"koob.duckdb.url=jdbc:duckdb:", "koob.mappings.repertoire=target/test-mappings",
@@ -76,6 +78,9 @@ class KoobApplicationTest {
 
     @Autowired
     com.koob.api.rest.MaturiteControleur maturite;
+
+    @Autowired
+    com.koob.api.rest.PropositionControleur proposition;
 
     @Test
     void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
@@ -232,6 +237,28 @@ class KoobApplicationTest {
         assertThat(maturite.importer(new com.koob.api.rest.MaturiteControleur.DemandeImport(code)).dejaImportee()).isTrue();
         assertThat(maturite.lister()).hasSize(3);
         maturite.supprimer(importee.resultat().evaluation().id());
+    }
+
+    @Test
+    void chiffre_la_proposition_et_son_retour_sur_investissement_sur_l_exemple() throws Exception {
+        imports.importerExemple();
+        var lignes = List.of(new com.koob.domaine.modele.proposition.LigneOffre("Diagnostic", 3, 900, 0, 0),
+                new com.koob.domaine.modele.proposition.LigneOffre("Suivi", 0, 0, 600, 6));
+        var chiffrage = proposition.chiffrage(new com.koob.api.rest.PropositionControleur.DemandeChiffrage(null, lignes,
+                null));
+        assertThat(chiffrage.coutTotal()).isEqualTo(6300);
+        assertThat(chiffrage.gainAnnuelPotentiel()).isPositive();
+        assertThat(chiffrage.gainAnnuelRetenu()).isEqualTo(chiffrage.gainAnnuelPotentiel() * 0.5, within(1e-6));
+        assertThat(chiffrage.moisRetour()).isNotNull().isGreaterThan(3);
+        assertThat(chiffrage.cumul()).hasSize(37);
+        assertThat(chiffrage.gainNetHorizon()).isEqualTo(chiffrage.gainsHorizon() - chiffrage.coutsHorizon(), within(1e-6));
+
+        assertThatThrownBy(() -> proposition.chiffrage(new com.koob.api.rest.PropositionControleur.DemandeChiffrage(null,
+                List.of(), null))).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("au moins une");
+        var avecVide = new java.util.ArrayList<com.koob.domaine.modele.proposition.LigneOffre>();
+        avecVide.add(null);
+        assertThatThrownBy(() -> proposition.chiffrage(new com.koob.api.rest.PropositionControleur.DemandeChiffrage(null,
+                avecVide, null))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

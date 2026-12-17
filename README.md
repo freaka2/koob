@@ -87,6 +87,10 @@ rien ne quitte le poste.
   entier). Rien ne transite par un serveur.
 - `/prediagnostic.html` : **pré-diagnostic** d'une page A4 à laisser au dirigeant avant la démonstration : chiffres
   clés, constats tirés des données, matrice ABC/XYZ, maturité déclarée et ordre du jour de l'heure de démonstration.
+- `/proposition.html` : **proposition d'accompagnement** de deux pages A4 : constats, modules retenus (préchoisis
+  d'après les priorités de l'auto-évaluation), prestations chiffrées en jours et forfaits, **retour sur
+  investissement** (mois de retour, gain net et multiple à l'horizon, couverture par la trésorerie, courbe des gains
+  et coûts cumulés) avec un taux de réalisation et un délai de démarrage réglables, et un bon pour accord.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -209,7 +213,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 Pour préparer un rendez-vous : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
-disent ses données et ce qu'il a déclaré. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
+disent ses données et ce qu'il a déclaré. Après la démonstration, la **proposition** (`/proposition.html`) chiffre
+l'accompagnement et son retour sur investissement. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
 
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
 *Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions, auto-évaluations et réglages du navigateur ; les
