@@ -21,6 +21,9 @@ RUN printf '%s\n' \
 FROM eclipse-temurin:21-jre
 # Correctifs de sécurité publiés depuis la construction de l'image de base (vérifiés par Trivy en CI).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# Pebble (gestionnaire de services Canonical, binaire Go livré avec l'image de base) ne sert pas : koob est lancé
+# directement par java. Le retirer évite d'embarquer les failles de sa bibliothèque Go en attendant une image corrigée.
+RUN rm -f /usr/bin/pebble
 RUN groupadd --system koob && useradd --system --gid koob --home-dir /app --shell /usr/sbin/nologin koob \
     && mkdir -p /app /data && chown koob:koob /data
 WORKDIR /app
