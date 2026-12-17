@@ -543,6 +543,15 @@ Une affirmation peut rester sans réponse ; il en faut au moins une.
 Ces scores sont déclaratifs : ils disent comment l'entreprise se voit, pas ce que mesurent ses données. Le
 pré-diagnostic les met côte à côte.
 
+**À distance.** Le questionnaire peut être envoyé en un fichier HTML autonome, qui s'ouvre sans connexion et ne
+transmet rien de lui-même. Il calcule le même résultat que ci-dessus et rend un **code de réponses** que le répondant
+renvoie par e-mail : `KOOB1.<données>.<contrôle>.FIN`, où les données sont les lignes `e=` (entreprise), `r=`
+(répondant), `d=` (date), `n=` (notes `D1:3,P2:0,…`) et `c=` (commentaire), encodées comme dans une URL, en UTF-8 puis
+en Base64 « URL », et le contrôle le CRC-32 des données. À l'import, koob retrouve le code dans l'e-mail (lignes
+coupées et citations « > » comprises), refuse un code dont le contrôle ne correspond plus, valide les notes comme une
+saisie à l'écran et refait le calcul. Un code déjà importé (même entreprise, répondant, date, notes et commentaire)
+ne crée pas de doublon.
+
 ### Pré-diagnostic
 
 Une page à laisser au dirigeant avant la démonstration, sans calcul nouveau : elle reprend, avec les réglages du
@@ -624,6 +633,7 @@ solides et où ils demandent un regard d'expert.
 | Prévision et contrôle a posteriori | `domaine/service/ServicePrevision.java` |
 | Plan d'actions, retards, tenue des échéances | `domaine/service/ServicePlanActions.java` |
 | Auto-évaluation de maturité : scores, niveau, priorités | `domaine/service/ServiceMaturite.java` |
+| Code de réponses du questionnaire à distance | `domaine/modele/maturite/CodeReponses.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

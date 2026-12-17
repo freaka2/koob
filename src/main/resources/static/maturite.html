@@ -80,6 +80,8 @@ table.historique tr.choisie td { background: var(--accent-doux); }
       <p class="sous" style="margin:0">Vingt affirmations, cinq minutes : où en est l'entreprise sur ses données, ses stocks, ses approvisionnements,
         ses rituels et son terrain ? Le résultat montre les points forts, les priorités et l'évolution depuis la dernière évaluation.</p></div>
     <div class="actions-entete">
+      <a class="bouton" href="#envoyer" id="lienEnvoyer">Questionnaire à distance</a>
+      <a class="bouton" href="#importer" id="lienImporter">Importer des réponses</a>
       <a class="bouton" href="/prediagnostic.html">Pré-diagnostic</a>
       <button id="imprimer">Imprimer le résultat</button>
       <button class="primaire" id="nouvelle">+ Nouvelle évaluation</button>
@@ -206,12 +208,84 @@ function historique() {
     </tbody></table></div></div>`;
 }
 
+/* ---------- À distance : envoyer le questionnaire, importer les réponses ---------- */
+const CLE_CONSULTANT = "koob.consultant";
+const MOT_PAR_DEFAUT = "Bonjour,\n\nAvant notre rendez-vous, pourriez-vous prendre cinq minutes pour répondre à ces vingt "
+  + "affirmations ? Il n'y a pas de bonne ou de mauvaise réponse : votre regard sur l'entreprise sera notre point de départ.\n\nMerci !";
+const COURRIEL_ENVOI = "Bonjour,\n\nVous trouverez en pièce jointe un court questionnaire (vingt affirmations, cinq minutes) "
+  + "à ouvrir dans votre navigateur par un double-clic. Il fonctionne sans connexion et ne transmet rien de lui-même : "
+  + "à la fin, le bouton « Envoyer par e-mail » me renvoie vos réponses.\n\nBien cordialement,";
+let annonce = null;
+
+function consultant() { try { return JSON.parse(localStorage.getItem(CLE_CONSULTANT)) || {}; } catch (_) { return {}; } }
+
+function vueEnvoi() {
+  const c = consultant();
+  $("contenu").innerHTML = `<div class="carte form" id="envoi"><h3>Envoyer le questionnaire à distance</h3>
+    <p class="sous">koob prépare un fichier à joindre à un e-mail. Le répondant l'ouvre dans son navigateur, sans connexion,
+      voit son résultat et vous renvoie un code de réponses à importer ici. Rien ne passe par un serveur.</p>
+    <div class="grille deux">
+      <label>Entreprise <input id="eEntreprise" maxlength="120" placeholder="Nom de l'entreprise"></label>
+      <label>Répondant <input id="eRepondant" maxlength="120" placeholder="Nom ou fonction"></label>
+      <label>Votre nom <input id="eConsultant" maxlength="120" value="${esc(c.nom || "")}"></label>
+      <label>Votre e-mail, pour recevoir les réponses <input id="eContact" type="email" maxlength="254" value="${esc(c.contact || "")}"></label>
+      <label class="large">Mot d'accompagnement, en tête du questionnaire <textarea id="eMessage" maxlength="1000" rows="6">${esc(c.message || MOT_PAR_DEFAUT)}</textarea></label>
+    </div>
+    <p style="margin-top:12px"><button class="primaire" id="telecharger">Télécharger le questionnaire</button>
+      <span class="erreur" id="erreurEnvoi"></span></p>
+    <div id="apresEnvoi" hidden>
+      <p class="info"><span>Questionnaire téléchargé :</span> <b data-sans-traduction id="nomFichier"></b>. <span>Joignez-le à un e-mail au répondant ; voici un texte à adapter.</span></p>
+      <label>E-mail à envoyer <textarea id="eCourriel" rows="6">${esc(COURRIEL_ENVOI)}</textarea></label>
+      <p><a class="bouton" id="preparerCourriel" href="#">Préparer l'e-mail</a> <a class="bouton" href="#importer">J'ai reçu des réponses</a></p>
+    </div>
+  </div>`;
+  $("telecharger").onclick = async () => {
+    const invitation = { entreprise: $("eEntreprise").value, repondant: $("eRepondant").value, consultant: $("eConsultant").value,
+      contact: $("eContact").value, message: $("eMessage").value };
+    try { localStorage.setItem(CLE_CONSULTANT, JSON.stringify({ nom: invitation.consultant, contact: invitation.contact, message: invitation.message })); } catch (_) {}
+    $("erreurEnvoi").textContent = "";
+    try {
+      const r = await fetch("/api/maturite/questionnaire", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(invitation) });
+      if (!r.ok) { let m = r.status + " " + r.statusText; try { const j = await r.json(); m = j.detail || j.title || m; } catch (_) {} throw new Error(m); }
+      const nom = (r.headers.get("Content-Disposition") || "").split("filename=")[1]?.replace(/"/g, "") || "questionnaire-maturite.html";
+      const lien = document.createElement("a");
+      lien.href = URL.createObjectURL(await r.blob()); lien.download = nom;
+      document.body.appendChild(lien); lien.click(); lien.remove();
+      setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+      $("nomFichier").textContent = nom;
+      $("apresEnvoi").hidden = false;
+      const objet = "Auto-évaluation de maturité" + (invitation.entreprise.trim() ? " · " + invitation.entreprise.trim() : "");
+      $("preparerCourriel").href = "mailto:?subject=" + encodeURIComponent(objet) + "&body=" + encodeURIComponent($("eCourriel").value);
+      $("eCourriel").oninput = () => { $("preparerCourriel").href = "mailto:?subject=" + encodeURIComponent(objet) + "&body=" + encodeURIComponent($("eCourriel").value); };
+    } catch (err) { $("erreurEnvoi").textContent = err.message; }
+  };
+}
+
+function vueImport() {
+  $("contenu").innerHTML = `<div class="carte form" id="import"><h3>Importer des réponses reçues</h3>
+    <p class="sous">Collez le code reçu (il commence par KOOB1. et finit par .FIN), ou l'e-mail entier : koob le retrouve,
+      vérifie qu'il est complet et refait le calcul.</p>
+    <label>Code ou e-mail reçu <textarea id="codeReponses" rows="8" maxlength="50000"></textarea></label>
+    <p style="margin-top:12px"><button class="primaire" id="importerCode">Importer</button> <span class="erreur" id="erreurImport"></span></p>
+  </div>`;
+  $("importerCode").onclick = async () => {
+    $("erreurImport").textContent = "";
+    try {
+      const r = await envoyer("/api/maturite/import", "POST", { texte: $("codeReponses").value });
+      evaluations = await api("/api/maturite");
+      annonce = r.dejaImportee ? "Ces réponses avaient déjà été importées : voici l'évaluation existante." : "Réponses importées.";
+      montrer(r.resultat.evaluation.id);
+    } catch (err) { $("erreurImport").textContent = err.message; }
+  };
+}
+
 function montrer(id) {
   const r = evaluations.find(x => x.evaluation.id === id) || evaluations[0];
   if (!r) { questionnaire(null); return; }
   choisie = r.evaluation.id;
   history.replaceState(null, "", "#resultat=" + encodeURIComponent(choisie));
-  $("contenu").innerHTML = resultat(r) + historique();
+  $("contenu").innerHTML = (annonce ? `<p class="info" id="annonce">${esc(annonce)}</p>` : "") + resultat(r) + historique();
+  annonce = null;
   $("modifier").onclick = () => { history.replaceState(null, "", "#questionnaire"); questionnaire(r.evaluation); window.scrollTo(0, 0); };
   document.querySelectorAll("table.historique tr[data-id]").forEach(tr => tr.onclick = ev => {
     if (ev.target.closest("[data-supprimer]")) return;
@@ -235,7 +309,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 function suivreLien() {
   const h = location.hash;
-  if (h === "#questionnaire" || !evaluations.length) questionnaire(null);
+  if (h === "#envoyer") vueEnvoi();
+  else if (h === "#importer") vueImport();
+  else if (h === "#questionnaire" || !evaluations.length) questionnaire(null);
   else montrer(h.startsWith("#resultat=") ? decodeURIComponent(h.slice(10)) : null);
   window.scrollTo(0, 0);
 }

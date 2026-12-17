@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="koob">
+<title>Auto-évaluation de maturité</title>
+<!--
+  Questionnaire autonome généré par koob : il s'ouvre dans un navigateur, sans connexion, et ne transmet rien.
+  Les réponses restent sur cet ordinateur jusqu'à ce que le répondant les envoie lui-même (e-mail ou copie du code).
+-->
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #f4f5f7; --carte: #fff; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --gain: #0c8a5f; --ombre: 0 2px 10px rgba(16,24,40,.06); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: 24px 16px 40px; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.3px; }
+h2 { font-size: 18px; margin: 0 0 2px; }
+.sous { color: var(--doux); margin: 0 0 10px; }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); padding: 18px 20px; margin-bottom: 16px; }
+.mot { white-space: pre-line; border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 12px 0 0; }
+.confidentialite { font-size: 13px; color: var(--doux); margin: 10px 0 0; }
+label { display: block; font-size: 13px; color: var(--doux); }
+input[type=text], input[type=date], textarea { display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--texte); padding: 8px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
+textarea { min-height: 80px; resize: vertical; }
+.identite { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 10px 14px; }
+.echelle { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--doux); margin: 12px 0 0; }
+.echelle b { color: var(--texte); }
+.question { display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--trait); }
+.question p { margin: 0; }
+.notes { display: flex; gap: 4px; }
+.notes label { cursor: pointer; color: var(--texte); }
+.notes input { position: absolute; opacity: 0; pointer-events: none; }
+.notes span { display: inline-block; min-width: 36px; text-align: center; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--fond); font-weight: 600; }
+.notes input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.notes input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.barre { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 12px 20px; background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); }
+.barre .progres { margin-right: auto; color: var(--doux); }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 8px 16px; text-decoration: none; display: inline-block; }
+button.primaire, .bouton.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.global { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.global .score { font-size: 46px; font-weight: 800; letter-spacing: -1px; }
+.global .niveau { font-size: 20px; font-weight: 700; color: var(--accent); }
+.ligne { display: grid; grid-template-columns: 220px 1fr 40px; gap: 10px; align-items: center; padding: 5px 0; }
+.fond { height: 10px; border-radius: 5px; background: var(--fond); overflow: hidden; }
+.plein { display: block; height: 100%; background: var(--accent); }
+.plein.faible { background: var(--perte); }
+.val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.priorite { border: 1px solid var(--trait); border-left: 4px solid var(--perte); border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+.priorite h3 { margin: 0 0 4px; font-size: 15px; }
+.priorite p { margin: 0; }
+#code { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; min-height: 70px; word-break: break-all; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.erreur { color: var(--perte); }
+.ok { color: var(--gain); font-weight: 600; }
+.cache { display: none; }
+@media (max-width: 640px) { .identite { grid-template-columns: 1fr; } .question { grid-template-columns: 1fr; } .ligne { grid-template-columns: 1fr 50px; } .ligne .fond { grid-column: 1 / -1; grid-row: 2; } }
+@media print { body { background: #fff; } .barre, .actions, #envoi, #questionnaire { display: none !important; } .carte { box-shadow: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="carte">
+    <h1>Auto-évaluation de maturité</h1>
+    <p class="sous">Vingt affirmations, cinq minutes : où en est votre entreprise sur ses données, ses stocks, ses
+      approvisionnements, ses rituels et son terrain ?</p>
+    <p class="mot" id="mot"></p>
+    <p class="confidentialite">Vos réponses restent sur cet ordinateur : rien n'est transmis tant que vous ne les envoyez
+      pas vous-même.</p>
+  </div>
+
+  <form id="questionnaire" onsubmit="return false">
+    <div class="carte">
+      <h2>Qui répond ?</h2>
+      <div class="identite">
+        <label>Entreprise ou site <input type="text" id="qEntreprise" maxlength="120"></label>
+        <label>Répondant <input type="text" id="qRepondant" maxlength="120" placeholder="Nom ou fonction"></label>
+        <label>Date <input type="date" id="qDate"></label>
+      </div>
+      <p class="echelle" id="echelle"></p>
+    </div>
+    <div id="axes"></div>
+    <div class="carte"><label>Un commentaire ? (contexte, projets en cours, ce qui vous préoccupe)
+      <textarea id="qCommentaire" maxlength="400"></textarea></label></div>
+    <div class="barre"><span class="progres"><span id="nbRepondues">0</span> / <span id="nbQuestions">20</span> affirmations notées</span>
+      <span class="erreur" id="erreur"></span>
+      <button class="primaire" id="valider">Voir mon résultat</button></div>
+  </form>
+
+  <div id="resultat" class="cache">
+    <div class="carte">
+      <h2>Votre résultat</h2>
+      <div class="global"><span class="score" id="scoreGlobal">—</span><span class="sous">/ 100</span><span class="niveau" id="niveau"></span></div>
+      <p class="sous">Niveaux : Initial (0) · Réactif (20) · Structuré (40) · Piloté (60) · Exemplaire (80).</p>
+      <div id="barres"></div>
+    </div>
+    <div class="carte" id="priorites"></div>
+    <div class="carte" id="envoi">
+      <h2>Envoyer mes réponses</h2>
+      <p id="consigne"></p>
+      <div class="actions">
+        <a class="bouton primaire" id="courriel" href="#">Envoyer par e-mail</a>
+        <button id="copier" type="button">Copier le code</button>
+        <button id="modifier" type="button">Modifier mes réponses</button>
+        <button id="imprimer" type="button">Imprimer</button>
+      </div>
+      <p class="sous" style="margin-top:12px">Si votre messagerie ne s'ouvre pas, copiez ce code et envoyez-le par le moyen de votre choix :</p>
+      <textarea id="code" readonly></textarea>
+      <p id="copie" class="ok"></p>
+    </div>
+  </div>
+</main>
+
+<script type="application/json" id="config">__KOOB_CONFIG__</script>
+<script>
+"use strict";
+const C = JSON.parse(document.getElementById("config").textContent);
+const R = C.referentiel, I = C.invitation;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NIVEAUX = [["Initial", 0], ["Réactif", 20], ["Structuré", 40], ["Piloté", 60], ["Exemplaire", 80]];
+const CLE = "koob.questionnaire." + (I.entreprise || "sans-nom");
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+/* ---------- Mise en page ---------- */
+if (I.entreprise) document.title = "Auto-évaluation de maturité · " + I.entreprise;
+$("mot").textContent = [I.message, I.consultant && "— " + I.consultant].filter(Boolean).join("\n\n");
+if (!I.message && !I.consultant) $("mot").classList.add("cache");
+$("echelle").innerHTML = R.echelle.map((l, i) => `<span><b>${i}</b> ${esc(l)}</span>`).join("");
+$("nbQuestions").textContent = R.axes.reduce((t, a) => t + a.questions.length, 0);
+$("axes").innerHTML = R.axes.map(a => `<div class="carte"><h2>${esc(a.libelle)}</h2><p class="sous">${esc(a.description)}</p>
+  ${a.questions.map(q => `<div class="question"><p>${esc(q.libelle)}</p><div class="notes" role="radiogroup" aria-label="${esc(q.libelle)}">
+    ${R.echelle.map((l, i) => `<label title="${esc(l)}"><input type="radio" name="${esc(q.code)}" value="${i}"><span>${i}</span></label>`).join("")}
+  </div></div>`).join("")}</div>`).join("");
+
+/* ---------- Brouillon gardé dans ce navigateur ---------- */
+function lireBrouillon() { try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch (_) { return null; } }
+function garder() { try { localStorage.setItem(CLE, JSON.stringify(saisie())); } catch (_) { /* navigation privée */ } }
+const brouillon = lireBrouillon();
+$("qEntreprise").value = brouillon?.entreprise ?? I.entreprise ?? "";
+$("qRepondant").value = brouillon?.repondant ?? I.repondant ?? "";
+$("qDate").value = brouillon?.date || aujourdhui();
+$("qCommentaire").value = brouillon?.commentaire ?? "";
+Object.entries(brouillon?.reponses || {}).forEach(([code, note]) => {
+  const r = document.querySelector(`input[name="${CSS.escape(code)}"][value="${note}"]`);
+  if (r) r.checked = true;
+});
+
+function saisie() {
+  const reponses = {};
+  document.querySelectorAll("#questionnaire input[type=radio]:checked").forEach(r => { reponses[r.name] = +r.value; });
+  return { entreprise: $("qEntreprise").value.trim(), repondant: $("qRepondant").value.trim(), date: $("qDate").value,
+    reponses, commentaire: $("qCommentaire").value.trim() };
+}
+const compter = () => { $("nbRepondues").textContent = Object.keys(saisie().reponses).length; };
+$("questionnaire").addEventListener("input", () => { compter(); garder(); });
+$("questionnaire").addEventListener("change", () => { compter(); garder(); });
+compter();
+
+/* ---------- Résultat (même calcul que koob, qui le refait à l'import) ---------- */
+function resultat(s) {
+  const axes = R.axes.map(a => {
+    const notes = a.questions.map(q => s.reponses[q.code]).filter(n => n != null);
+    return { axe: a, score: notes.length ? notes.reduce((t, n) => t + n, 0) / (notes.length * R.noteMax) * 100 : null };
+  });
+  const remplis = axes.filter(x => x.score != null);
+  const global = remplis.length ? remplis.reduce((t, x) => t + x.score, 0) / remplis.length : null;
+  const priorites = remplis.filter(x => x.score < R.seuilPriorite).sort((x, y) => x.score - y.score).slice(0, R.nbPrioritesMax);
+  return { axes, global, priorites };
+}
+const niveau = g => NIVEAUX.filter(([, seuil]) => g >= seuil).pop()[0];
+const arrondi = v => v == null ? "—" : String(Math.round(v));
+
+/* ---------- Code de réponses (lu par koob : voir CodeReponses) ---------- */
+function base64Url(texte) {
+  let binaire = "";
+  new TextEncoder().encode(texte).forEach(o => { binaire += String.fromCharCode(o); });
+  return btoa(binaire).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function crc32(texte) {
+  let crc = -1;
+  for (let i = 0; i < texte.length; i++) {
+    let c = (crc ^ texte.charCodeAt(i)) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return ((crc ^ -1) >>> 0).toString(16).padStart(8, "0");
+}
+function code(s) {
+  const notes = Object.keys(s.reponses).sort().map(k => k + ":" + s.reponses[k]).join(",");
+  const charge = ["e=" + encodeURIComponent(s.entreprise), "r=" + encodeURIComponent(s.repondant), "d=" + s.date,
+    "n=" + notes, "c=" + encodeURIComponent(s.commentaire)].join("\n");
+  const donnees = base64Url(charge);
+  return "KOOB1." + donnees + "." + crc32(donnees) + ".FIN";
+}
+
+/* ---------- Validation, affichage et envoi ---------- */
+$("valider").onclick = () => {
+  const s = saisie();
+  if (!Object.keys(s.reponses).length) { $("erreur").textContent = "Répondez à au moins une affirmation."; return; }
+  $("erreur").textContent = "";
+  const r = resultat(s);
+  $("scoreGlobal").textContent = arrondi(r.global);
+  $("niveau").textContent = niveau(r.global);
+  $("barres").innerHTML = r.axes.map(x => `<div class="ligne"><span>${esc(x.axe.libelle)}</span>
+    <span class="fond"><span class="plein ${x.score != null && x.score < R.seuilPriorite ? "faible" : ""}" style="width:${x.score ?? 0}%"></span></span>
+    <span class="val">${arrondi(x.score)}</span></div>`).join("");
+  $("priorites").innerHTML = r.priorites.length
+    ? `<h2>Vos priorités</h2><p class="sous">Les axes sous ${R.seuilPriorite}, du plus faible au moins faible : là où un premier effort rapporte le plus.</p>
+      ${r.priorites.map(x => `<div class="priorite"><h3>${esc(x.axe.libelle)} · ${arrondi(x.score)}</h3><p>${esc(x.axe.levier)}</p></div>`).join("")}`
+    : `<h2>Vos priorités</h2><p class="sous">Aucun axe sous ${R.seuilPriorite} : il s'agit de tenir dans la durée ce qui est en place, et de viser le niveau suivant.</p>`;
+  const c = code(s);
+  $("code").value = c;
+  const qui = I.consultant || "votre interlocuteur";
+  $("consigne").textContent = I.contact
+    ? `Le bouton prépare un e-mail à ${qui} (${I.contact}) avec votre résultat et le code de vos réponses. Vous le relisez avant de l'envoyer.`
+    : `Copiez le code ci-dessous et envoyez-le à ${qui}.`;
+  if (I.contact) {
+    const objet = "Auto-évaluation de maturité" + (s.entreprise ? " · " + s.entreprise : "");
+    const corps = `Bonjour${I.consultant ? " " + I.consultant : ""},\n\nVoici mon auto-évaluation de maturité`
+      + `${s.entreprise ? " pour " + s.entreprise : ""} : ${arrondi(r.global)} / 100 (${niveau(r.global)}).\n`
+      + r.axes.map(x => `- ${x.axe.libelle} : ${arrondi(x.score)}`).join("\n")
+      + `\n\nCode de mes réponses, à importer dans koob :\n${c}\n`;
+    $("courriel").href = "mailto:" + I.contact + "?subject=" + encodeURIComponent(objet) + "&body=" + encodeURIComponent(corps);
+    $("courriel").classList.remove("cache");
+  } else {
+    $("courriel").classList.add("cache");
+  }
+  $("questionnaire").classList.add("cache");
+  $("resultat").classList.remove("cache");
+  window.scrollTo(0, 0);
+};
+$("modifier").onclick = () => { $("resultat").classList.add("cache"); $("questionnaire").classList.remove("cache"); window.scrollTo(0, 0); };
+$("imprimer").onclick = () => window.print();
+$("copier").onclick = async () => {
+  try { await navigator.clipboard.writeText($("code").value); }
+  catch (_) { $("code").select(); document.execCommand("copy"); }
+  $("copie").textContent = "Code copié.";
+};
+</script>
+</body>
+</html>

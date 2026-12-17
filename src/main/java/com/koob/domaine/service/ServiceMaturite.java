@@ -2,7 +2,9 @@ package com.koob.domaine.service;
 
 import com.koob.domaine.modele.Identifiants;
 import com.koob.domaine.modele.maturite.AxeMaturite;
+import com.koob.domaine.modele.maturite.CodeReponses;
 import com.koob.domaine.modele.maturite.EvaluationMaturite;
+import com.koob.domaine.modele.maturite.ImportReponses;
 import com.koob.domaine.modele.maturite.NiveauMaturite;
 import com.koob.domaine.modele.maturite.QuestionMaturite;
 import com.koob.domaine.modele.maturite.ReferentielMaturite;
@@ -90,6 +92,22 @@ public final class ServiceMaturite implements EvaluerMaturite {
     @Override
     public void supprimer(String id) {
         depot.supprimer(Identifiants.exiger(id, "évaluation"));
+    }
+
+    @Override
+    public ImportReponses importer(String texte) {
+        SaisieEvaluation saisie = CodeReponses.decoder(texte);
+        // Telle qu'elle serait enregistrée, pour reconnaître un code déjà importé.
+        EvaluationMaturite candidate = new EvaluationMaturite("import", saisie.entreprise(), saisie.repondant(),
+                date(saisie), valider(saisie.reponses()), saisie.commentaire(), Instant.EPOCH, Instant.EPOCH);
+        Optional<EvaluationMaturite> deja = depot.lister().stream()
+                .filter(e -> e.cleEntreprise().equals(candidate.cleEntreprise())
+                        && e.repondant().equals(candidate.repondant()) && e.date().equals(candidate.date())
+                        && e.reponses().equals(candidate.reponses())
+                        && e.commentaire().equals(candidate.commentaire()))
+                .findFirst();
+        return deja.map(e -> new ImportReponses(obtenir(e.id()), true))
+                .orElseGet(() -> new ImportReponses(enregistrer(saisie), false));
     }
 
     private EvaluationMaturite exiger(String id) {

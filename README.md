@@ -82,6 +82,9 @@ rien ne quitte le poste.
 - `/maturite.html` : **auto-évaluation de maturité** (vingt affirmations notées de 0 à 4 sur cinq axes : données,
   pilotage, approvisionnement, rituels, terrain) : score par axe et global, niveau, radar, priorités avec l'écran de
   koob et l'accompagnement qui y répondent, évolution depuis l'évaluation précédente de la même entreprise.
+  **À distance** : koob génère un questionnaire en un fichier HTML à joindre à un e-mail ; le répondant l'ouvre sans
+  connexion, voit son résultat et renvoie un code de réponses, que l'on colle dans koob (le code seul ou l'e-mail
+  entier). Rien ne transite par un serveur.
 - `/prediagnostic.html` : **pré-diagnostic** d'une page A4 à laisser au dirigeant avant la démonstration : chiffres
   clés, constats tirés des données, matrice ABC/XYZ, maturité déclarée et ordre du jour de l'heure de démonstration.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
@@ -204,7 +207,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
 
 Pour préparer un rendez-vous : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
-importer ses extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
+sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
+extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
 disent ses données et ce qu'il a déclaré. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
 
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page

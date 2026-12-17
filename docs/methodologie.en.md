@@ -529,6 +529,14 @@ may be left unanswered; at least one answer is needed.
 These scores are self-declared: they say how the company sees itself, not what its data measures. The
 pre-assessment puts both side by side.
 
+**Remotely.** The questionnaire can be sent as a standalone HTML file, which opens offline and sends nothing by
+itself. It calculates the same result as above and produces an **answer code** that the respondent sends back by
+email: `KOOB1.<data>.<check>.FIN`, where the data are the lines `e=` (company), `r=` (respondent), `d=` (date), `n=`
+(ratings `D1:3,P2:0,…`) and `c=` (comment), URL-encoded, in UTF-8 then URL-safe Base64, and the check is the CRC-32 of
+the data. On import, koob finds the code in the email (wrapped lines and “>” quotes included), rejects a code whose
+check no longer matches, validates the ratings like an on-screen entry and recalculates. A code already imported (same
+company, respondent, date, ratings and comment) creates no duplicate.
+
 ### Pre-assessment {#pre-diagnostic}
 
 A page to leave with the manager before the demo, with no new calculation: using the dashboard settings, it shows the
@@ -609,6 +617,7 @@ where they need an expert's eye.
 | Forecast and backtest | `domaine/service/ServicePrevision.java` |
 | Action plan, overdue actions, deadlines met | `domaine/service/ServicePlanActions.java` |
 | Maturity self-assessment: scores, level, priorities | `domaine/service/ServiceMaturite.java` |
+| Answer code of the remote questionnaire | `domaine/modele/maturite/CodeReponses.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by
