@@ -523,6 +523,36 @@ Les rituels lisent les mêmes calculs que les autres écrans, à la date des don
 
 Sécurité, qualité et participants se saisissent sur la page et restent dans le navigateur.
 
+### Auto-évaluation de maturité
+
+Vingt affirmations, quatre par axe (données et paramétrage, pilotage des stocks, approvisionnement et fournisseurs,
+rituels et management visuel, terrain et flux), notées de 0 (« non ») à 4 (« oui, systématiquement et mesuré »).
+Une affirmation peut rester sans réponse ; il en faut au moins une.
+
+- **Score d'un axe** = moyenne des notes données sur l'axe / 4 × 100. Sans aucune réponse sur l'axe, il n'est pas
+  calculé.
+- **Score global** = moyenne des scores des axes calculés (chaque axe pèse autant, quel que soit son nombre de
+  réponses).
+- **Niveau** selon le score global : Initial (moins de 20), Réactif (20 à moins de 40), Structuré (40 à moins de 60),
+  Piloté (60 à moins de 80), Exemplaire (80 et plus).
+- **Priorités** : les axes sous 60, du plus faible au moins faible (à égalité, dans l'ordre du questionnaire), trois
+  au plus.
+- **Évolution** : comparaison à l'évaluation précédente de la même entreprise (nom comparé sans tenir compte des
+  majuscules ni des espaces répétés), la plus récente par date d'évaluation, puis de saisie.
+
+Ces scores sont déclaratifs : ils disent comment l'entreprise se voit, pas ce que mesurent ses données. Le
+pré-diagnostic les met côte à côte.
+
+### Pré-diagnostic
+
+Une page à laisser au dirigeant avant la démonstration, sans calcul nouveau : elle reprend, avec les réglages du
+tableau de bord, la trésorerie libérée et le gain annuel (section 6), le stock dormant et sa part dans la valeur du
+stock, le nombre de références en rupture sur la période et le taux de service observé, les références menacées
+aujourd'hui (lignes urgentes de la proposition de commandes), la part des références qui font 80 % de la valeur
+consommée (premier point de la courbe de Pareto qui atteint 80 %), le surstock et sa part du stock, les références à
+paramètres modifiés, le taux de livraisons à l'heure pondéré par le nombre de livraisons de chaque fournisseur, la
+note de qualité des données, la matrice ABC/XYZ (stock et surstock par case) et la dernière auto-évaluation.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -593,6 +623,7 @@ solides et où ils demandent un regard d'expert.
 | Fiabilité fournisseurs | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Prévision et contrôle a posteriori | `domaine/service/ServicePrevision.java` |
 | Plan d'actions, retards, tenue des échéances | `domaine/service/ServicePlanActions.java` |
+| Auto-évaluation de maturité : scores, niveau, priorités | `domaine/service/ServiceMaturite.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

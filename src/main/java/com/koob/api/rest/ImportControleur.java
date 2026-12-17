@@ -9,6 +9,8 @@ import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
 import com.koob.domaine.port.entrant.AnnoterArticles;
 import com.koob.domaine.port.entrant.SuivrePlanActions;
+import com.koob.domaine.port.entrant.EvaluerMaturite;
+import com.koob.domaine.modele.maturite.ResultatMaturite;
 import com.koob.domaine.port.entrant.GererScenarios;
 import com.koob.domaine.port.entrant.PiloterDecisions;
 import com.koob.domaine.port.entrant.SuivreHistorique;
@@ -50,14 +52,17 @@ public class ImportControleur {
     private final SuivreHistorique historique;
     private final AnnoterArticles notes;
     private final SuivrePlanActions actions;
+    private final EvaluerMaturite maturite;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
                             ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
                             GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique,
-                            AnnoterArticles notes, SuivrePlanActions actions) {
+                            AnnoterArticles notes, SuivrePlanActions actions,
+                            EvaluerMaturite maturite) {
         this.historique = historique;
         this.notes = notes;
         this.actions = actions;
+        this.maturite = maturite;
         this.scenarios = scenarios;
         this.decisions = decisions;
         this.organisation = organisation;
@@ -109,13 +114,15 @@ public class ImportControleur {
         historique.photographier();
         // Quelques actions d'exemple, si le plan est vide : les rituels de la démonstration ont un plan à suivre
         actions.amorcerExemple();
+        // Deux auto-évaluations d'exemple, à six mois d'écart : un résultat de maturité et son évolution
+        maturite.amorcerExemple();
         return resume;
     }
 
     /**
-     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions, les notes et le plan
-     * d'actions, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation) avec un historique neuf. Les
-     * mappings sont gardés.
+     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions, les notes, le plan
+     * d'actions et les auto-évaluations, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes,
+     * organisation) avec un historique neuf. Les mappings sont gardés.
      */
     @PostMapping("/exemple/reinitialiser")
     public ResumeImport reinitialiserDemonstration() throws IOException {
@@ -130,6 +137,9 @@ public class ImportControleur {
         }
         for (ActionPlan action : actions.lister()) {
             actions.supprimer(action.id());
+        }
+        for (ResultatMaturite r : maturite.lister()) {
+            maturite.supprimer(r.evaluation().id());
         }
         historique.effacer();
         return importerExemple();

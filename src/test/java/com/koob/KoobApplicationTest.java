@@ -23,11 +23,15 @@ import com.koob.domaine.modele.TypeMouvement;
 import com.koob.domaine.modele.cube.CelluleCube;
 import com.koob.domaine.modele.cube.Dimension;
 import com.koob.domaine.modele.mapping.Mapping;
+import com.koob.domaine.modele.maturite.NiveauMaturite;
+import com.koob.domaine.modele.maturite.ResultatMaturite;
+import com.koob.domaine.modele.maturite.SaisieEvaluation;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "koob.organisation.fichier=target/test-organisation.json",
         "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions",
         "koob.historique.repertoire=target/test-historique", "koob.notes.repertoire=target/test-notes",
-        "koob.actions.repertoire=target/test-actions"})
+        "koob.actions.repertoire=target/test-actions", "koob.maturite.repertoire=target/test-maturite"})
 class KoobApplicationTest {
 
     @Autowired
@@ -69,6 +73,9 @@ class KoobApplicationTest {
 
     @Autowired
     ActionControleur actions;
+
+    @Autowired
+    com.koob.api.rest.MaturiteControleur maturite;
 
     @Test
     void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
@@ -153,6 +160,7 @@ class KoobApplicationTest {
                 scenario.id(), null, new DemandeDecision.Perimetre(List.of(), null, null, null, false, 5)));
 
         actions.ajouter(new SaisieAction("À effacer", null, null, null, null, null, null, null));
+        maturite.enregistrer(new SaisieEvaluation("À effacer", null, java.time.LocalDate.now(), Map.of("D1", 2), null));
 
         ResumeImport resume = imports.reinitialiserDemonstration();
 
@@ -161,12 +169,43 @@ class KoobApplicationTest {
         assertThat(decisions.lister()).isEmpty();
         // Le plan d'actions revient aux actions de l'exemple
         assertThat(actions.lister()).hasSize(5).extracting(ActionPlan::titre).doesNotContain("À effacer");
+        // Les auto-évaluations reviennent aux deux de l'exemple, six mois d'écart
+        assertThat(maturite.lister()).hasSize(2)
+                .allSatisfy(r -> assertThat(r.evaluation().entreprise()).isEqualTo("Exemple · Mécanique de précision"))
+                .extracting(ResultatMaturite::scoreGlobal).containsExactly(60.0, 25.0);
         // L'historique repart de l'exemple seul, quelle que soit la date de l'import précédent
         assertThat(historique.lister()).singleElement().satisfies(point -> {
             assertThat(point.nbArticles()).isEqualTo(180);
             assertThat(point.valeurStock()).isPositive();
             assertThat(point.scoreQualite()).isEqualTo(92);
         });
+    }
+
+    @Test
+    void enregistre_une_auto_evaluation_et_la_compare_a_la_precedente() throws Exception {
+        imports.reinitialiserDemonstration();
+        assertThat(maturite.referentiel().nbQuestions()).isEqualTo(20);
+        Map<String, Integer> toutAQuatre = new java.util.HashMap<>();
+        maturite.referentiel().axes().forEach(a -> a.questions().forEach(q -> toutAQuatre.put(q.code(), 4)));
+
+        ResultatMaturite r = maturite.enregistrer(new SaisieEvaluation("exemple ·  mécanique de précision", "DAF",
+                java.time.LocalDate.now(), toutAQuatre, null));
+        assertThat(r.scoreGlobal()).isEqualTo(100.0);
+        assertThat(r.niveau()).isEqualTo(NiveauMaturite.EXEMPLAIRE);
+        assertThat(r.priorites()).isEmpty();
+        // Même entreprise malgré la casse et les espaces : comparée à la dernière évaluation de l'exemple
+        assertThat(r.precedente().scoreGlobal()).isEqualTo(60.0);
+        assertThat(maturite.obtenir(r.evaluation().id())).isEqualTo(r);
+
+        Map<String, Integer> terrainAZero = new java.util.HashMap<>(toutAQuatre);
+        terrainAZero.put("T1", 0);
+        ResultatMaturite modifiee = maturite.modifier(r.evaluation().id(), new SaisieEvaluation("exemple ·  mécanique de précision",
+                "DAF", java.time.LocalDate.now(), terrainAZero, "Terrain à reprendre"));
+        assertThat(modifiee.axes()).filteredOn(a -> a.code().equals("TERRAIN")).singleElement()
+                .satisfies(a -> assertThat(a.score()).isEqualTo(75.0));
+
+        assertThat(maturite.supprimer(r.evaluation().id()).getStatusCode().value()).isEqualTo(204);
+        assertThat(maturite.lister()).hasSize(2);
     }
 
     @Test

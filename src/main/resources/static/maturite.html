@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Auto-évaluation de maturité</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+.axe h3 { margin: 0 0 2px; }
+.axe .sous { margin: 0 0 10px; }
+.question { display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; align-items: center; padding: 10px 0; border-top: 1px solid var(--trait); }
+.question p { margin: 0; }
+.notes { display: flex; gap: 4px; flex-wrap: wrap; }
+.notes label { cursor: pointer; }
+.notes input { position: absolute; opacity: 0; pointer-events: none; }
+.notes span { display: inline-block; min-width: 34px; text-align: center; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--fond); font-weight: 600; font-variant-numeric: tabular-nums; }
+.notes input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.notes input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.echelle { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--doux); margin: 6px 0 0; }
+.echelle b { color: var(--texte); }
+.identite { display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 10px 14px; }
+.barre-envoi { position: sticky; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 12px 22px; background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: var(--ombre); margin-bottom: 20px; }
+.barre-envoi .progres { margin-right: auto; color: var(--doux); }
+.resultat { display: grid; grid-template-columns: minmax(280px, 1fr) 1.2fr; gap: 24px; align-items: start; }
+.radar svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+.radar text { font-size: 14px; fill: var(--texte); }
+.radar .grille { fill: none; stroke: var(--trait); }
+.radar .actuel { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 2; }
+.radar .avant { fill: none; stroke: var(--doux); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.legende { display: flex; gap: 16px; justify-content: center; font-size: 12.5px; color: var(--doux); margin-top: 4px; }
+.legende i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--accent); margin-right: 5px; vertical-align: middle; }
+.legende i.avant { border-top: 2px dashed var(--doux); }
+.global { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.global .score { font-size: 44px; font-weight: 800; letter-spacing: -1px; }
+.global .niveau { font-size: 20px; font-weight: 700; color: var(--accent); }
+.evolution.hausse { color: var(--gain); font-weight: 700; } .evolution.baisse { color: var(--perte); font-weight: 700; }
+.barres { margin: 14px 0 4px; }
+.barres .ligne { display: grid; grid-template-columns: 200px 1fr 70px; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+.barres .fond { height: 10px; border-radius: 5px; background: var(--fond); position: relative; overflow: hidden; }
+.barres .plein { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--accent); }
+.barres .plein.faible { background: var(--perte); }
+.barres .repere { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--texte); opacity: .45; }
+.barres .val { text-align: right; font-variant-numeric: tabular-nums; }
+.priorites { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.priorite { border: 1px solid var(--trait); border-left: 4px solid var(--perte); border-radius: 10px; padding: 12px 14px; }
+.priorite h4 { margin: 0 0 4px; font-size: 15px; }
+.priorite p { margin: 4px 0; font-size: 13px; }
+.priorite .offre { color: var(--accent); font-weight: 600; }
+.tete-resultat { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.tete-resultat .meta { color: var(--doux); }
+table.historique tr { cursor: pointer; }
+table.historique tr.choisie td { background: var(--accent-doux); }
+@media (max-width: 760px) { .resultat, .identite { grid-template-columns: 1fr; } .question { grid-template-columns: 1fr; } .barres .ligne { grid-template-columns: 1fr 1fr 54px; } }
+@media print {
+  header, .parcours, .profils, .entete .actions-entete, #historique, #questionnaire, .barre-envoi, button { display: none !important; }
+  body { background: #fff; }
+  .carte { box-shadow: none; break-inside: avoid; }
+  @page { size: A4; margin: 12mm; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Auto-évaluation de maturité</h2>
+      <p class="sous" style="margin:0">Vingt affirmations, cinq minutes : où en est l'entreprise sur ses données, ses stocks, ses approvisionnements,
+        ses rituels et son terrain ? Le résultat montre les points forts, les priorités et l'évolution depuis la dernière évaluation.</p></div>
+    <div class="actions-entete">
+      <a class="bouton" href="/prediagnostic.html">Pré-diagnostic</a>
+      <button id="imprimer">Imprimer le résultat</button>
+      <button class="primaire" id="nouvelle">+ Nouvelle évaluation</button>
+    </div>
+  </div>
+  <div id="contenu"><div class="chargement">Chargement du questionnaire…</div></div>
+</main>
+
+<script src="/commun.js"></script>
+<script>
+/** Ce que koob montre et ce que l'accompagnement apporte, pour chaque axe prioritaire. */
+const SUITES = {
+  DONNEES: { ecran: ["Note de qualité des données", "/qualite.html"], offre: "Diagnostic des données et recalcul des paramètres de l'ERP" },
+  PILOTAGE: { ecran: ["Matrice ABC/XYZ et surstock", "/#matrice"], offre: "Politique de stock par segment et revue mensuelle" },
+  APPRO: { ecran: ["Fiabilité fournisseurs", "/fournisseurs.html"], offre: "Revue fournisseurs et proposition de commandes" },
+  RITUELS: { ecran: ["Point quotidien et revue hebdomadaire", "/rituels.html#quotidien"], offre: "Mise en place des rituels et du plan d'actions" },
+  TERRAIN: { ecran: ["Bord de ligne et tournées", "/pilotage.html#atelier"], offre: "Gemba walk et organisation du bord de ligne" },
+};
+let referentiel = null, evaluations = [], choisie = null;
+
+const pts = v => v == null ? "—" : fmt0.format(v);
+const niveauLibelle = n => referentiel.niveaux.indexOf(n) >= 0 ? { INITIAL: "Initial", REACTIF: "Réactif", STRUCTURE: "Structuré", PILOTE: "Piloté", EXEMPLAIRE: "Exemplaire" }[n] : "—";
+
+/* ---------- Questionnaire ---------- */
+function questionnaire(e) {
+  const rep = e?.reponses || {};
+  const n = referentiel.axes.reduce((t, a) => t + a.questions.length, 0);
+  $("contenu").innerHTML = `<form id="questionnaire" onsubmit="return false">
+    <div class="carte form"><h3>Qui répond ?</h3>
+      <div class="identite">
+        <label>Entreprise ou site <input id="qEntreprise" maxlength="120" placeholder="Nom de l'entreprise" value="${esc(e?.entreprise || "")}"></label>
+        <label>Répondant <input id="qRepondant" maxlength="120" placeholder="Nom ou fonction" value="${esc(e?.repondant || "")}"></label>
+        <label>Date <input id="qDate" type="date" value="${esc(e?.date || aujourdhui())}"></label>
+      </div>
+      <p class="echelle">${referentiel.echelle.map((l, i) => `<span><b>${i}</b> <span>${esc(l)}</span></span>`).join("")}</p>
+    </div>
+    ${referentiel.axes.map(a => `<div class="carte axe"><h3>${esc(a.libelle)}</h3><p class="sous">${esc(a.description)}</p>
+      ${a.questions.map(q => `<div class="question"><p>${esc(q.libelle)}</p>
+        <div class="notes" role="radiogroup" aria-label="${esc(q.libelle)}">${referentiel.echelle.map((l, i) => `<label title="${esc(l)}">
+          <input type="radio" name="${esc(q.code)}" value="${i}" ${rep[q.code] === i ? "checked" : ""}><span>${i}</span></label>`).join("")}</div></div>`).join("")}
+    </div>`).join("")}
+    <div class="carte form"><label>Commentaire <textarea id="qCommentaire" maxlength="2000" placeholder="Contexte, projets en cours, ce qui vous préoccupe…">${esc(e?.commentaire || "")}</textarea></label></div>
+    <div class="barre-envoi"><span class="progres"><span id="nbRepondues">0</span> / <span>${n}</span> <span>affirmations notées</span></span>
+      <span id="erreurEvaluation" class="erreur"></span>
+      ${e ? `<button type="button" id="annuler">Annuler</button>` : ""}
+      <button class="primaire" id="valider">Voir le résultat</button></div>
+  </form>`;
+  const compter = () => { $("nbRepondues").textContent = document.querySelectorAll("#questionnaire input[type=radio]:checked").length; };
+  compter();
+  $("questionnaire").addEventListener("change", compter);
+  if (e) $("annuler").onclick = () => montrer(e.id);
+  $("valider").onclick = async () => {
+    const reponses = {};
+    document.querySelectorAll("#questionnaire input[type=radio]:checked").forEach(r => { reponses[r.name] = +r.value; });
+    const saisie = { entreprise: $("qEntreprise").value, repondant: $("qRepondant").value, date: $("qDate").value || null,
+      reponses, commentaire: $("qCommentaire").value };
+    try {
+      const r = e ? await envoyer(`/api/maturite/${encodeURIComponent(e.id)}`, "PUT", saisie) : await envoyer("/api/maturite", "POST", saisie);
+      evaluations = await api("/api/maturite");
+      montrer(r.evaluation.id);
+    } catch (err) { $("erreurEvaluation").textContent = err.message; }
+  };
+}
+
+/* ---------- Résultat ---------- */
+function radar(r) {
+  const axes = r.axes, N = axes.length, CX = 300, C = 178, R = 128, L = 600, H = 330;
+  const point = (i, v) => { const t = -Math.PI / 2 + i * 2 * Math.PI / N; return [CX + Math.cos(t) * R * v / 100, C + Math.sin(t) * R * v / 100]; };
+  const poly = vals => vals.map((v, i) => point(i, v ?? 0).map(x => x.toFixed(1)).join(",")).join(" ");
+  let svg = `<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Score par axe">`;
+  for (const niveau of [20, 40, 60, 80, 100]) svg += `<polygon class="grille" points="${poly(axes.map(() => niveau))}"/>`;
+  axes.forEach((a, i) => {
+    const [x, y] = point(i, 100), [tx, ty] = point(i, 122);
+    svg += `<line x1="${CX}" y1="${C}" x2="${x}" y2="${y}" stroke="var(--trait)"/>
+      <text x="${tx}" y="${ty}" text-anchor="${Math.abs(tx - CX) < 10 ? "middle" : tx > CX ? "start" : "end"}" dominant-baseline="middle">${esc(a.libelle)}</text>`;
+  });
+  if (r.precedente) svg += `<polygon class="avant" points="${poly(axes.map(a => a.scorePrecedent))}"/>`;
+  svg += `<polygon class="actuel" points="${poly(axes.map(a => a.score))}"/>`;
+  axes.forEach((a, i) => { if (a.score != null) { const [x, y] = point(i, a.score); svg += `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--accent)"/>`; } });
+  return `${svg}</svg>${r.precedente ? `<div class="legende"><span><i></i><span>Cette évaluation</span></span><span><i class="avant"></i><span>Le</span> <span>${dateFr(r.precedente.date)}</span></span></div>` : ""}`;
+}
+
+function resultat(r) {
+  const e = r.evaluation, ecart = r.precedente && r.scoreGlobal != null ? r.scoreGlobal - r.precedente.scoreGlobal : null;
+  const priorites = r.priorites.map(code => ({ axe: referentiel.axes.find(a => a.code === code), score: r.axes.find(a => a.code === code).score, suite: SUITES[code] }));
+  return `<div class="carte" id="resultat">
+    <div class="tete-resultat"><h3 style="margin:0" data-sans-traduction>${esc(e.entreprise || "Entreprise non nommée")}</h3>
+      <span class="meta"><span>le</span> <span>${dateFr(e.date)}</span>${e.repondant ? ` · <span data-sans-traduction>${esc(e.repondant)}</span>` : ""} ·
+        <span>${fmt0.format(r.nbReponses)}</span> / <span>${fmt0.format(r.nbQuestions)}</span> <span>affirmations notées</span></span></div>
+    <div class="resultat">
+      <div class="radar">${radar(r)}</div>
+      <div>
+        <div class="global"><span class="score num" id="scoreGlobal">${pts(r.scoreGlobal)}</span><span class="doux">/ 100</span>
+          <span class="niveau">${niveauLibelle(r.niveau)}</span>
+          ${ecart != null ? `<span class="evolution ${ecart > 0.5 ? "hausse" : ecart < -0.5 ? "baisse" : ""}"><span>${ecart > 0 ? "+" : ""}${fmt0.format(ecart)}</span> <span>points depuis le</span> <span>${dateFr(r.precedente.date)}</span></span>` : ""}</div>
+        <p class="sous">Niveaux : <span>Initial</span> (0) · <span>Réactif</span> (20) · <span>Structuré</span> (40) · <span>Piloté</span> (60) · <span>Exemplaire</span> (80).</p>
+        <div class="barres">${r.axes.map(a => `<div class="ligne"><span>${esc(a.libelle)}</span>
+          <span class="fond"><span class="plein ${a.score != null && a.score < 60 ? "faible" : ""}" style="width:${a.score ?? 0}%"></span>
+            ${a.scorePrecedent != null ? `<span class="repere" style="left:${a.scorePrecedent}%" title="Évaluation précédente"></span>` : ""}</span>
+          <span class="val num">${pts(a.score)}${a.scorePrecedent != null && a.score != null ? ` <span class="evolution ${a.score > a.scorePrecedent ? "hausse" : a.score < a.scorePrecedent ? "baisse" : ""}">${a.score > a.scorePrecedent ? "▲" : a.score < a.scorePrecedent ? "▼" : "="}</span>` : ""}</span></div>`).join("")}</div>
+      </div>
+    </div>
+    ${e.commentaire ? `<p class="sous" data-sans-traduction style="white-space:pre-line">${esc(e.commentaire)}</p>` : ""}
+  </div>
+  <div class="carte" id="priorites"><h3>Priorités</h3>
+    ${priorites.length ? `<p class="sous">Les axes sous 60, du plus faible au moins faible : là où un premier effort rapporte le plus.</p>
+    <div class="priorites">${priorites.map(p => `<div class="priorite"><h4><span>${esc(p.axe.libelle)}</span> · <span class="num">${pts(p.score)}</span></h4>
+      <p>${esc(p.axe.levier)}</p>
+      <p><span>Dans koob :</span> <a href="${p.suite.ecran[1]}">${p.suite.ecran[0]}</a></p>
+      <p class="offre"><span>Accompagnement :</span> <span>${p.suite.offre}</span></p></div>`).join("")}</div>`
+    : `<p class="sous">Aucun axe sous 60 : il s'agit de tenir dans la durée ce qui est en place, et de viser le niveau suivant.</p>`}
+    <p style="margin-top:12px"><button id="modifier">Modifier les réponses</button></p>
+  </div>`;
+}
+
+function historique() {
+  if (!evaluations.length) return "";
+  return `<div class="carte" id="historique"><h3>Évaluations</h3><div class="defile"><table class="historique"><thead><tr><th>Date</th><th>Entreprise</th><th>Répondant</th>
+    <th class="n">Score</th><th>Niveau</th><th></th></tr></thead><tbody>
+    ${evaluations.map(r => `<tr data-id="${esc(r.evaluation.id)}" class="${r.evaluation.id === choisie ? "choisie" : ""}"><td class="num">${dateFr(r.evaluation.date)}</td>
+      <td data-sans-traduction>${esc(r.evaluation.entreprise || "—")}</td><td data-sans-traduction>${esc(r.evaluation.repondant || "—")}</td>
+      <td class="n">${pts(r.scoreGlobal)}</td><td>${niveauLibelle(r.niveau)}</td>
+      <td><button class="petit danger" data-supprimer="${esc(r.evaluation.id)}">Supprimer</button></td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+
+function montrer(id) {
+  const r = evaluations.find(x => x.evaluation.id === id) || evaluations[0];
+  if (!r) { questionnaire(null); return; }
+  choisie = r.evaluation.id;
+  history.replaceState(null, "", "#resultat=" + encodeURIComponent(choisie));
+  $("contenu").innerHTML = resultat(r) + historique();
+  $("modifier").onclick = () => { history.replaceState(null, "", "#questionnaire"); questionnaire(r.evaluation); window.scrollTo(0, 0); };
+  document.querySelectorAll("table.historique tr[data-id]").forEach(tr => tr.onclick = ev => {
+    if (ev.target.closest("[data-supprimer]")) return;
+    montrer(tr.dataset.id); window.scrollTo(0, 0);
+  });
+  document.querySelectorAll("[data-supprimer]").forEach(b => b.onclick = async () => {
+    if (!confirm("Supprimer cette évaluation ?")) return;
+    try { await api(`/api/maturite/${encodeURIComponent(b.dataset.supprimer)}`, { method: "DELETE" }); evaluations = await api("/api/maturite"); montrer(null); }
+    catch (err) { alert(err.message); }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  $("nouvelle").onclick = () => { history.replaceState(null, "", "#questionnaire"); questionnaire(null); window.scrollTo(0, 0); };
+  $("imprimer").onclick = () => window.print();
+  try {
+    [referentiel, evaluations] = await Promise.all([api("/api/maturite/referentiel"), api("/api/maturite")]);
+  } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; return; }
+  suivreLien();
+  window.addEventListener("hashchange", suivreLien);
+});
+function suivreLien() {
+  const h = location.hash;
+  if (h === "#questionnaire" || !evaluations.length) questionnaire(null);
+  else montrer(h.startsWith("#resultat=") ? decodeURIComponent(h.slice(10)) : null);
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>

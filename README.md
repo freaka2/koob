@@ -48,8 +48,8 @@ Chaque profil (direction, supply chain, approvisionneur, logistique, schéma dir
 sa visite, qui enchaîne ses écrans : bouton « ▶ Visite guidée » de son bandeau de parcours, ou lien
 `/?visite=<profil>` (par exemple `/?visite=direction`).
 Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios,
-décisions, notes et actions dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions`, `~/.koob/notes` et
-`~/.koob/actions` (un fichier JSON par objet) ;
+décisions, notes, actions et auto-évaluations dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions`,
+`~/.koob/notes`, `~/.koob/actions` et `~/.koob/maturite` (un fichier JSON par objet) ;
 rien ne quitte le poste.
 
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
@@ -79,6 +79,11 @@ rien ne quitte le poste.
 - `/actions.html` : **plan d'actions** partagé par les rituels (quoi, qui, pour quand, réunion d'origine, article
   concerné) : actions ouvertes, en retard, à échéance dans la semaine, échéances tenues sur 30 jours, charge par
   responsable. La revue mensuelle en reprend les retards. L'exemple pose quelques actions de démonstration.
+- `/maturite.html` : **auto-évaluation de maturité** (vingt affirmations notées de 0 à 4 sur cinq axes : données,
+  pilotage, approvisionnement, rituels, terrain) : score par axe et global, niveau, radar, priorités avec l'écran de
+  koob et l'accompagnement qui y répondent, évolution depuis l'évaluation précédente de la même entreprise.
+- `/prediagnostic.html` : **pré-diagnostic** d'une page A4 à laisser au dirigeant avant la démonstration : chiffres
+  clés, constats tirés des données, matrice ABC/XYZ, maturité déclarée et ordre du jour de l'heure de démonstration.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -198,8 +203,12 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
 
+Pour préparer un rendez-vous : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
+importer ses extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
+disent ses données et ce qu'il a déclaré. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
+
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
-*Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions et réglages du navigateur ; les
+*Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions, auto-évaluations et réglages du navigateur ; les
 mappings sont gardés.
 
 ## Architecture hexagonale

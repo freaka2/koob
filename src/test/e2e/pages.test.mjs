@@ -368,6 +368,9 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
     const actions = await (await fetch(BASE + "/api/actions")).json();
     assert.equal(actions.length, 5);
     assert.ok(!actions.some(a => a.titre === "Action à effacer"));
+    // Les auto-évaluations reviennent aux deux de l'exemple.
+    const evaluations = await (await fetch(BASE + "/api/maturite")).json();
+    assert.deepEqual(evaluations.map(r => r.scoreGlobal), [60, 25]);
     assert.deepEqual(await onglet.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("koob."))), ["koob.acces"]);
     await onglet.evaluate(() => localStorage.clear());
   } finally {
@@ -696,6 +699,105 @@ test("les rituels tiennent sur A4 et versent leurs actions au plan", async () =>
     await onglet.emulateMedia({ media: "print" });
     assert.deepEqual(await debordes(), []);
     await fetch(`${BASE}/api/actions/${creee.id}`, { method: "DELETE" });
+    await onglet.evaluate(() => localStorage.clear());
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("l'auto-évaluation de maturité se remplit, se compare, se modifie et se supprime", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  const noter = async (axe, note) => {
+    for (const n of [1, 2, 3, 4]) await onglet.locator(`input[name=${axe}${n}][value="${note}"] + span`).click();
+  };
+  try {
+    // L'exemple : deux évaluations de la même entreprise, la dernière affichée et comparée à la première.
+    await onglet.goto(BASE + "/maturite.html", { waitUntil: "networkidle" });
+    await onglet.locator("#scoreGlobal").waitFor();
+    assert.equal(await onglet.locator("#scoreGlobal").innerText(), "60");
+    assert.match(await onglet.locator("#resultat").innerText(), /Piloté[\s\S]*\+35\s*points depuis le/);
+    assert.match(await onglet.locator("#priorites").innerText(), /Terrain et flux[\s\S]*Gemba walk/i);
+    assert.equal(await onglet.locator("table.historique tbody tr").count(), 2);
+    // Une nouvelle entreprise : données à 1, le reste à 2.
+    await onglet.click("#nouvelle");
+    await onglet.fill("#qEntreprise", "Usinage Martin");
+    await onglet.fill("#qRepondant", "Gérant");
+    await noter("D", 1);
+    for (const axe of ["P", "A", "R", "T"]) await noter(axe, 2);
+    assert.equal(await onglet.locator("#nbRepondues").innerText(), "20");
+    await onglet.click("#valider");
+    await onglet.waitForFunction(() => document.querySelector("#scoreGlobal")?.textContent === "45");
+    assert.match(onglet.url(), /#resultat=/);
+    const resultat = await onglet.locator("#resultat").innerText();
+    assert.match(resultat, /Structuré/);
+    assert.doesNotMatch(resultat, /points depuis le/, "pas d'évaluation précédente pour cette entreprise");
+    // Trois priorités au plus, la plus faible d'abord, à égalité dans l'ordre du questionnaire.
+    assert.deepEqual(await onglet.locator("#priorites .priorite h4").evaluateAll(h => h.map(x => x.firstElementChild.textContent)),
+      ["Données et paramétrage", "Pilotage des stocks", "Approvisionnement et fournisseurs"]);
+    // Les réponses se reprennent : données à 4.
+    await onglet.click("#modifier");
+    assert.equal(await onglet.locator("#qEntreprise").inputValue(), "Usinage Martin");
+    await noter("D", 4);
+    await onglet.click("#valider");
+    await onglet.waitForFunction(() => document.querySelector("#scoreGlobal")?.textContent === "60");
+    assert.equal(await onglet.locator("#priorites .priorite").count(), 3);
+    assert.equal(await onglet.locator("table.historique tbody tr").count(), 3);
+    // Le lien du résultat rouvre la même évaluation.
+    const lien = onglet.url();
+    await onglet.goto("about:blank");
+    await onglet.goto(lien, { waitUntil: "networkidle" });
+    await onglet.waitForFunction(() => document.querySelector("#scoreGlobal")?.textContent === "60");
+    assert.match(await onglet.locator("#resultat").innerText(), /Usinage Martin/);
+    // Suppression depuis l'historique.
+    onglet.once("dialog", d => d.accept());
+    await onglet.locator("table.historique tr", { hasText: "Usinage Martin" }).locator("[data-supprimer]").click();
+    await onglet.waitForFunction(() => document.querySelectorAll("table.historique tbody tr").length === 2);
+    assert.equal((await (await fetch(BASE + "/api/maturite")).json()).length, 2);
+    // Une note hors échelle est refusée par le serveur.
+    const refus = await fetch(BASE + "/api/maturite", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entreprise: "X", date: "2026-01-01", reponses: { D1: 9 } }) });
+    assert.equal(refus.status, 400);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("le pré-diagnostic tient sur une page A4 et reprend données et maturité", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/prediagnostic.html", { waitUntil: "networkidle" });
+    await onglet.locator(".page").waitFor();
+    assert.equal(await onglet.locator(".page").count(), 1);
+    const texte = await onglet.locator(".page").innerText();
+    assert.match(texte, /Pré-diagnostic des stocks[\s\S]*Trésorerie récupérable[\s\S]*Stock dormant[\s\S]*Ce que montrent vos données/i);
+    assert.match(texte, /Maturité déclarée[\s\S]*60[\s\S]*Piloté[\s\S]*Terrain et flux/i);
+    assert.match(texte, /Ce que nous regarderons ensemble en une heure/i);
+    assert.match(texte, /180\s*références/);
+    assert.ok(await onglet.locator(".messages li").count() >= 4, "au moins quatre constats tirés des données");
+    // Les champs soulignés restent dans le navigateur.
+    await onglet.locator("[data-champ=auteur]").evaluate(e => { e.textContent = "Camille Conseil"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.prediagnostic")).auteur), "Camille Conseil");
+    // À l'impression : une page A4, et une marge sous le contenu pour des polices plus larges.
+    await onglet.emulateMedia({ media: "print" });
+    const mesure = await onglet.evaluate(() => {
+      const page = document.querySelector(".page");
+      const fin = [...page.children].filter(e => !e.classList.contains("pied")).map(e => e.getBoundingClientRect().bottom);
+      return { hauteur: page.offsetHeight, contenu: Math.max(...fin) - page.getBoundingClientRect().top,
+        pied: page.querySelector(".pied").getBoundingClientRect().top - page.getBoundingClientRect().top };
+    });
+    const a4 = 297 * 96 / 25.4;
+    assert.ok(mesure.hauteur <= a4 + 1, `page de ${mesure.hauteur} px`);
+    assert.ok(mesure.contenu < mesure.pied - 60, `contenu jusqu'à ${mesure.contenu} px, pied à ${mesure.pied} px`);
     await onglet.evaluate(() => localStorage.clear());
     assert.deepEqual(erreurs, []);
   } finally {

@@ -13,13 +13,15 @@
       id: "direction", titre: "Direction", detail: "DG, DAF, contrôle de gestion",
       question: "Combien d'argent dort dans les stocks, et que gagne-t-on à agir ?", pilotage: "direction",
       menu: [["Synthèse", "/"], ["Coût par famille", "/pilotage.html#direction"], ["Décisions", "/decisions.html"],
-        ["Revue mensuelle", "/revue.html"], ["Plan d'actions", "/actions.html"], ["Présenter", "/presentation.html"], ["Méthode", "/methode.html"]],
+        ["Revue mensuelle", "/revue.html"], ["Plan d'actions", "/actions.html"], ["Maturité", "/maturite.html"], ["Présenter", "/presentation.html"],
+        ["Méthode", "/methode.html"]],
       etapes: [
         ["Mesurer l'argent immobilisé", "/", "Stock, surstock et gain de trésorerie possible, en tête du tableau de bord."],
         ["Voir ce que coûte le stock", "/pilotage.html#direction", "Coût de possession famille par famille, lecture pour le comité de direction."],
         ["Arbitrer", "/decisions.html", "Les décisions proposées, leurs gains estimés, puis mesurés."],
         ["Préparer la revue mensuelle", "/revue.html", "Trois pages à imprimer : indicateurs, changements depuis l'import précédent, actions du mois."],
         ["Présenter au comité", "/presentation.html", "Une présentation prête à projeter, construite sur vos chiffres."],
+        ["Situer l'entreprise", "/maturite.html", "Vingt affirmations, cinq minutes : la maturité par axe et les priorités, à refaire tous les six mois."],
       ],
     },
     {
@@ -98,15 +100,17 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
+        ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
+        ["Faire remplir l'auto-évaluation", "/maturite.html", "Vingt affirmations notées par le dirigeant : maturité par axe et priorités déclarées."],
         ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],
         ["Noter la qualité des données", "/qualite.html", "Anomalies qui faussent les chiffres, et liste à corriger dans l'ERP du client."],
         ["Contrôler les données", "/donnees.html#cube", "Totaux par site, type et mois, à rapprocher de l'ERP avec le client."],
         ["Poser le diagnostic", "/#matrice", "Surstock, dormants et ruptures, segment par segment (matrice ABC/XYZ)."],
         ["Mesurer les fournisseurs", "/#fournisseurs", "Retards et délais réels : souvent la vraie cause du surstock."],
         ["Chiffrer les leviers", "/#sTaux", "« Et si… ? » et scénarios : trésorerie libérée et gain annuel par politique."],
+        ["Remettre le pré-diagnostic", "/prediagnostic.html", "Une page à laisser au dirigeant : chiffres clés, constats, maturité et ordre du jour de la démonstration."],
         ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
@@ -116,7 +120,7 @@
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
-    ["Plan d'actions", "/actions.html"],
+    ["Plan d'actions", "/actions.html"], ["Maturité", "/maturite.html"],
     ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
     ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];
@@ -247,8 +251,8 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
    */
   async function reinitialiserDemo() {
     if (!confirm("Remettre la démo à zéro ?\n\nL'exemple est rechargé (articles, mouvements, réceptions, commandes, "
-      + "organisation) ; les scénarios, les décisions et les notes sont supprimés, le plan d'actions revient à celui de "
-      + "l'exemple ; les réglages, le profil et les choix faits dans ce navigateur sont oubliés. Les mappings sont "
+      + "organisation) ; les scénarios, les décisions et les notes sont supprimés, le plan d'actions et les auto-évaluations "
+      + "reviennent à ceux de l'exemple ; les réglages, le profil et les choix faits dans ce navigateur sont oubliés. Les mappings sont "
       + "gardés.")) return false;
     const r = await fetch("/api/imports/exemple/reinitialiser", { method: "POST" });
     if (!r.ok) {
@@ -280,7 +284,7 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     } else {
       const suivante = p.etapes[i + 1];
       bloc.innerHTML = `<span class="titre">Parcours ${esc(p.titre)}</span>
-        ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}">${"①②③④⑤⑥⑦⑧⑨⑩"[k]} ${esc(titre)}</a>`).join("")}
+        ${p.etapes.map(([titre, href], k) => `<a class="etape${k === i ? " actif" : k < i ? " fait" : ""}" href="${href}"><span>${"①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"[k]}</span> <span>${esc(titre)}</span></a>`).join("")}
         ${suivante ? `<a class="suivant" href="${suivante[1]}">Étape suivante : ${esc(suivante[0])} →</a>`
           : i >= 0 ? `<span class="suivant">Parcours terminé ✓</span>` : ""}
         <button type="button" class="visite" title="Démonstration pas à pas des écrans de ce parcours">▶ Visite guidée</button>
