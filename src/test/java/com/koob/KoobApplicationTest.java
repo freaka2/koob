@@ -209,6 +209,32 @@ class KoobApplicationTest {
     }
 
     @Test
+    void genere_le_questionnaire_a_distance_et_importe_le_code_renvoye() throws Exception {
+        imports.reinitialiserDemonstration();
+        var reponse = maturite.questionnaire(new com.koob.domaine.modele.maturite.InvitationMaturite(
+                "Usinage </script><img src=x> Martin", "Gérant", "Camille", "camille@exemple.fr", "Merci !"));
+
+        assertThat(reponse.getHeaders().getContentType().toString()).startsWith("text/html");
+        assertThat(reponse.getHeaders().getContentDisposition().getFilename())
+                .isEqualTo("questionnaire-maturite-usinage-script-img-src-x-martin.html");
+        String html = new String(reponse.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+        // Le gabarit est rempli ; le nom piégé reste une chaîne JSON, sans balise ouverte.
+        assertThat(html).doesNotContain("__KOOB_CONFIG__").contains("Usinage \\u003c/script>\\u003cimg src=x> Martin")
+                .contains("camille@exemple.fr").contains("Le stock affiché par l'ERP correspond au stock physique");
+        assertThat(html.split("</script>", -1)).hasSize(3);
+
+        // Le code que renverrait la page, collé dans l'e-mail reçu.
+        String code = com.koob.domaine.modele.maturite.CodeReponses.encoder(new SaisieEvaluation("Usinage Martin",
+                "Gérant", java.time.LocalDate.now(), Map.of("D1", 4, "D2", 4, "T1", 0), null));
+        var importee = maturite.importer(new com.koob.api.rest.MaturiteControleur.DemandeImport("Bonjour,\n" + code));
+        assertThat(importee.dejaImportee()).isFalse();
+        assertThat(importee.resultat().scoreGlobal()).isEqualTo(50.0);
+        assertThat(maturite.importer(new com.koob.api.rest.MaturiteControleur.DemandeImport(code)).dejaImportee()).isTrue();
+        assertThat(maturite.lister()).hasSize(3);
+        maturite.supprimer(importee.resultat().evaluation().id());
+    }
+
+    @Test
     void suit_une_action_du_plan_par_l_api() throws Exception {
         imports.reinitialiserDemonstration();
         BilanActions avant = actions.bilan();

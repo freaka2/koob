@@ -15,6 +15,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -762,6 +763,86 @@ test("l'auto-évaluation de maturité se remplit, se compare, se modifie et se s
     const refus = await fetch(BASE + "/api/maturite", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ entreprise: "X", date: "2026-01-01", reponses: { D1: 9 } }) });
     assert.equal(refus.status, 400);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
+test("le questionnaire à distance se remplit hors ligne et ses réponses s'importent", async () => {
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  const suivre = (page, qui) => {
+    page.on("pageerror", e => erreurs.push(`${qui} JavaScript : ${e.message}`));
+    // Les deux refus provoqués plus bas (adresse trafiquée, code abîmé) sont des 400 attendus.
+    page.on("console", m => { if (m.type() === "error" && !m.text().includes("status of 400")) erreurs.push(`${qui} Console : ${m.text()}`); });
+  };
+  suivre(onglet, "koob");
+  try {
+    // Le consultant prépare le questionnaire.
+    await onglet.goto(BASE + "/maturite.html#envoyer", { waitUntil: "networkidle" });
+    await onglet.fill("#eEntreprise", "Fonderie Lemaire");
+    await onglet.fill("#eRepondant", "Directrice");
+    await onglet.fill("#eConsultant", "Camille Conseil");
+    await onglet.fill("#eContact", "camille@exemple.fr");
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#telecharger")]);
+    assert.equal(telechargement.suggestedFilename(), "questionnaire-maturite-fonderie-lemaire.html");
+    const fichier = join(dossier, telechargement.suggestedFilename());
+    await telechargement.saveAs(fichier);
+    await onglet.locator("#apresEnvoi").waitFor();
+    assert.match(await onglet.locator("#preparerCourriel").getAttribute("href"), /^mailto:\?subject=/);
+    // Une adresse trafiquée est refusée.
+    await onglet.fill("#eContact", "camille@exemple.fr?bcc=x@y.fr");
+    await onglet.click("#telecharger");
+    await onglet.waitForFunction(() => document.querySelector("#erreurEnvoi").textContent.includes("Adresse e-mail invalide"));
+
+    // La directrice l'ouvre sans serveur : données 1, pilotage et appro 2, rituels 3, terrain 1 → 45.
+    const questionnaire = await contexte.newPage();
+    suivre(questionnaire, "questionnaire");
+    const requetes = [];
+    questionnaire.on("request", r => { if (!r.url().startsWith("file:")) requetes.push(r.url()); });
+    await questionnaire.goto(pathToFileURL(fichier).href);
+    assert.equal(await questionnaire.locator("#qEntreprise").inputValue(), "Fonderie Lemaire");
+    assert.match(await questionnaire.locator("#mot").innerText(), /Camille Conseil/);
+    for (const [axe, note] of [["D", 1], ["P", 2], ["A", 2], ["R", 3], ["T", 1]]) {
+      for (const n of [1, 2, 3, 4]) await questionnaire.locator(`input[name=${axe}${n}][value="${note}"] + span`).click();
+    }
+    await questionnaire.fill("#qCommentaire", "Ruptures l'été dernier ; 30 % de références « mortes » ?");
+    await questionnaire.click("#valider");
+    assert.equal(await questionnaire.locator("#scoreGlobal").innerText(), "45");
+    assert.equal(await questionnaire.locator("#niveau").innerText(), "Structuré");
+    assert.equal(await questionnaire.locator("#priorites .priorite").count(), 3);
+    const code = await questionnaire.locator("#code").inputValue();
+    assert.match(code, /^KOOB1\.[A-Za-z0-9_-]+\.[0-9a-f]{8}\.FIN$/);
+    const courriel = await questionnaire.locator("#courriel").getAttribute("href");
+    assert.ok(courriel.startsWith("mailto:camille@exemple.fr?subject="), courriel);
+    assert.deepEqual(requetes, [], "le questionnaire ne contacte aucun serveur");
+
+    // Le consultant colle l'e-mail reçu, coupé par la messagerie : l'évaluation est créée, une seule fois.
+    const corps = decodeURIComponent(courriel.split("&body=")[1]);
+    assert.ok(corps.includes(code));
+    await onglet.goto(BASE + "/maturite.html#importer", { waitUntil: "networkidle" });
+    await onglet.fill("#codeReponses", "> " + corps.replace(/(.{70})/g, "$1\n> "));
+    await onglet.click("#importerCode");
+    await onglet.waitForFunction(() => document.querySelector("#annonce")?.textContent === "Réponses importées.");
+    assert.equal(await onglet.locator("#scoreGlobal").innerText(), "45");
+    assert.match(await onglet.locator("#resultat").innerText(), /Fonderie Lemaire[\s\S]*Directrice[\s\S]*30 % de références « mortes »/);
+    await onglet.goto(BASE + "/maturite.html#importer", { waitUntil: "networkidle" });
+    await onglet.fill("#codeReponses", code);
+    await onglet.click("#importerCode");
+    await onglet.waitForFunction(() => document.querySelector("#annonce")?.textContent.includes("déjà été importées"));
+    // Un code abîmé est refusé.
+    await onglet.goto(BASE + "/maturite.html#importer", { waitUntil: "networkidle" });
+    await onglet.fill("#codeReponses", code.replace(/\.([0-9a-f]{8})\.FIN$/, ".00000000.FIN"));
+    await onglet.click("#importerCode");
+    await onglet.waitForFunction(() => document.querySelector("#erreurImport").textContent.includes("abîmé"));
+
+    const evaluations = await (await fetch(BASE + "/api/maturite")).json();
+    const importees = evaluations.filter(r => r.evaluation.entreprise === "Fonderie Lemaire");
+    assert.equal(importees.length, 1);
+    await fetch(`${BASE}/api/maturite/${importees[0].evaluation.id}`, { method: "DELETE" });
+    await onglet.evaluate(() => localStorage.clear());
     assert.deepEqual(erreurs, []);
   } finally {
     await contexte.close();

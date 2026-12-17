@@ -103,7 +103,7 @@
         ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
-        ["Faire remplir l'auto-évaluation", "/maturite.html", "Vingt affirmations notées par le dirigeant : maturité par axe et priorités déclarées."],
+        ["Faire remplir l'auto-évaluation", "/maturite.html", "Vingt affirmations notées par le dirigeant, sur place ou à distance (questionnaire envoyé par e-mail) : maturité par axe et priorités déclarées."],
         ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],
         ["Noter la qualité des données", "/qualite.html", "Anomalies qui faussent les chiffres, et liste à corriger dans l'ERP du client."],
         ["Contrôler les données", "/donnees.html#cube", "Totaux par site, type et mois, à rapprocher de l'ERP avec le client."],

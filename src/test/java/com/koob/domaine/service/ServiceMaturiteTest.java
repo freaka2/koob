@@ -1,6 +1,8 @@
 package com.koob.domaine.service;
 
 import com.koob.domaine.modele.maturite.AxeMaturite;
+import com.koob.domaine.modele.maturite.CodeReponses;
+import com.koob.domaine.modele.maturite.ImportReponses;
 import com.koob.domaine.modele.maturite.EvaluationMaturite;
 import com.koob.domaine.modele.maturite.NiveauMaturite;
 import com.koob.domaine.modele.maturite.ReferentielMaturite;
@@ -176,5 +178,40 @@ class ServiceMaturiteTest {
         assertThat(recente.niveau()).isEqualTo(NiveauMaturite.PILOTE);
         assertThat(recente.priorites()).containsExactly("TERRAIN");
         assertThat(recente.nbReponses()).isEqualTo(20);
+    }
+
+    @Test
+    void un_code_de_reponses_s_importe_une_seule_fois() {
+        String code = CodeReponses.encoder(new SaisieEvaluation(" Acme ", "DG", JOUR, axe("APPRO", 2), "À distance"));
+
+        ImportReponses premier = service.importer("Bonjour,\nmes réponses :\n" + code + "\nMerci");
+        assertThat(premier.dejaImportee()).isFalse();
+        assertThat(premier.resultat().scoreGlobal()).isEqualTo(50.0);
+        assertThat(premier.resultat().evaluation().entreprise()).isEqualTo("Acme");
+
+        ImportReponses second = service.importer(code);
+        assertThat(second.dejaImportee()).isTrue();
+        assertThat(second.resultat().evaluation().id()).isEqualTo(premier.resultat().evaluation().id());
+        assertThat(service.lister()).hasSize(1);
+
+        // Une autre réponse de la même entreprise est une nouvelle évaluation, comparée à la première.
+        ImportReponses autre = service.importer(CodeReponses.encoder(
+                new SaisieEvaluation("ACME", "DG", JOUR.plusDays(1), axe("APPRO", 4), null)));
+        assertThat(autre.dejaImportee()).isFalse();
+        assertThat(autre.resultat().precedente().scoreGlobal()).isEqualTo(50.0);
+    }
+
+    @Test
+    void un_code_aux_reponses_invalides_est_refuse_comme_une_saisie() {
+        assertThatThrownBy(() -> service.importer(CodeReponses.encoder(
+                new SaisieEvaluation("Acme", null, JOUR, Map.of("Z9", 2), null))))
+                .hasMessageContaining("Affirmation inconnue");
+        assertThatThrownBy(() -> service.importer(CodeReponses.encoder(
+                new SaisieEvaluation("Acme", null, JOUR, Map.of("D1", 7), null))))
+                .hasMessageContaining("Note hors échelle");
+        assertThatThrownBy(() -> service.importer(CodeReponses.encoder(
+                new SaisieEvaluation("x".repeat(200), null, JOUR, Map.of("D1", 2), null))))
+                .hasMessageContaining("Nom trop long");
+        assertThat(service.lister()).isEmpty();
     }
 }

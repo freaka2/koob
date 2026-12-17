@@ -1,5 +1,6 @@
 package com.koob.domaine.port.entrant;
 
+import com.koob.domaine.modele.maturite.ImportReponses;
 import com.koob.domaine.modele.maturite.ReferentielMaturite;
 import com.koob.domaine.modele.maturite.ResultatMaturite;
 import com.koob.domaine.modele.maturite.SaisieEvaluation;
@@ -23,6 +24,14 @@ public interface EvaluerMaturite {
     ResultatMaturite modifier(String id, SaisieEvaluation saisie);
 
     void supprimer(String id);
+
+    /**
+     * Enregistre l'évaluation renvoyée par un questionnaire rempli à distance, d'après son code de réponses (le code
+     * seul ou tout l'e-mail qui le contient). Le même code importé deux fois ne crée pas de doublon.
+     *
+     * @throws IllegalArgumentException si le code manque, est abîmé ou porte des réponses invalides
+     */
+    ImportReponses importer(String texte);
 
     /**
      * Pose deux évaluations d'exemple d'une même entreprise, à six mois d'écart, s'il n'y en a aucune : la démonstration
