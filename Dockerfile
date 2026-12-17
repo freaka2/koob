@@ -3,7 +3,7 @@
 #   docker run -p 8080:8080 -v koob-donnees:/data -e KOOB_ADMIN_JETON=... koob
 
 # 1. Compilation (les tests sont joués par la CI ; -DskipTests garde la construction rapide)
-FROM maven:3.9-eclipse-temurin-21 AS construction
+FROM maven:3.10.0-eclipse-temurin-27 AS construction
 WORKDIR /src
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
