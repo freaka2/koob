@@ -179,6 +179,13 @@ final class Doublures {
         }
     }
 
+    static final class Evaluations extends DepotMemoire<com.koob.domaine.modele.maturite.EvaluationMaturite>
+            implements com.koob.domaine.port.sortant.DepotEvaluations {
+        Evaluations() {
+            super(com.koob.domaine.modele.maturite.EvaluationMaturite::id);
+        }
+    }
+
     static final class Historique extends DepotMemoire<com.koob.domaine.modele.historique.PointHistorique>
             implements com.koob.domaine.port.sortant.DepotHistorique {
         Historique() {

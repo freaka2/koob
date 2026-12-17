@@ -510,6 +510,35 @@ The meetings read the same calculations as the other screens, at the data date:
 
 Safety, quality and participants are entered on the page and stay in the browser.
 
+### Maturity self-assessment {#auto-evaluation-de-maturite}
+
+Twenty statements, four per area (data and settings, inventory management, purchasing and suppliers, routines and
+visual management, shop floor and flow), rated from 0 (“no”) to 4 (“yes, systematically and measured”). A statement
+may be left unanswered; at least one answer is needed.
+
+- **Area score** = average of the ratings given in the area / 4 × 100. With no answer in the area, it is not
+  calculated.
+- **Overall score** = average of the calculated area scores (each area weighs the same, whatever its number of
+  answers).
+- **Level** from the overall score: Initial (below 20), Reactive (20 to below 40), Structured (40 to below 60),
+  Managed (60 to below 80), Exemplary (80 and above).
+- **Priorities**: areas below 60, weakest first (ties in questionnaire order), three at most.
+- **Progress**: comparison with the previous assessment of the same company (name compared ignoring case and repeated
+  spaces), the most recent by assessment date, then by entry time.
+
+These scores are self-declared: they say how the company sees itself, not what its data measures. The
+pre-assessment puts both side by side.
+
+### Pre-assessment {#pre-diagnostic}
+
+A page to leave with the manager before the demo, with no new calculation: using the dashboard settings, it shows the
+cash released and the annual gain (section 6), dead stock and its share of stock value, the number of items out of
+stock during the period and the observed service level, the items at risk today (urgent lines of the order
+proposal), the share of items making up 80% of consumed value (first point of the Pareto curve reaching 80%),
+overstock and its share of stock, items with changed settings, the on-time delivery rate weighted by each supplier's
+number of deliveries, the data quality score, the ABC/XYZ matrix (stock and overstock per cell) and the latest
+self-assessment.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -579,6 +608,7 @@ where they need an expert's eye.
 | Supplier reliability | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Forecast and backtest | `domaine/service/ServicePrevision.java` |
 | Action plan, overdue actions, deadlines met | `domaine/service/ServicePlanActions.java` |
+| Maturity self-assessment: scores, level, priorities | `domaine/service/ServiceMaturite.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by

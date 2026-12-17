@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Pré-diagnostic des stocks</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --dormant: #8a5cf5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .aide { color: var(--doux); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 12mm 15mm 16mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; gap: 12px; color: var(--doux); font-size: 8.5pt; border-top: 1px solid var(--trait); padding-top: 4px; }
+.marque { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13pt; color: var(--doux); }
+.marque img { width: 26px; height: 26px; } .marque span { color: var(--accent); }
+h1 { font-size: 21pt; line-height: 1.1; margin: 4px 0 2px; letter-spacing: -.5px; }
+.chapeau { color: var(--doux); margin: 0 0 8px; font-size: 9.5pt; }
+h3 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 10px 0 4px; }
+.num { font-variant-numeric: tabular-nums; }
+[contenteditable] { outline: none; border-bottom: 1px dashed var(--trait); min-width: 40mm; display: inline-block; }
+[contenteditable]:empty::before { content: attr(placeholder); color: var(--doux); }
+[contenteditable]:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.chiffres { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.chiffre { border: 1px solid var(--trait); border-radius: 10px; padding: 6px 12px; }
+.chiffre .l { color: var(--doux); font-size: 9.5pt; }
+.chiffre .v { font-size: 19pt; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; }
+.chiffre .d { color: var(--doux); font-size: 8.5pt; }
+.chiffre.rouge .v { color: var(--perte); } .chiffre.vert .v { color: var(--gain); } .chiffre.violet .v { color: var(--dormant); }
+.messages { margin: 0; padding: 0; list-style: none; counter-reset: m; }
+.messages li { padding: 3px 0 3px 26px; border-bottom: 1px solid var(--trait); position: relative; font-size: 10pt; }
+.messages li::before { content: counter(m); counter-increment: m; position: absolute; left: 0; top: 4px; width: 17px; height: 17px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 9pt; font-weight: 700; display: grid; place-items: center; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.deux > * { min-width: 0; }
+.matrice { display: grid; grid-template-columns: 9mm repeat(3, 1fr); gap: 3px; font-size: 8.5pt; }
+.matrice .tete { display: grid; place-items: center; font-weight: 700; color: var(--doux); }
+.matrice .case { border-radius: 6px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--fond); }
+.matrice .case b { display: block; font-size: 9.5pt; }
+.matrice .case .s { color: var(--perte); }
+.maturite .barre { display: grid; grid-template-columns: 38mm 1fr 8mm; gap: 6px; align-items: center; font-size: 8.5pt; line-height: 1.25; padding: 1px 0; }
+.maturite .fond { height: 7px; border-radius: 4px; background: var(--fond); overflow: hidden; }
+.maturite .plein { height: 100%; background: var(--accent); }
+.maturite .plein.faible { background: var(--perte); }
+.maturite .score { font-size: 16pt; font-weight: 800; }
+.agenda { margin: 0; padding: 0; list-style: none; }
+.agenda li { display: grid; grid-template-columns: 14mm 1fr; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--trait); font-size: 10pt; }
+.agenda .min { color: var(--accent); font-weight: 700; }
+.encadre { padding: 6px 10px; border-radius: 10px; background: var(--accent-doux); font-size: 8.5pt; margin-top: 8px; }
+.doux { color: var(--doux); }
+.vide { color: var(--doux); font-style: italic; font-size: 9.5pt; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .outils { display: none; }
+  .page { margin: 0; box-shadow: none; }
+  [contenteditable] { border-bottom: 0; }
+  [contenteditable]:empty { display: none; }
+  .chiffre, .messages li, .agenda li { break-inside: avoid; }
+}
+@media screen and (max-width: 230mm) { .page { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; flex-wrap: wrap; } }
+@media screen and (max-width: 600px) { .deux, .chiffres { grid-template-columns: 1fr; } }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <span class="aide">Une page à laisser au dirigeant · les champs soulignés se modifient</span>
+  <div class="droite"><a class="bouton" href="/maturite.html">Auto-évaluation</a><a class="bouton" href="/rapport.html">Rapport complet</a>
+    <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
+</div>
+<div id="prediagnostic"><div class="chargement">Préparation du pré-diagnostic…</div></div>
+
+<script src="/commun.js"></script>
+<script>
+const CLE = "koob.prediagnostic";
+const AGENDA = [[10, "Vos chiffres, vérifiés ensemble sur vos propres extractions"],
+  [15, "Où dort l'argent : matrice ABC/XYZ, références prioritaires, stock dormant"],
+  [10, "« Et si… ? » : l'effet d'un taux de service, d'un délai ou d'un coût de possession"],
+  [15, "Rituels et plan d'actions : comment tenir les gains dans la durée"],
+  [10, "Feuille de route : par quoi commencer, avec qui, en combien de temps"]];
+
+function champs() { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch (_) { return {}; } }
+function editable(cle, defaut) {
+  return `<span contenteditable="true" spellcheck="false" data-champ="${cle}" placeholder="${esc(defaut)}">${esc(champs()[cle] || "")}</span>`;
+}
+document.addEventListener("input", e => {
+  const c = e.target.closest?.("[data-champ]");
+  if (!c) return;
+  const tout = champs(); tout[c.dataset.champ] = c.textContent.trim();
+  try { localStorage.setItem(CLE, JSON.stringify(tout)); } catch (_) {}
+});
+const jour = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR") : "—";
+const part = (v, total) => total ? pct.format(v / total) : "—";
+
+/** Les constats tirés des données, du plus parlant au plus technique. */
+function constats(d) {
+  const { analyse: r, fournisseurs: f, qualite: q } = d, s = r.synthese, m = [];
+  const p80 = r.pareto.find(x => x.partValeur >= 80);
+  if (p80) m.push(`<b class="num">${fmt0.format(p80.partArticles)} %</b> <span>des références font 80 % de la consommation : c'est sur elles que se joue l'essentiel.</span>`);
+  if (s.surstockValeur > 0) m.push(`<b class="num">${fmt0.format(s.nbArticlesEnSurstock)}</b> <span>références portent un surstock de</span> <b class="num">${euros(s.surstockValeur)}</b>,
+    <span>soit</span> <b class="num">${part(s.surstockValeur, s.valeurStockActuel)}</b> <span>du stock.</span>`);
+  m.push(`<b class="num">${fmt0.format(s.nbAModifier)}</b> <span>références sur</span> <b class="num">${fmt0.format(s.nbArticles)}</b> <span>ont des paramètres de réapprovisionnement à revoir dans l'ERP.</span>`);
+  if (f?.receptionsChargees && f.fournisseurs.length) {
+    const mes = f.fournisseurs.filter(x => x.mesure.tauxALHeure != null), n = mes.reduce((t, x) => t + x.mesure.nbLivraisons, 0);
+    const alh = n ? mes.reduce((t, x) => t + x.mesure.tauxALHeure * x.mesure.nbLivraisons, 0) / n : null;
+    if (alh != null) m.push(`<span>Les fournisseurs livrent à l'heure</span> <b class="num">${pct.format(alh)}</b> <span>des fois ;</span>
+      <b class="num">${fmt0.format(f.nbACorriger)}</b> <span>délais de l'ERP sont à corriger.</span>`);
+  }
+  if (q) m.push(`<span>Note de qualité des données :</span> <b class="num">${fmt0.format(q.score)}</b><span>/100</span> · <span>${{ FIABLE: "chiffres fiables", A_VERIFIER: "chiffres à vérifier", INSUFFISANT: "données insuffisantes" }[q.niveau] || ""}</span>.`);
+  return m;
+}
+
+function matrice(r) {
+  const cellule = (a, x) => r.matrice.find(c => c.classeAbc === a && c.classeXyz === x);
+  return `<div class="matrice"><span></span>${["X", "Y", "Z"].map(x => `<span class="tete">${x}</span>`).join("")}
+    ${["A", "B", "C"].map(a => `<span class="tete">${a}</span>${["X", "Y", "Z"].map(x => { const c = cellule(a, x);
+      return `<div class="case">${c ? `<b class="num">${euros(c.valeurStockActuel)}</b><span class="s num">${c.surstockValeur > 0 ? "+" + euros(c.surstockValeur) : "&nbsp;"}</span>` : `<span class="doux">—</span>`}</div>`; }).join("")}`).join("")}</div>
+    <p class="doux" style="font-size:8pt;margin:4px 0 0">A : <span>80 % de la consommation</span> · X : <span>consommation régulière</span> · <span>stock et, en orange, surstock par case</span></p>`;
+}
+
+function maturite(m) {
+  if (!m) return `<p class="vide">L'auto-évaluation (vingt affirmations, cinq minutes) dira où en sont données, pilotage, approvisionnements,
+    rituels et terrain. <a href="/maturite.html#questionnaire">La remplir</a>.</p>`;
+  const NIVEAUX = { INITIAL: "Initial", REACTIF: "Réactif", STRUCTURE: "Structuré", PILOTE: "Piloté", EXEMPLAIRE: "Exemplaire" };
+  return `<p style="margin:0 0 4px"><span class="score num">${m.scoreGlobal == null ? "—" : fmt0.format(m.scoreGlobal)}</span> <span class="doux">/ 100</span> ·
+      <b>${NIVEAUX[m.niveau] || "—"}</b> <span class="doux">· <span>le</span> <span>${jour(m.evaluation.date)}</span></span></p>
+    ${m.axes.map(a => `<div class="barre"><span>${esc(a.libelle)}</span><span class="fond"><span class="plein ${a.score != null && a.score < 60 ? "faible" : ""}" style="width:${a.score ?? 0}%;display:block"></span></span>
+      <span class="num" style="text-align:right">${a.score == null ? "—" : fmt0.format(a.score)}</span></div>`).join("")}`;
+}
+
+function construire(d) {
+  const { analyse: r, proposition: p, maturite: m } = d, s = r.synthese;
+  const nomMaturite = m?.evaluation.entreprise;
+  $("prediagnostic").innerHTML = `<section class="page">
+    <div class="marque"><img src="/icone.png" alt=""> koob<span>.</span></div>
+    <h1>Pré-diagnostic des stocks</h1>
+    <p class="chapeau">${editable("entreprise", nomMaturite || "Nom de l'entreprise")} · <span>données du</span> <span class="num">${jour(s.du)}</span> <span>au</span> <span class="num">${jour(s.au)}</span> ·
+      <span class="num">${fmt0.format(s.nbArticles)}</span> <span>références</span> · <span>édité le</span> <span class="num">${jour(aujourdhui())}</span></p>
+    <div class="chiffres">
+      <div class="chiffre vert"><div class="l">Trésorerie récupérable</div><div class="v num" data-sans-traduction>${euros(s.tresorerieLiberee)}</div>
+        <div class="d"><span>baisse du stock moyen en appliquant la politique cible, sur</span> <span data-sans-traduction>${euros(s.valeurStockActuel)}</span> <span>de stock</span></div></div>
+      <div class="chiffre vert"><div class="l">Coût évitable chaque année</div><div class="v num" data-sans-traduction>${euros(s.gainAnnuel)}</div>
+        <div class="d">possession du stock et passation des commandes, avant / après</div></div>
+      <div class="chiffre violet"><div class="l">Stock dormant</div><div class="v num" data-sans-traduction>${euros(s.stockDormantValeur)}</div>
+        <div class="d"><span>${fmt0.format(s.nbArticlesDormants)}</span> <span>références sans consommation sur la période, soit</span> <span>${part(s.stockDormantValeur, s.valeurStockActuel)}</span> <span>du stock</span></div></div>
+      <div class="chiffre rouge"><div class="l">Références en rupture sur la période</div><div class="v num">${fmt0.format(s.nbArticlesAvecRupture)}</div>
+        <div class="d"><span>service obtenu</span> <span>${s.tauxServiceObserveGlobal == null ? "—" : pct.format(s.tauxServiceObserveGlobal)}</span>${p ? ` · <span>${fmt0.format(p.nbUrgentes)}</span> <span>menacées aujourd'hui</span>` : ""}</div></div>
+    </div>
+    <h3>Ce que montrent vos données</h3>
+    <ol class="messages">${constats(d).map(x => `<li>${x}</li>`).join("")}</ol>
+    <div class="deux">
+      <div><h3>Où est le stock</h3>${matrice(r)}</div>
+      <div class="maturite"><h3>Maturité déclarée</h3>${maturite(m)}</div>
+    </div>
+    <h3>Ce que nous regarderons ensemble en une heure</h3>
+    <ol class="agenda">${AGENDA.map(([min, t]) => `<li><span class="min">${min} min</span><span>${t}</span></li>`).join("")}</ol>
+    <div class="encadre">Chiffres calculés par koob sur vos extractions de l'ERP, avec des réglages standard (taux de service, coût de possession) que nous ajusterons ensemble.
+      La méthode est décrite pas à pas dans la note de méthode.</div>
+    <div class="pied"><span><span>Préparé par</span> ${editable("auteur", "Votre nom")} · ${editable("contact", "téléphone, e-mail")}</span><span>koob · <span>pré-diagnostic</span></span></div>
+  </section>`;
+}
+
+async function demarrer() {
+  try {
+    const etat = await api("/api/etat");
+    if (!etat.nbArticles) {
+      $("prediagnostic").innerHTML = `<div class="chargement">Aucune donnée chargée. <a href="/import.html">Importer les extractions du client</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a>.</div>`;
+      return;
+    }
+    const p = await parametresCourants();
+    const [analyse, proposition, fournisseurs, qualite, evaluations] = await Promise.all([
+      envoyer("/api/analyse", "POST", p), envoyer("/api/commandes/proposition", "POST", { parametres: p }).catch(() => null),
+      envoyer("/api/fournisseurs/fiabilite", "POST", p).catch(() => null), api("/api/qualite").catch(() => null),
+      api("/api/maturite").catch(() => [])]);
+    construire({ analyse, proposition, fournisseurs, qualite, maturite: evaluations[0] || null });
+  } catch (e) {
+    $("prediagnostic").innerHTML = `<div class="chargement erreur"><span>Pré-diagnostic impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
+  }
+}
+$("imprimer").onclick = () => window.print();
+demarrer();
+</script>
+</body>
+</html>

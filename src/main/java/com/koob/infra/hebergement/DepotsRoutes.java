@@ -19,6 +19,8 @@ import com.koob.domaine.port.sortant.DepotDecisions;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
+import com.koob.domaine.port.sortant.DepotEvaluations;
+import com.koob.domaine.modele.maturite.EvaluationMaturite;
 import com.koob.domaine.modele.plan.ActionPlan;
 import com.koob.domaine.modele.note.NoteArticle;
 import com.koob.domaine.modele.historique.PhotoArticles;
@@ -116,6 +118,17 @@ public final class DepotsRoutes {
         @Override public List<ActionPlan> lister() { return d().lister(); }
         @Override public Optional<ActionPlan> obtenir(String id) { return d().obtenir(id); }
         @Override public void enregistrer(ActionPlan action) { d().enregistrer(action); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Evaluations implements DepotEvaluations {
+        private static DepotEvaluations d() {
+            return EspaceCourant.exiger().evaluations();
+        }
+
+        @Override public List<EvaluationMaturite> lister() { return d().lister(); }
+        @Override public Optional<EvaluationMaturite> obtenir(String id) { return d().obtenir(id); }
+        @Override public void enregistrer(EvaluationMaturite evaluation) { d().enregistrer(evaluation); }
         @Override public void supprimer(String id) { d().supprimer(id); }
     }
 
