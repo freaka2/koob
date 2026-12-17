@@ -562,6 +562,27 @@ consommée (premier point de la courbe de Pareto qui atteint 80 %), le surstock 
 paramètres modifiés, le taux de livraisons à l'heure pondéré par le nombre de livraisons de chaque fournisseur, la
 note de qualité des données, la matrice ABC/XYZ (stock et surstock par case) et la dernière auto-évaluation.
 
+### Proposition d'accompagnement et retour sur investissement
+
+La proposition reprend les chiffres du pré-diagnostic et chiffre les prestations retenues.
+
+- **Coût d'une prestation** = jours × tarif journalier + forfait mensuel × nombre de mois. Coût total = somme des
+  prestations retenues (30 au plus).
+- **Gain retenu** = gain annuel (section 6) × taux de réalisation (50 % par défaut), car tout le potentiel ne se
+  réalise pas. La trésorerie retenue suit la même règle.
+- **Gains cumulés au mois k** = max(0, k − délai de démarrage) × gain retenu / 12 : rien pendant le délai (3 mois par
+  défaut), puis un douzième par mois.
+- **Coûts cumulés au mois k** = somme des parts ponctuelles (jours × tarif, dues dès le départ) + forfait mensuel ×
+  min(k, nombre de mois).
+- **Mois de retour** = premier mois où les gains cumulés, positifs, atteignent les coûts cumulés (dès le mois 0 sans
+  coût), cherché jusqu'à 120 mois ou à l'horizon s'il est plus long ; au-delà, il n'est pas annoncé.
+- **À l'horizon** (36 mois par défaut) : gain net = gains cumulés − coûts cumulés ; multiple = gains cumulés / coûts
+  cumulés (non calculé sans coût).
+- **Couverture par la trésorerie** = trésorerie retenue / coût total (non calculée sans coût).
+
+La trésorerie libérée n'est pas ajoutée aux gains : c'est un montant de bilan, dont le coût de possession est déjà
+compté dans le gain annuel. Elle est montrée à côté, pour dire combien de fois elle paie l'accompagnement.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -634,6 +655,7 @@ solides et où ils demandent un regard d'expert.
 | Plan d'actions, retards, tenue des échéances | `domaine/service/ServicePlanActions.java` |
 | Auto-évaluation de maturité : scores, niveau, priorités | `domaine/service/ServiceMaturite.java` |
 | Code de réponses du questionnaire à distance | `domaine/modele/maturite/CodeReponses.java` |
+| Proposition d'accompagnement : coût, retour sur investissement | `domaine/service/ServiceProposition.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la

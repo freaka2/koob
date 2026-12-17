@@ -100,7 +100,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
+        ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Faire remplir l'auto-évaluation", "/maturite.html", "Vingt affirmations notées par le dirigeant, sur place ou à distance (questionnaire envoyé par e-mail) : maturité par axe et priorités déclarées."],
@@ -113,6 +113,7 @@
         ["Remettre le pré-diagnostic", "/prediagnostic.html", "Une page à laisser au dirigeant : chiffres clés, constats, maturité et ordre du jour de la démonstration."],
         ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
+        ["Proposer l'accompagnement", "/proposition.html", "Deux pages à remettre : prestations choisies d'après les priorités, investissement et retour sur investissement."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
       ],

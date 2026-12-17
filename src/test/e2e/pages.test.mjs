@@ -886,6 +886,56 @@ test("le pré-diagnostic tient sur une page A4 et reprend données et maturité"
   }
 });
 
+test("la proposition chiffre l'accompagnement et son retour sur investissement sur deux pages A4", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/proposition.html", { waitUntil: "networkidle" });
+    await onglet.locator("#moisRetour").waitFor();
+    assert.equal(await onglet.locator(".page").count(), 2);
+    const texte = await onglet.locator("main, body").first().innerText();
+    assert.match(texte, /Retour sur investissement|remboursé/i);
+    assert.match(texte, /Bon pour accord/i);
+    // Offre type : diagnostic, suivi et le module de l'axe prioritaire de l'exemple (terrain et flux).
+    const inclus = await onglet.evaluate(() => [...document.querySelectorAll("#rLignes tr")]
+      .filter(tr => tr.querySelector("[data-champ=inclus]").checked).map(tr => tr.querySelector("[data-champ=libelle]").value));
+    assert.equal(inclus.length, 3, inclus.join(" ; "));
+    assert.ok(inclus.some(l => /Gemba/i.test(l)), inclus.join(" ; "));
+    assert.ok(await onglet.locator("svg").count() >= 1, "courbe des cumuls");
+
+    // Le tarif journalier et la part du gain retenue refont le chiffrage.
+    const cout = await onglet.locator("#coutTotal").innerText();
+    await onglet.fill("#rTarif", "1500");
+    await onglet.waitForFunction(c => document.querySelector("#coutTotal")?.innerText !== c, cout);
+    const retour = await onglet.locator("#moisRetour").innerText();
+    await onglet.fill("#rTaux", "5");
+    await onglet.waitForFunction(r => document.querySelector("#moisRetour")?.innerText !== r, retour);
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.proposition")).tarif), 1500);
+
+    // À l'impression : deux pages A4, et une marge sous le contenu pour des polices plus larges.
+    await onglet.fill("#rTaux", "50");
+    await onglet.waitForFunction(r => document.querySelector("#moisRetour")?.innerText === r, retour);
+    await onglet.emulateMedia({ media: "print" });
+    const mesures = await onglet.evaluate(() => [...document.querySelectorAll(".page")].map(page => {
+      const fin = [...page.children].filter(e => !e.classList.contains("pied")).map(e => e.getBoundingClientRect().bottom);
+      return { hauteur: page.offsetHeight, contenu: Math.max(...fin) - page.getBoundingClientRect().top,
+        pied: page.querySelector(".pied").getBoundingClientRect().top - page.getBoundingClientRect().top };
+    }));
+    const a4 = 297 * 96 / 25.4;
+    for (const m of mesures) {
+      assert.ok(m.hauteur <= a4 + 1, `page de ${m.hauteur} px`);
+      assert.ok(m.contenu < m.pied - 40, `contenu jusqu'à ${m.contenu} px, pied à ${m.pied} px`);
+    }
+    await onglet.evaluate(() => localStorage.clear());
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("l'application de bureau prévient d'une nouvelle version, si on le lui demande", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

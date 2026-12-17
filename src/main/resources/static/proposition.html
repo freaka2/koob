@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Proposition d'accompagnement</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --dormant: #8a5cf5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .aide { color: var(--doux); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit { padding: 3px 9px; font-size: 13px; }
+/* Réglages : à l'écran seulement */
+.reglages { width: 210mm; margin: 24px auto 0; background: #fff; border-radius: 12px; border: 1px solid var(--trait); padding: 16px 20px; font-size: 14px; }
+.reglages h2 { font-size: 16px; margin: 0 0 4px; }
+.reglages .sous { color: var(--doux); margin: 0 0 12px; font-size: 13px; }
+.reglages label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.reglages input { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 7px; background: var(--fond); color: var(--texte); width: 100%; }
+.reglages .grille { display: grid; grid-template-columns: 2fr 2fr 2fr 1fr; gap: 10px 12px; margin-bottom: 14px; }
+.reglages .grille.trois { grid-template-columns: repeat(3, 1fr); }
+.reglages table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.reglages th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); font-weight: 600; padding: 4px; }
+.reglages td { padding: 3px 4px; border-top: 1px solid var(--trait); }
+.reglages td.n, .reglages th.n { text-align: right; }
+.reglages td input[type=number] { width: 80px; text-align: right; }
+.reglages td input[type=checkbox] { width: auto; }
+.reglages .boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.erreur { color: var(--perte); }
+/* Pages A4 */
+.page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 13mm 16mm 18mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; gap: 12px; color: var(--doux); font-size: 8.5pt; border-top: 1px solid var(--trait); padding-top: 4px; }
+.marque { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13pt; color: var(--doux); }
+.marque img { width: 26px; height: 26px; } .marque span { color: var(--accent); }
+h1 { font-size: 21pt; line-height: 1.1; margin: 6px 0 2px; letter-spacing: -.5px; }
+.chapeau { color: var(--doux); margin: 0 0 10px; font-size: 9.5pt; }
+h3 { font-size: 9.5pt; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 14px 0 6px; }
+.num { font-variant-numeric: tabular-nums; }
+.chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.chiffres.trois { grid-template-columns: repeat(3, 1fr); }
+.chiffre { border: 1px solid var(--trait); border-radius: 10px; padding: 7px 11px; }
+.chiffre .l { color: var(--doux); font-size: 8.5pt; line-height: 1.3; }
+.chiffre .v { font-size: 17pt; font-weight: 800; letter-spacing: -.4px; line-height: 1.2; }
+.chiffre .d { color: var(--doux); font-size: 8pt; line-height: 1.3; }
+.chiffre.vert .v { color: var(--gain); } .chiffre.rouge .v { color: var(--perte); } .chiffre.violet .v { color: var(--dormant); } .chiffre.bleu .v { color: var(--accent); }
+.chiffre.fort { background: var(--gain-doux); border-color: var(--gain-doux); }
+.modules { margin: 0; padding: 0; list-style: none; }
+.modules li { padding: 6px 0 6px 14px; border-bottom: 1px solid var(--trait); position: relative; font-size: 10pt; }
+.modules li::before { content: ""; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.modules b { display: block; }
+.modules .detail { color: var(--doux); font-size: 9pt; }
+.maturite { font-size: 10pt; margin: 0; }
+table.offre { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+table.offre th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--trait); }
+table.offre td { padding: 5px 6px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+table.offre .n { text-align: right; white-space: nowrap; }
+table.offre tfoot td { font-weight: 800; border-bottom: 0; }
+.courbe svg { width: 100%; height: auto; display: block; }
+.courbe text { font-size: 10px; fill: var(--doux); }
+.legende { display: flex; gap: 16px; font-size: 8.5pt; color: var(--doux); margin-top: 2px; }
+.legende i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; margin-right: 5px; vertical-align: middle; }
+.note { font-size: 8.5pt; color: var(--doux); margin: 8px 0 0; }
+.accord { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
+.accord > div { border: 1px solid var(--trait); border-radius: 10px; padding: 8px 12px; min-height: 28mm; font-size: 9.5pt; }
+.accord .l { color: var(--doux); font-size: 8.5pt; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .outils, .reglages { display: none; }
+  .page { margin: 0; box-shadow: none; break-after: page; }
+  .page:last-child { break-after: auto; }
+  .chiffre, .modules li, table.offre tr { break-inside: avoid; }
+}
+@media screen and (max-width: 230mm) {
+  .page, .reglages { width: auto; margin: 12px; padding: 16px; min-height: 0; }
+  .page .pied { position: static; margin-top: 16px; flex-wrap: wrap; }
+  .reglages .grille, .reglages .grille.trois, .chiffres, .accord { grid-template-columns: 1fr 1fr; }
+  .reglages .defile { overflow-x: auto; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <span class="aide">Proposition à remettre au dirigeant · les réglages ne s'impriment pas</span>
+  <div class="droite"><a class="bouton" href="/prediagnostic.html">Pré-diagnostic</a><a class="bouton" href="/maturite.html">Auto-évaluation</a>
+    <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
+</div>
+
+<div class="reglages" id="reglages" hidden>
+  <h2>Réglages de la proposition</h2>
+  <p class="sous">L'offre type reprend les priorités de la dernière auto-évaluation. Tout se modifie ici et reste dans ce navigateur.</p>
+  <div class="grille">
+    <label>Client <input id="rClient" maxlength="120"></label>
+    <label>Préparé par <input id="rAuteur" maxlength="120"></label>
+    <label>Contact <input id="rContact" maxlength="120" placeholder="téléphone, e-mail"></label>
+    <label>Tarif jour (€ HT) <input id="rTarif" type="number" min="0" step="50"></label>
+  </div>
+  <div class="defile"><table>
+    <thead><tr><th></th><th>Prestation</th><th class="n">Jours</th><th class="n">Forfait / mois</th><th class="n">Mois</th><th class="n">Coût</th><th></th></tr></thead>
+    <tbody id="rLignes"></tbody>
+  </table></div>
+  <div class="boutons"><button id="ajouter" class="petit">+ Ajouter une prestation</button><button id="retablir" class="petit">Rétablir l'offre type</button></div>
+  <div class="grille trois">
+    <label>Part du gain retenue (%) <input id="rTaux" type="number" min="0" max="100" step="5"></label>
+    <label>Mois avant les premiers gains <input id="rDelai" type="number" min="0" max="24" step="1"></label>
+    <label>Horizon de comparaison (mois) <input id="rHorizon" type="number" min="1" max="60" step="6"></label>
+  </div>
+  <p class="erreur" id="erreurReglages"></p>
+</div>
+
+<div id="proposition"><div class="chargement">Préparation de la proposition…</div></div>
+
+<script src="/commun.js"></script>
+<script>
+const CLE = "koob.proposition";
+/** Offre type : chaque module répond à un axe de l'auto-évaluation. */
+const CATALOGUE = [
+  { id: "DIAG", axe: "DONNEES", libelle: "Diagnostic des stocks et recalcul des paramètres de l'ERP", jours: 3, forfait: 0, mois: 0,
+    detail: "Paramètres de réapprovisionnement recalculés article par article, liste des corrections à saisir dans l'ERP." },
+  { id: "PILOTAGE", axe: "PILOTAGE", libelle: "Politique de stock par segment et revue mensuelle", jours: 2, forfait: 0, mois: 0,
+    detail: "Une règle de stock par segment ABC/XYZ, et une revue mensuelle qui la tient dans la durée." },
+  { id: "APPRO", axe: "APPRO", libelle: "Revue fournisseurs et proposition de commandes", jours: 2, forfait: 0, mois: 0,
+    detail: "Délais réels mesurés, fournisseurs recadrés, commandes déclenchées par le calcul." },
+  { id: "RITUELS", axe: "RITUELS", libelle: "Mise en place des rituels et du plan d'actions", jours: 4, forfait: 0, mois: 0,
+    detail: "Point quotidien, revue hebdomadaire et plan d'actions unique, animés avec l'équipe jusqu'à ce qu'ils tiennent seuls." },
+  { id: "TERRAIN", axe: "TERRAIN", libelle: "Gemba walk et organisation du bord de ligne", jours: 3, forfait: 0, mois: 0,
+    detail: "Observation des flux sur le terrain, rangement des emplacements (5S), alimentation des postes." },
+  { id: "SUIVI", axe: null, libelle: "Suivi mensuel à distance", jours: 0, forfait: 600, mois: 6,
+    detail: "Chaque mois : vos nouvelles extractions, la revue préparée par koob, une heure d'échange." },
+];
+const eur = v => v == null ? "—" : fmt0.format(Math.round(v)) + " €";
+let etat = null, donnees = null, chiffrage = null, minuterie = 0;
+
+function lireEtat() { try { return JSON.parse(localStorage.getItem(CLE)); } catch (_) { return null; } }
+function garder() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (_) {} }
+
+/** Offre type : diagnostic et suivi toujours, plus les modules des axes prioritaires (ou pilotage et rituels). */
+function offreType(priorites) {
+  const choisis = new Set(["DIAG", "SUIVI", ...(priorites?.length ? priorites : ["PILOTAGE", "RITUELS"])]);
+  return CATALOGUE.map(m => ({ id: m.id, libelle: m.libelle, jours: m.jours, forfait: m.forfait, mois: m.mois,
+    inclus: choisis.has(m.id) || choisis.has(m.axe) }));
+}
+
+function etatInitial(maturite) {
+  let pre = {};
+  try { pre = JSON.parse(localStorage.getItem("koob.prediagnostic")) || {}; } catch (_) {}
+  return { client: pre.entreprise || maturite?.evaluation.entreprise || "", auteur: pre.auteur || "", contact: pre.contact || "",
+    tarif: 900, taux: 50, delai: 3, horizon: 36, lignes: offreType(maturite?.priorites) };
+}
+
+/* ---------- Réglages ---------- */
+function afficherReglages() {
+  $("rClient").value = etat.client; $("rAuteur").value = etat.auteur; $("rContact").value = etat.contact;
+  $("rTarif").value = etat.tarif; $("rTaux").value = etat.taux; $("rDelai").value = etat.delai; $("rHorizon").value = etat.horizon;
+  $("rLignes").innerHTML = etat.lignes.map((l, i) => `<tr data-i="${i}">
+    <td><input type="checkbox" data-champ="inclus" ${l.inclus ? "checked" : ""} aria-label="Inclure"></td>
+    <td><input data-champ="libelle" maxlength="200" value="${esc(l.libelle)}" aria-label="Prestation"></td>
+    <td class="n"><input type="number" min="0" max="365" step="0.5" data-champ="jours" value="${l.jours}" aria-label="Jours"></td>
+    <td class="n"><input type="number" min="0" step="50" data-champ="forfait" value="${l.forfait}" aria-label="Forfait / mois"></td>
+    <td class="n"><input type="number" min="0" max="60" step="1" data-champ="mois" value="${l.mois}" aria-label="Mois"></td>
+    <td class="n num" data-cout></td>
+    <td><button class="petit" data-retirer="${i}" title="Retirer">×</button></td></tr>`).join("");
+  coutsLignes();
+}
+function coutsLignes() {
+  document.querySelectorAll("#rLignes tr").forEach(tr => {
+    const l = etat.lignes[+tr.dataset.i];
+    tr.querySelector("[data-cout]").textContent = eur(l.jours * etat.tarif + l.forfait * l.mois);
+  });
+}
+const nombre = (v, defaut) => { const n = parseFloat(v); return Number.isFinite(n) ? n : defaut; };
+document.addEventListener("input", e => {
+  if (!e.target.closest("#reglages")) return;
+  etat.client = $("rClient").value; etat.auteur = $("rAuteur").value; etat.contact = $("rContact").value;
+  etat.tarif = nombre($("rTarif").value, 0); etat.taux = nombre($("rTaux").value, 50);
+  etat.delai = Math.round(nombre($("rDelai").value, 0)); etat.horizon = Math.round(nombre($("rHorizon").value, 36));
+  const tr = e.target.closest("tr[data-i]");
+  if (tr) {
+    const l = etat.lignes[+tr.dataset.i], c = e.target.dataset.champ;
+    if (c === "inclus") l.inclus = e.target.checked;
+    else if (c === "libelle") l.libelle = e.target.value;
+    else if (c === "mois") l.mois = Math.round(nombre(e.target.value, 0));
+    else if (c) l[c] = nombre(e.target.value, 0);
+  }
+  coutsLignes(); garder(); planifier();
+});
+document.addEventListener("click", e => {
+  const r = e.target.closest("[data-retirer]");
+  if (!r) return;
+  etat.lignes.splice(+r.dataset.retirer, 1);
+  afficherReglages(); garder(); planifier();
+});
+$("ajouter").onclick = () => {
+  etat.lignes.push({ id: "LIBRE", libelle: "Nouvelle prestation", jours: 1, forfait: 0, mois: 0, inclus: true });
+  afficherReglages(); garder(); planifier();
+};
+$("retablir").onclick = () => {
+  etat.lignes = offreType(donnees.maturite?.priorites);
+  afficherReglages(); garder(); planifier();
+};
+
+/* ---------- Chiffrage ---------- */
+function planifier() { clearTimeout(minuterie); minuterie = setTimeout(chiffrer, 250); }
+async function chiffrer() {
+  const lignes = etat.lignes.filter(l => l.inclus).map(l => ({ libelle: l.libelle, jours: l.jours, tarifJour: etat.tarif,
+    forfaitMensuel: l.forfait, mois: l.mois }));
+  $("erreurReglages").textContent = "";
+  try {
+    chiffrage = await envoyer("/api/proposition/chiffrage", "POST", { parametres: donnees.parametres, lignes,
+      hypotheses: { tauxRealisation: etat.taux / 100, delaiDemarrageMois: etat.delai, horizonMois: etat.horizon } });
+    construire();
+  } catch (e) { $("erreurReglages").textContent = e.message; }
+}
+
+/* ---------- Document ---------- */
+function courbe(c) {
+  const L = 640, H = 210, g = 46, d = 10, h = 12, b = 26, pts = c.cumul;
+  const max = Math.max(1, ...pts.map(p => Math.max(p.gains, p.couts)));
+  const x = m => g + (L - g - d) * m / c.hypotheses.horizonMois, y = v => h + (H - h - b) * (1 - v / max);
+  const ligne = cle => pts.map((p, i) => `${i ? "L" : "M"}${x(p.mois).toFixed(1)},${y(p[cle]).toFixed(1)}`).join("");
+  const pas = c.hypotheses.horizonMois > 24 ? 6 : c.hypotheses.horizonMois > 12 ? 3 : 1;
+  let svg = `<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Gains et coûts cumulés">`;
+  for (const v of [0, max / 2, max]) svg += `<line x1="${g}" x2="${L - d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)"/><text x="${g - 6}" y="${y(v) + 3}" text-anchor="end">${euros(v)}</text>`;
+  for (let m = 0; m <= c.hypotheses.horizonMois; m += pas) svg += `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${m}</text>`;
+  if (c.moisRetour != null && c.moisRetour <= c.hypotheses.horizonMois) {
+    svg += `<line x1="${x(c.moisRetour)}" x2="${x(c.moisRetour)}" y1="${h}" y2="${H - b}" stroke="var(--gain)" stroke-dasharray="4 3"/>`;
+  }
+  svg += `<path d="${ligne("couts")}" fill="none" stroke="var(--perte)" stroke-width="2"/><path d="${ligne("gains")}" fill="none" stroke="var(--gain)" stroke-width="2.5"/></svg>`;
+  return svg + `<div class="legende"><span><i style="border-color:var(--gain)"></i><span>Gains cumulés</span></span><span><i style="border-color:var(--perte)"></i><span>Investissement cumulé</span></span><span><span>mois</span> →</span></div>`;
+}
+
+const MOIS_RETOUR = c => c.moisRetour == null ? "—" : c.moisRetour === 0 ? "immédiat" : `${fmt0.format(c.moisRetour)} mois`;
+
+function construire() {
+  const { analyse, maturite } = donnees, s = analyse.synthese, c = chiffrage;
+  const inclus = etat.lignes.filter(l => l.inclus);
+  const detail = l => CATALOGUE.find(m => m.id === l.id && m.libelle === l.libelle)?.detail;
+  const NIVEAUX = { INITIAL: "Initial", REACTIF: "Réactif", STRUCTURE: "Structuré", PILOTE: "Piloté", EXEMPLAIRE: "Exemplaire" };
+  const pied = (n) => `<div class="pied"><span><span>Proposition préparée par</span> <span data-sans-traduction>${esc(etat.auteur || "—")}</span>${etat.contact ? ` · <span data-sans-traduction>${esc(etat.contact)}</span>` : ""}</span><span>koob · <span>page</span> <span>${n}</span>/<span>2</span></span></div>`;
+  const prestations = c.lignes.map(l => `<tr><td>${esc(l.libelle)}</td>
+    <td class="n num">${l.jours ? `<span>${fmt1.format(l.jours)}</span> <span>j</span> × <span>${eur(l.tarifJour)}</span>` : ""}</td>
+    <td class="n num">${l.mois && l.forfaitMensuel ? `<span>${eur(l.forfaitMensuel)}</span> × <span>${fmt0.format(l.mois)}</span> <span>mois</span>` : ""}</td>
+    <td class="n num">${eur(l.cout)}</td></tr>`).join("");
+
+  $("proposition").innerHTML = `<section class="page">
+    <div class="marque"><img src="/icone.png" alt=""> koob<span>.</span></div>
+    <h1>Proposition d'accompagnement</h1>
+    <p class="chapeau"><span data-sans-traduction>${esc(etat.client || "—")}</span> · <span>le</span> <span class="num">${dateFr(aujourdhui())}</span> ·
+      <span>données du</span> <span class="num">${dateFr(s.du)}</span> <span>au</span> <span class="num">${dateFr(s.au)}</span></p>
+    <h3>Ce que montrent vos données</h3>
+    <div class="chiffres">
+      <div class="chiffre vert"><div class="l">Trésorerie récupérable</div><div class="v num" data-sans-traduction>${euros(s.tresorerieLiberee)}</div><div class="d">baisse du stock moyen, une fois</div></div>
+      <div class="chiffre vert"><div class="l">Coût évitable chaque année</div><div class="v num" data-sans-traduction>${euros(s.gainAnnuel)}</div><div class="d">possession et passation des commandes</div></div>
+      <div class="chiffre violet"><div class="l">Stock dormant</div><div class="v num" data-sans-traduction>${euros(s.stockDormantValeur)}</div><div class="d"><span>${fmt0.format(s.nbArticlesDormants)}</span> <span>références sans sortie</span></div></div>
+      <div class="chiffre rouge"><div class="l">Références en rupture</div><div class="v num">${fmt0.format(s.nbArticlesAvecRupture)}</div><div class="d"><span>sur</span> <span>${fmt0.format(s.nbArticles)}</span> <span>sur la période</span></div></div>
+    </div>
+    ${maturite ? `<h3>Votre auto-évaluation</h3><p class="maturite"><b class="num">${maturite.scoreGlobal == null ? "—" : fmt0.format(maturite.scoreGlobal)}</b> / 100 ·
+      <b>${NIVEAUX[maturite.niveau] || "—"}</b>${maturite.priorites.length ? ` · <span>priorités :</span> ${maturite.priorites.map(p => `<span>${esc(maturite.axes.find(a => a.code === p)?.libelle)}</span>`).join(", ")}` : ""}</p>` : ""}
+    <h3>Ce que nous vous proposons</h3>
+    <ul class="modules">${inclus.map(l => `<li><b>${esc(l.libelle)}</b>${detail(l) ? `<span class="detail">${esc(detail(l))}</span>` : ""}</li>`).join("")}</ul>
+    <h3>Ce que vous y gagnez</h3>
+    <div class="chiffres trois">
+      <div class="chiffre fort vert"><div class="l">Investissement remboursé en</div><div class="v num" id="moisRetour">${MOIS_RETOUR(c)}</div><div class="d"><span>par le gain annuel retenu de</span> <span>${eur(c.gainAnnuelRetenu)}</span></div></div>
+      <div class="chiffre bleu"><div class="l"><span>Gain net sur</span> <span>${fmt0.format(c.hypotheses.horizonMois)}</span> <span>mois</span></div><div class="v num" data-sans-traduction>${euros(c.gainNetHorizon)}</div><div class="d"><span>gains cumulés moins investissement de</span> <span>${eur(c.coutTotal)}</span></div></div>
+      <div class="chiffre vert"><div class="l">Trésorerie libérée retenue</div><div class="v num" data-sans-traduction>${euros(c.tresorerieRetenue)}</div><div class="d">${c.couvertureTresorerie == null ? "" : `<span>soit</span> <span>${fmt1.format(c.couvertureTresorerie)}</span> <span>fois l'investissement</span>`}</div></div>
+    </div>
+    <p class="note"><span>Calcul prudent : seuls</span> <span>${fmt0.format(c.hypotheses.tauxRealisation * 100)} %</span> <span>des gains chiffrés par koob sont retenus, à partir du mois</span> <span>${fmt0.format(c.hypotheses.delaiDemarrageMois + 1)}</span>. <span>Détail page suivante.</span></p>
+    ${pied(1)}
+  </section>
+  <section class="page">
+    <div class="marque"><img src="/icone.png" alt=""> koob<span>.</span></div>
+    <h1>Investissement et retour</h1>
+    <p class="chapeau"><span data-sans-traduction>${esc(etat.client || "—")}</span> · <span>montants hors taxes</span></p>
+    <h3>Prestations</h3>
+    <table class="offre"><thead><tr><th>Prestation</th><th class="n">Jours</th><th class="n">Forfait</th><th class="n">Montant</th></tr></thead>
+      <tbody>${prestations}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td></td><td class="n num" id="coutTotal">${eur(c.coutTotal)}</td></tr></tfoot></table>
+    <h3>Retour sur investissement</h3>
+    <div class="chiffres">
+      <div class="chiffre"><div class="l">Gain annuel chiffré</div><div class="v num" data-sans-traduction>${euros(c.gainAnnuelPotentiel)}</div><div class="d"><span>dont</span> <span>${fmt0.format(c.hypotheses.tauxRealisation * 100)} %</span> <span>retenus</span></div></div>
+      <div class="chiffre vert"><div class="l">Remboursé en</div><div class="v num">${MOIS_RETOUR(c)}</div><div class="d"><span>premiers gains au mois</span> <span>${fmt0.format(c.hypotheses.delaiDemarrageMois + 1)}</span></div></div>
+      <div class="chiffre bleu"><div class="l"><span>Gains sur</span> <span>${fmt0.format(c.hypotheses.horizonMois)}</span> <span>mois</span></div><div class="v num" data-sans-traduction>${euros(c.gainsHorizon)}</div><div class="d">${c.multipleHorizon == null ? "" : `<span>soit</span> <span>${fmt1.format(c.multipleHorizon)}</span> <span>fois l'investissement</span>`}</div></div>
+      <div class="chiffre vert"><div class="l">Trésorerie libérée retenue</div><div class="v num" data-sans-traduction>${euros(c.tresorerieRetenue)}</div><div class="d"><span>sur</span> <span>${euros(c.tresoreriePotentielle)}</span> <span>chiffrés, une fois</span></div></div>
+    </div>
+    <div class="courbe" style="margin-top:10px">${courbe(c)}</div>
+    <p class="note">Les jours se règlent au lancement, les forfaits chaque mois de leur durée. Le gain annuel chiffré (coûts de possession et de passation évités) est réduit à la part retenue et compté par douzièmes après le délai de mise en place. La trésorerie libérée n'est pas ajoutée aux gains : c'est un montant de bilan, dont le coût du capital est déjà compté dans le gain annuel. Méthode détaillée dans la note de méthode de koob.</p>
+    <h3>Bon pour accord</h3>
+    <div class="accord"><div><div class="l">Pour</div><span data-sans-traduction>${esc(etat.client || "")}</span><div class="l" style="margin-top:6px">Date, nom et signature</div></div>
+      <div><div class="l">Pour l'accompagnement</div><span data-sans-traduction>${esc(etat.auteur || "")}</span><div class="l" style="margin-top:6px">Date, nom et signature</div></div></div>
+    ${pied(2)}
+  </section>`;
+}
+
+async function demarrer() {
+  try {
+    const etatDonnees = await api("/api/etat");
+    if (!etatDonnees.nbArticles) {
+      $("proposition").innerHTML = `<div class="chargement">Aucune donnée chargée. <a href="/import.html">Importer les extractions du client</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a>.</div>`;
+      return;
+    }
+    const parametres = await parametresCourants();
+    const [analyse, evaluations] = await Promise.all([envoyer("/api/analyse", "POST", parametres), api("/api/maturite").catch(() => [])]);
+    donnees = { parametres, analyse, maturite: evaluations[0] || null };
+    etat = lireEtat() || etatInitial(donnees.maturite);
+    $("reglages").hidden = false;
+    afficherReglages();
+    await chiffrer();
+  } catch (e) {
+    $("proposition").innerHTML = `<div class="chargement erreur"><span>Proposition impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
+  }
+}
+$("imprimer").onclick = () => window.print();
+demarrer();
+</script>
+</body>
+</html>

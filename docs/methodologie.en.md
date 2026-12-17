@@ -547,6 +547,27 @@ overstock and its share of stock, items with changed settings, the on-time deliv
 number of deliveries, the data quality score, the ABC/XYZ matrix (stock and overstock per cell) and the latest
 self-assessment.
 
+### Support proposal and return on investment {#proposition-d-accompagnement-et-retour-sur-investissement}
+
+The proposal reuses the pre-assessment figures and prices the selected services.
+
+- **Cost of a service** = days × daily rate + monthly fee × number of months. Total cost = sum of the selected
+  services (30 at most).
+- **Retained gain** = annual gain (section 6) × achievement rate (50% by default), since not all the potential is
+  achieved. The retained cash follows the same rule.
+- **Cumulative gains at month k** = max(0, k − start delay) × retained gain / 12: nothing during the delay (3 months by
+  default), then one twelfth per month.
+- **Cumulative costs at month k** = sum of the one-off parts (days × rate, due at the start) + monthly fee × min(k,
+  number of months).
+- **Payback month** = first month where cumulative gains, if positive, reach cumulative costs (month 0 with no cost),
+  searched up to 120 months or up to the horizon if longer; beyond that, none is stated.
+- **At the horizon** (36 months by default): net gain = cumulative gains − cumulative costs; multiple = cumulative
+  gains / cumulative costs (not calculated with no cost).
+- **Cash coverage** = retained cash / total cost (not calculated with no cost).
+
+Released cash is not added to the gains: it is a balance-sheet amount, whose holding cost is already counted in the
+annual gain. It is shown alongside, to say how many times it pays for the support.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
@@ -618,6 +639,7 @@ where they need an expert's eye.
 | Action plan, overdue actions, deadlines met | `domaine/service/ServicePlanActions.java` |
 | Maturity self-assessment: scores, level, priorities | `domaine/service/ServiceMaturite.java` |
 | Answer code of the remote questionnaire | `domaine/modele/maturite/CodeReponses.java` |
+| Support proposal: cost, return on investment | `domaine/service/ServiceProposition.java` |
 | Default values | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 The unit tests (`src/test/java/com/koob/domaine/service/`) check these formulas on cases that can be worked out by
