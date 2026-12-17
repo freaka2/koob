@@ -30,6 +30,7 @@ import com.koob.domaine.service.ServiceOrganisation;
 import com.koob.domaine.service.ServiceArbitrage;
 import com.koob.domaine.service.ServiceFiabiliteFournisseurs;
 import com.koob.domaine.service.ServicePilotage;
+import com.koob.domaine.service.ServiceEstimation;
 import com.koob.domaine.service.ServiceProposition;
 import com.koob.domaine.service.ServicePropositionCommandes;
 import com.koob.infra.organisation.DepotOrganisationJson;
@@ -188,6 +189,11 @@ public class ConfigurationKoob {
     @Bean
     public ServiceProposition serviceProposition(AnalyserStocks analyse) {
         return new ServiceProposition(analyse);
+    }
+
+    @Bean
+    public ServiceEstimation serviceEstimation() {
+        return new ServiceEstimation();
     }
 
     @Bean

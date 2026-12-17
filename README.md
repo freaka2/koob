@@ -79,6 +79,9 @@ rien ne quitte le poste.
 - `/actions.html` : **plan d'actions** partagé par les rituels (quoi, qui, pour quand, réunion d'origine, article
   concerné) : actions ouvertes, en retard, à échéance dans la semaine, échéances tenues sur 30 jours, charge par
   responsable. La revue mensuelle en reprend les retards. L'exemple pose quelques actions de démonstration.
+- `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
+  stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
+  avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
 - `/maturite.html` : **auto-évaluation de maturité** (vingt affirmations notées de 0 à 4 sur cinq axes : données,
   pilotage, approvisionnement, rituels, terrain) : score par axe et global, niveau, radar, priorités avec l'écran de
   koob et l'accompagnement qui y répondent, évolution depuis l'évaluation précédente de la même entreprise.
@@ -210,7 +213,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
 
-Pour préparer un rendez-vous : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
+Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
+même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
 disent ses données et ce qu'il a déclaré. Après la démonstration, la **proposition** (`/proposition.html`) chiffre

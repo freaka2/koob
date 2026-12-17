@@ -510,6 +510,27 @@ The meetings read the same calculations as the other screens, at the data date:
 
 Safety, quality and participants are entered on the page and stay in the browser.
 
+### Quick estimate {#estimation-express}
+
+Before any data extract, five figures the manager knows off the top of their head: revenue, stock value, number of
+items, average supplier lead time and, if known, their service level. Two assumptions can be changed: the share of
+purchases consumed in revenue (55% by default) and the holding cost (20% per year).
+
+- **Annual consumption** = revenue × purchases share; daily consumption = consumption / 365.
+- **Coverage** = stock value / daily consumption, in days; **turnover** = consumption / stock.
+- **Reference coverage** = supplier lead time × 1.5 + 10 days: deliberately generous (one lead time of cycle and
+  safety stock, plus a margin).
+- **Excess** = max(0, coverage − reference) × daily consumption.
+- **Recoverable cash**: 30% to 60% of the excess, never more than 35% of stock (the low end never exceeds the high
+  end). Annual gain = cash × holding cost.
+- **Items to look at first** = 20% of items, rounded up (Pareto rule, shown as such).
+- **Findings**: coverage above the reference or already tight; a service level below 95% points to badly distributed
+  stock (high coverage) or missing replenishment settings (tight coverage); a supplier lead time over 30 days is
+  flagged.
+
+Amounts are shown rounded to two significant digits. It is an order of magnitude to start the conversation, not a
+diagnosis: analysing the extracts (sections 3 to 6) replaces it as soon as possible.
+
 ### Maturity self-assessment {#auto-evaluation-de-maturite}
 
 Twenty statements, four per area (data and settings, inventory management, purchasing and suppliers, routines and
@@ -637,6 +658,7 @@ where they need an expert's eye.
 | Supplier reliability | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Forecast and backtest | `domaine/service/ServicePrevision.java` |
 | Action plan, overdue actions, deadlines met | `domaine/service/ServicePlanActions.java` |
+| Quick estimate without data extract | `domaine/service/ServiceEstimation.java` |
 | Maturity self-assessment: scores, level, priorities | `domaine/service/ServiceMaturite.java` |
 | Answer code of the remote questionnaire | `domaine/modele/maturite/CodeReponses.java` |
 | Support proposal: cost, return on investment | `domaine/service/ServiceProposition.java` |

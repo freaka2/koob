@@ -523,6 +523,28 @@ Les rituels lisent les mêmes calculs que les autres écrans, à la date des don
 
 Sécurité, qualité et participants se saisissent sur la page et restent dans le navigateur.
 
+### Estimation express
+
+Avant toute extraction, cinq chiffres que le dirigeant connaît de tête : chiffre d'affaires, valeur du stock, nombre de
+références, délai fournisseur moyen et, s'il le connaît, son taux de service. Deux hypothèses se modifient : la part
+des achats consommés dans le chiffre d'affaires (55 % par défaut) et le coût de possession (20 % par an).
+
+- **Consommation annuelle** = chiffre d'affaires × part des achats ; consommation journalière = consommation / 365.
+- **Couverture** = valeur du stock / consommation journalière, en jours ; **rotation** = consommation / stock.
+- **Couverture de référence** = délai fournisseur × 1,5 + 10 jours : volontairement large (un délai de stock de cycle
+  et de sécurité, plus une marge).
+- **Excédent** = max(0, couverture − référence) × consommation journalière.
+- **Trésorerie récupérable** : de 30 % à 60 % de l'excédent, sans jamais dépasser 35 % du stock (le bas de fourchette
+  ne dépasse pas le haut). Gain annuel = trésorerie × coût de possession.
+- **Références à regarder d'abord** = 20 % des références, arrondi au supérieur (règle de Pareto, affichée comme
+  telle).
+- **Constats** : couverture au-dessus de la référence ou déjà serrée ; un taux de service sous 95 % signale un stock
+  mal réparti (couverture élevée) ou des paramètres de réapprovisionnement manquants (couverture serrée) ; un délai
+  fournisseur de plus de 30 jours est signalé.
+
+Les montants sont affichés arrondis à deux chiffres significatifs. C'est un ordre de grandeur pour ouvrir la
+conversation, pas un diagnostic : l'analyse des extractions (sections 3 à 6) le remplace dès qu'elle est possible.
+
 ### Auto-évaluation de maturité
 
 Vingt affirmations, quatre par axe (données et paramétrage, pilotage des stocks, approvisionnement et fournisseurs,
@@ -653,6 +675,7 @@ solides et où ils demandent un regard d'expert.
 | Fiabilité fournisseurs | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Prévision et contrôle a posteriori | `domaine/service/ServicePrevision.java` |
 | Plan d'actions, retards, tenue des échéances | `domaine/service/ServicePlanActions.java` |
+| Estimation express sans extraction | `domaine/service/ServiceEstimation.java` |
 | Auto-évaluation de maturité : scores, niveau, priorités | `domaine/service/ServiceMaturite.java` |
 | Code de réponses du questionnaire à distance | `domaine/modele/maturite/CodeReponses.java` |
 | Proposition d'accompagnement : coût, retour sur investissement | `domaine/service/ServiceProposition.java` |

@@ -886,6 +886,48 @@ test("le pré-diagnostic tient sur une page A4 et reprend données et maturité"
   }
 });
 
+test("l'estimation express chiffre un ordre de grandeur sans données et rédige l'accroche", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error" && !/status of 400/.test(m.text())) erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/estimation.html", { waitUntil: "networkidle" });
+    assert.equal(await onglet.locator("#fourchette").count(), 0, "rien n'est estimé avant la saisie");
+    await onglet.fill("#eEntreprise", "Usinage Martin");
+    await onglet.fill("#eCa", "10000");
+    await onglet.fill("#eStock", "2500");
+    await onglet.fill("#eRefs", "1200");
+    await onglet.fill("#eService", "90");
+    await onglet.fill("#eDelai", "30");
+    await onglet.locator("#fourchette").waitFor();
+    // 10 M€ de CA, 2,5 M€ de stock, 30 jours de délai : 501 k€ à 875 k€, arrondis à deux chiffres.
+    await onglet.waitForFunction(() => /500\s*k€\s*à\s*880\s*k€/.test(document.querySelector("#fourchette").innerText));
+    assert.match(await onglet.locator("#couverture").innerText(), /166/);
+    assert.match(await onglet.locator("#constats").innerText(), /pas sur les bonnes références/);
+    const accroche = await onglet.locator("#accroche").inputValue();
+    assert.match(accroche, /Usinage Martin immobilise probablement entre 500\s*k€ et 880\s*k€/);
+    assert.equal(await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.estimation")).stock), "2500");
+
+    // Stock déjà serré : rien à promettre.
+    await onglet.fill("#eStock", "800");
+    await onglet.fill("#eDelai", "45");
+    await onglet.waitForFunction(() => /Pas de baisse/.test(document.querySelector("#fourchette").innerText));
+    assert.match(await onglet.locator("#constats").innerText(), /paramètres de réapprovisionnement[\s\S]*délai fournisseur/);
+
+    // Une saisie hors bornes est refusée par le serveur, avec son message.
+    await onglet.fill("#eDelai", "400");
+    await onglet.locator("#erreur").waitFor();
+    assert.match(await onglet.locator("#erreur").innerText(), /Délai fournisseur hors bornes/);
+    assert.equal(await onglet.locator("#fourchette").count(), 0, "pas de chiffre périmé à côté de l'erreur");
+    await onglet.evaluate(() => localStorage.clear());
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("la proposition chiffre l'accompagnement et son retour sur investissement sur deux pages A4", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

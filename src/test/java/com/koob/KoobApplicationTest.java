@@ -82,6 +82,9 @@ class KoobApplicationTest {
     @Autowired
     com.koob.api.rest.PropositionControleur proposition;
 
+    @Autowired
+    com.koob.api.rest.EstimationControleur estimation;
+
     @Test
     void note_la_qualite_de_l_exemple_et_exporte_la_liste_a_corriger() throws Exception {
         imports.importerExemple();
@@ -259,6 +262,15 @@ class KoobApplicationTest {
         avecVide.add(null);
         assertThatThrownBy(() -> proposition.chiffrage(new com.koob.api.rest.PropositionControleur.DemandeChiffrage(null,
                 avecVide, null))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void estime_le_potentiel_sans_donnees_importees() {
+        var e = estimation.estimer(new com.koob.domaine.modele.estimation.SaisieEstimation(10e6, 2.5e6, 1200, 0.9, 30,
+                null, null));
+        assertThat(e.tresorerieBasse()).isPositive().isLessThanOrEqualTo(e.tresorerieHaute());
+        assertThat(e.tresorerieHaute()).isLessThanOrEqualTo(2.5e6 * 0.35 + 1e-6);
+        assertThat(e.saisie().partAchats()).isEqualTo(0.55);
     }
 
     @Test
