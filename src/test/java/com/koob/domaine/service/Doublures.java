@@ -172,6 +172,13 @@ final class Doublures {
         }
     }
 
+    static final class Actions extends DepotMemoire<com.koob.domaine.modele.plan.ActionPlan>
+            implements com.koob.domaine.port.sortant.DepotActions {
+        Actions() {
+            super(com.koob.domaine.modele.plan.ActionPlan::id);
+        }
+    }
+
     static final class Historique extends DepotMemoire<com.koob.domaine.modele.historique.PointHistorique>
             implements com.koob.domaine.port.sortant.DepotHistorique {
         Historique() {

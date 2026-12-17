@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Plan d'actions</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+.barre { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 10px; }
+.barre label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); }
+.barre select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+.defile { overflow-x: auto; }
+table.plan td, table.plan th { font-size: 13px; vertical-align: top; }
+table.plan td.titre { min-width: 260px; }
+table.plan .commentaire { color: var(--doux); font-size: 12px; white-space: pre-line; }
+table.plan select { font: inherit; font-size: 12.5px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--trait); background: var(--carte); color: var(--texte); }
+table.plan tr.close td { color: var(--doux); }
+table.plan tr.close td.titre b { text-decoration: line-through; font-weight: 500; }
+.retard { color: var(--perte); font-weight: 700; }
+.charges { display: flex; flex-wrap: wrap; gap: 8px; }
+.charge { border: 1px solid var(--trait); border-radius: 10px; padding: 6px 10px; font-size: 13px; background: var(--carte); cursor: pointer; }
+.charge.choisie { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-doux); }
+.charge .retard { margin-left: 4px; }
+.rituel { font-size: 12px; color: var(--doux); white-space: nowrap; }
+.article { font-size: 12px; color: var(--accent); text-decoration: none; }
+@media print {
+  header, .entete .actions-entete, .barre, .parcours, .profils, button, .kpis { display: none !important; }
+  table.plan select { border: 0; appearance: none; padding: 0; }
+  .carte { box-shadow: none; border: 0; padding: 0; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Plan d'actions</h2>
+      <p class="sous" style="margin:0">Les actions décidées en réunion, suivies d'un rituel à l'autre jusqu'à leur clôture : quoi, qui, pour quand.
+        Le point quotidien, la revue hebdomadaire et la revue mensuelle lisent ce même plan.</p></div>
+    <div class="actions-entete">
+      <a class="bouton" href="/rituels.html#quotidien">Rituels</a>
+      <button id="imprimer">Imprimer</button>
+      <button class="primaire" id="nouvelle">+ Nouvelle action</button>
+    </div>
+  </div>
+  <div id="contenu"><div class="chargement">Lecture du plan…</div></div>
+</main>
+<div class="voile" id="voile"></div>
+<aside class="tiroir" id="tiroirAction"></aside>
+
+<script src="/commun.js"></script>
+<script>
+const STATUTS = { A_FAIRE: "À faire", EN_COURS: "En cours", FAITE: "Faite", ABANDONNEE: "Abandonnée" };
+const RITUELS = { QUOTIDIEN: "Point quotidien", HEBDOMADAIRE: "Revue hebdomadaire", MENSUEL: "Revue mensuelle", GEMBA: "Gemba walk", AUTRE: "Autre" };
+const AFFICHAGES = { ouvertes: "Ouvertes", retard: "En retard", closes: "Closes", toutes: "Toutes" };
+let actions = [], bilan = null;
+const filtre = { affichage: "ouvertes", responsable: "*", rituel: "" };
+
+const ouverte = a => a.statut === "A_FAIRE" || a.statut === "EN_COURS";
+const enRetard = a => ouverte(a) && a.echeance && a.echeance < bilan.jour;
+const personne = r => r ? `<span data-sans-traduction>${esc(r)}</span>` : `<span class="doux">à désigner</span>`;
+
+function retenues() {
+  return actions.filter(a => (filtre.affichage === "toutes"
+      || (filtre.affichage === "ouvertes" && ouverte(a))
+      || (filtre.affichage === "retard" && enRetard(a))
+      || (filtre.affichage === "closes" && !ouverte(a)))
+    && (filtre.responsable === "*" || a.responsable === filtre.responsable)
+    && (!filtre.rituel || a.rituel === filtre.rituel));
+}
+
+function afficher() {
+  const b = bilan;
+  const responsables = [...new Set(actions.map(a => a.responsable))].sort((x, y) => x.localeCompare(y, "fr"));
+  const lignes = retenues();
+  $("contenu").innerHTML = `
+  <div class="kpis">
+    <div class="carte kpi bleu"><div class="libelle">Actions ouvertes</div><div class="valeur num" id="kOuvertes">${fmt0.format(b.nbOuvertes)}</div>
+      <div class="detail">à faire ou en cours</div></div>
+    <div class="carte kpi ${b.nbEnRetard ? "rouge" : "vert"}"><div class="libelle">En retard</div><div class="valeur num" id="kRetard">${fmt0.format(b.nbEnRetard)}</div>
+      <div class="detail">échéance passée, toujours ouvertes</div></div>
+    <div class="carte kpi"><div class="libelle">À échéance cette semaine</div><div class="valeur num">${fmt0.format(b.nbAEcheanceSemaine)}</div>
+      <div class="detail">dans les 7 jours, aujourd'hui compris</div></div>
+    <div class="carte kpi ${b.tauxTenue != null && b.tauxTenue < 0.8 ? "rouge" : "vert"}"><div class="libelle">Échéances tenues</div>
+      <div class="valeur num">${b.tauxTenue == null ? "—" : pct.format(b.tauxTenue)}</div>
+      <div class="detail"><span>faites à l'heure, sur</span> <span>${fmt0.format(30)}</span> <span>jours</span> · <span>actions faites :</span> <span>${fmt0.format(b.nbFaitesPeriode)}</span></div></div>
+  </div>
+  ${b.responsables.length ? `<div class="carte"><h3>Charge par responsable</h3>
+    <p class="sous">Actions ouvertes de chacun, et celles qui sont en retard. Cliquez un nom pour ne voir que ses actions.</p>
+    <div class="charges">${b.responsables.map(c => `<button type="button" class="charge ${filtre.responsable === c.responsable ? "choisie" : ""}" data-responsable="${esc(c.responsable)}">
+      ${personne(c.responsable)} · <b class="num">${fmt0.format(c.nbOuvertes)}</b>${c.nbEnRetard ? ` <span class="retard"><span>dont</span> <span>${fmt0.format(c.nbEnRetard)}</span> <span>en retard</span></span>` : ""}</button>`).join("")}</div></div>` : ""}
+  <div class="carte">
+    <div class="barre">
+      <label>Afficher <select id="fAffichage">${options(AFFICHAGES, filtre.affichage)}</select></label>
+      <label>Responsable <select id="fResponsable"><option value="*">Tous</option>
+        ${responsables.map(r => `<option value="${esc(r)}" ${r === filtre.responsable ? "selected" : ""} ${r ? "data-sans-traduction" : ""}>${esc(r || "À désigner")}</option>`).join("")}</select></label>
+      <label>Rituel <select id="fRituel"><option value="">Tous</option>${options(RITUELS, filtre.rituel)}</select></label>
+    </div>
+    ${lignes.length ? `<div class="defile"><table class="plan" id="tablePlan"><thead><tr><th>Action</th><th>Responsable</th><th>Échéance</th><th>Décidée en</th><th>Statut</th><th></th></tr></thead><tbody>
+    ${lignes.map(a => `<tr data-id="${esc(a.id)}" class="${ouverte(a) ? "" : "close"}">
+      <td class="titre"><b data-sans-traduction>${esc(a.titre)}</b>
+        ${a.code ? `<br><a class="article" href="/#article=${encodeURIComponent(a.code + "@" + a.site)}"><span>Article</span> <span data-sans-traduction>${esc(a.code)} ${esc(a.site)}</span></a>` : ""}
+        ${a.commentaire ? `<div class="commentaire" data-sans-traduction>${esc(a.commentaire)}</div>` : ""}</td>
+      <td>${personne(a.responsable)}</td>
+      <td class="num ${enRetard(a) ? "retard" : ""}">${a.echeance ? dateFr(a.echeance) : "—"}${a.statut === "FAITE" && a.faiteLe ? `<br><span class="commentaire"><span>faite le</span> <span>${dateFr(a.faiteLe)}</span></span>` : ""}</td>
+      <td class="rituel">${RITUELS[a.rituel] || esc(a.rituel)}</td>
+      <td><select data-statut aria-label="Statut">${options(STATUTS, a.statut)}</select></td>
+      <td><button class="petit" data-modifier>Modifier</button></td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="vide">${actions.length ? "Aucune action ne correspond à ces filtres." : "Aucune action pour l'instant : ajoutez la première, ou décidez-la pendant un rituel."}</p>`}
+  </div>`;
+  installer();
+}
+
+function installer() {
+  $("fAffichage").onchange = e => { filtre.affichage = e.target.value; afficher(); };
+  $("fResponsable").onchange = e => { filtre.responsable = e.target.value; afficher(); };
+  $("fRituel").onchange = e => { filtre.rituel = e.target.value; afficher(); };
+  document.querySelectorAll(".charge").forEach(b => b.onclick = () => {
+    filtre.responsable = filtre.responsable === b.dataset.responsable ? "*" : b.dataset.responsable;
+    afficher();
+  });
+  document.querySelectorAll("#tablePlan tr[data-id]").forEach(tr => {
+    const a = actions.find(x => x.id === tr.dataset.id);
+    tr.querySelector("[data-statut]").onchange = async e => {
+      try { await envoyer(`/api/actions/${encodeURIComponent(a.id)}/statut`, "POST", { statut: e.target.value }); await charger(); }
+      catch (err) { alert(err.message); }
+    };
+    tr.querySelector("[data-modifier]").onclick = () => ouvrirAction(a);
+  });
+}
+
+/** Formulaire d'une action : nouvelle (a nul) ou existante. */
+function ouvrirAction(a) {
+  const noms = [...new Set(actions.map(x => x.responsable).filter(Boolean))];
+  $("tiroirAction").innerHTML = `
+    <button class="fermer" onclick="fermerTiroirs()">Fermer</button>
+    <h3>${a ? "Modifier l'action" : "Nouvelle action"}</h3>
+    <div class="meta">Une action se dit avec un verbe, a un responsable nommé et une date. Elle reste dans le plan jusqu'à ce qu'elle soit faite ou abandonnée.</div>
+    <form class="form" id="formAction">
+      <div class="grille deux">
+        <label class="large">Action <input id="aTitre" required maxlength="300" placeholder="ex. Relancer le fournisseur des roulements" value="${esc(a?.titre || "")}"></label>
+        <label>Responsable <input id="aResponsable" maxlength="80" list="listeResponsables" placeholder="Nom ou fonction" value="${esc(a?.responsable || "")}">
+          <datalist id="listeResponsables">${noms.map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
+        <label>Échéance <input id="aEcheance" type="date" value="${esc(a?.echeance || "")}"></label>
+        <label>Décidée en <select id="aRituel">${options(RITUELS, a?.rituel || "AUTRE")}</select></label>
+        <label>Statut <select id="aStatut">${options(STATUTS, a?.statut || "A_FAIRE")}</select></label>
+        <label>Article (facultatif) <input id="aCode" placeholder="Code article" value="${esc(a?.code || "")}"></label>
+        <label>Site <input id="aSite" placeholder="Tous si vide" value="${esc(a?.site || "")}"></label>
+        <label class="large">Commentaire <textarea id="aCommentaire" maxlength="2000" placeholder="Contexte, avancement, résultat obtenu…">${esc(a?.commentaire || "")}</textarea></label>
+      </div>
+      <div id="erreurAction" class="erreur" style="margin-top:12px"></div>
+      <div class="actions"><button class="primaire" type="submit">Enregistrer</button>
+        ${a ? `<button type="button" class="danger" id="supprimerAction">Supprimer</button>` : ""}</div>
+    </form>`;
+  $("formAction").onsubmit = async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim();
+    const saisie = { titre: v("aTitre"), responsable: v("aResponsable"), echeance: v("aEcheance") || null, rituel: v("aRituel"),
+      statut: v("aStatut"), code: v("aCode"), site: v("aSite"), commentaire: v("aCommentaire") };
+    try {
+      if (a) await envoyer(`/api/actions/${encodeURIComponent(a.id)}`, "PUT", saisie);
+      else await envoyer("/api/actions", "POST", saisie);
+      fermerTiroirs();
+      await charger();
+    } catch (err) { $("erreurAction").textContent = err.message; }
+  };
+  if (a) $("supprimerAction").onclick = async () => {
+    if (!confirm("Supprimer cette action ? Pour garder sa trace, passez-la plutôt en « Abandonnée ».")) return;
+    try { await api(`/api/actions/${encodeURIComponent(a.id)}`, { method: "DELETE" }); fermerTiroirs(); await charger(); }
+    catch (err) { $("erreurAction").textContent = err.message; }
+  };
+  ouvrirTiroir("tiroirAction");
+  $("aTitre").focus();
+}
+
+async function charger() {
+  [actions, bilan] = await Promise.all([api("/api/actions"), api("/api/actions/bilan")]);
+  afficher();
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  $("nouvelle").onclick = () => ouvrirAction(null);
+  $("imprimer").onclick = () => window.print();
+  try { await charger(); } catch (e) { $("contenu").innerHTML = `<div class="carte erreur">${esc(e.message)}</div>`; }
+});
+</script>
+</body>
+</html>

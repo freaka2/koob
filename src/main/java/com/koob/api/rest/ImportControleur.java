@@ -8,11 +8,13 @@ import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
 import com.koob.domaine.port.entrant.GererOrganisation;
 import com.koob.domaine.port.entrant.AnnoterArticles;
+import com.koob.domaine.port.entrant.SuivrePlanActions;
 import com.koob.domaine.port.entrant.GererScenarios;
 import com.koob.domaine.port.entrant.PiloterDecisions;
 import com.koob.domaine.port.entrant.SuivreHistorique;
 import com.koob.domaine.modele.decision.Decision;
 import com.koob.domaine.modele.note.NoteArticle;
+import com.koob.domaine.modele.plan.ActionPlan;
 import com.koob.domaine.modele.scenario.Scenario;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
@@ -47,13 +49,15 @@ public class ImportControleur {
     private final PiloterDecisions decisions;
     private final SuivreHistorique historique;
     private final AnnoterArticles notes;
+    private final SuivrePlanActions actions;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
                             ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
                             GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique,
-                            AnnoterArticles notes) {
+                            AnnoterArticles notes, SuivrePlanActions actions) {
         this.historique = historique;
         this.notes = notes;
+        this.actions = actions;
         this.scenarios = scenarios;
         this.decisions = decisions;
         this.organisation = organisation;
@@ -103,12 +107,14 @@ public class ImportControleur {
             organisation.importerAffectations(new FichierExtraction(NatureFichier.ORGANISATION, "affectations.csv", f));
         }
         historique.photographier();
+        // Quelques actions d'exemple, si le plan est vide : les rituels de la démonstration ont un plan à suivre
+        actions.amorcerExemple();
         return resume;
     }
 
     /**
-     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions et les notes, puis recharge
-     * l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation) avec un historique neuf. Les
+     * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions, les notes et le plan
+     * d'actions, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes, organisation) avec un historique neuf. Les
      * mappings sont gardés.
      */
     @PostMapping("/exemple/reinitialiser")
@@ -121,6 +127,9 @@ public class ImportControleur {
         }
         for (NoteArticle note : notes.lister()) {
             notes.supprimer(note.id());
+        }
+        for (ActionPlan action : actions.lister()) {
+            actions.supprimer(action.id());
         }
         historique.effacer();
         return importerExemple();

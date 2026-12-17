@@ -48,8 +48,8 @@ Chaque profil (direction, supply chain, approvisionneur, logistique, schéma dir
 sa visite, qui enchaîne ses écrans : bouton « ▶ Visite guidée » de son bandeau de parcours, ou lien
 `/?visite=<profil>` (par exemple `/?visite=direction`).
 Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios,
-décisions et notes dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions` et `~/.koob/notes` (un
-fichier JSON par objet) ;
+décisions, notes et actions dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions`, `~/.koob/notes` et
+`~/.koob/actions` (un fichier JSON par objet) ;
 rien ne quitte le poste.
 
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
@@ -70,6 +70,15 @@ rien ne quitte le poste.
   écart à l'import précédent, ce qu'il faut retenir, changements de classe, dérives et nouveaux dormants, commandes
   urgentes, surstocks, fournisseurs à recadrer, notes à revoir, décisions en cours) ; site, auteur et commentaire
   se saisissent sur la page et restent dans le navigateur.
+- `/rituels.html` : **rituels** nourris par les données, à imprimer ou à projeter. **Point quotidien** (15 minutes,
+  une page A4 : ordre du jour minuté, indicateurs sécurité, qualité, coût, délai, plan ; ruptures menacées, réceptions
+  à relancer, actions en retard ou dues d'ici demain) et **revue hebdomadaire** appro et planning (45 minutes, deux
+  pages : indicateurs et tendance, commandes par fournisseur, fournisseurs à recadrer, commandes à rééchelonner,
+  dérives, décisions, plan d'actions, escalade vers la revue mensuelle). Les actions décidées se saisissent sur la
+  page ; l'équipe, l'animateur et les indicateurs saisis à la main restent dans le navigateur.
+- `/actions.html` : **plan d'actions** partagé par les rituels (quoi, qui, pour quand, réunion d'origine, article
+  concerné) : actions ouvertes, en retard, à échéance dans la semaine, échéances tenues sur 30 jours, charge par
+  responsable. La revue mensuelle en reprend les retards. L'exemple pose quelques actions de démonstration.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -186,8 +195,12 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    références prioritaires avec les paramètres à saisir, stock dormant et fournisseurs, plan d'actions, méthode).
    Le nom du client, l'auteur et les notes se modifient directement dans la page.
 
+10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
+   chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
+
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
-*Données*) recharge l'exemple et efface scénarios, décisions et réglages du navigateur ; les mappings sont gardés.
+*Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions et réglages du navigateur ; les
+mappings sont gardés.
 
 ## Architecture hexagonale
 

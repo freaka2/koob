@@ -498,6 +498,31 @@ erreur = Σ |prévision − réel| × prix / Σ réel × prix, biais = Σ (prév
 Les prévisions sont indicatives : elles ne modifient ni le stock de sécurité ni le point de commande, qui reposent sur
 la demande moyenne et sa dispersion (§3). Elles disent si la consommation récente s'écarte durablement de la moyenne.
 
+### Plan d'actions et rituels
+
+Les actions décidées en réunion (point quotidien, revue hebdomadaire, revue mensuelle, gemba walk) forment un seul
+plan : quoi, qui, pour quand, et l'article concerné s'il y en a un. Une action est **ouverte** tant qu'elle est « à
+faire » ou « en cours ». Le jour J est la date du jour, pas la date des données.
+
+- **En retard** : action ouverte dont l'échéance est antérieure à J.
+- **À échéance cette semaine** : action ouverte dont l'échéance tombe entre J et J + 6.
+- **Échéances tenues** = actions faites à l'heure / actions faites avec une échéance, sur les 30 derniers jours
+  (J − 29 à J). Une action est faite à l'heure si le jour où elle passe à « faite » est au plus tard son échéance ;
+  ce jour est gardé tant qu'elle reste faite, et effacé si elle est rouverte. Les actions sans échéance ne comptent
+  pas dans le taux ; sans aucune action faite avec échéance, il n'est pas mesuré.
+- **Charge par responsable** : actions ouvertes et en retard de chacun, le plus en retard d'abord.
+
+Les rituels lisent les mêmes calculs que les autres écrans, à la date des données :
+
+- **Point quotidien** : ruptures menacées = lignes urgentes de la proposition de commandes (position sous le stock de
+  sécurité) ; réceptions à relancer = échéances de commandes ouvertes dont la date prévue précède la date des
+  données, ou que le rééchelonnement propose d'avancer ; actions en retard ou dues au plus tard demain.
+- **Revue hebdomadaire** : indicateurs et écart à l'import précédent (comme la revue mensuelle), commandes à passer
+  par fournisseur, fournisseurs à recadrer, articles dont le rééchelonnement modifie au moins une échéance, dérives
+  de consommation, décisions proposées ou validées, actions ouvertes.
+
+Sécurité, qualité et participants se saisissent sur la page et restent dans le navigateur.
+
 ---
 
 ## 8. Hypothèses et limites connues
@@ -567,6 +592,7 @@ solides et où ils demandent un regard d'expert.
 | Évolution d'une analyse à l'autre | `domaine/service/ComparaisonAnalyses.java` |
 | Fiabilité fournisseurs | `domaine/service/ServiceFiabiliteFournisseurs.java` |
 | Prévision et contrôle a posteriori | `domaine/service/ServicePrevision.java` |
+| Plan d'actions, retards, tenue des échéances | `domaine/service/ServicePlanActions.java` |
 | Valeurs par défaut | `domaine/modele/analyse/ParametresAnalyse.java` |
 
 Les tests unitaires (`src/test/java/com/koob/domaine/service/`) vérifient ces formules sur des cas calculables à la
