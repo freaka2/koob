@@ -117,6 +117,7 @@ button.primaire, .bouton.primaire { background: var(--accent); border-color: var
 "use strict";
 const C = JSON.parse(document.getElementById("config").textContent);
 const R = C.referentiel, I = C.invitation;
+const SEUIL = Number(R.seuilPriorite), NOTE_MAX = Number(R.noteMax), NB_PRIORITES = Number(R.nbPrioritesMax);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const NIVEAUX = [["Initial", 0], ["Réactif", 20], ["Structuré", 40], ["Piloté", 60], ["Exemplaire", 80]];
@@ -162,11 +163,11 @@ compter();
 function resultat(s) {
   const axes = R.axes.map(a => {
     const notes = a.questions.map(q => s.reponses[q.code]).filter(n => n != null);
-    return { axe: a, score: notes.length ? notes.reduce((t, n) => t + n, 0) / (notes.length * R.noteMax) * 100 : null };
+    return { axe: a, score: notes.length ? notes.reduce((t, n) => t + n, 0) / (notes.length * NOTE_MAX) * 100 : null };
   });
   const remplis = axes.filter(x => x.score != null);
   const global = remplis.length ? remplis.reduce((t, x) => t + x.score, 0) / remplis.length : null;
-  const priorites = remplis.filter(x => x.score < R.seuilPriorite).sort((x, y) => x.score - y.score).slice(0, R.nbPrioritesMax);
+  const priorites = remplis.filter(x => x.score < SEUIL).sort((x, y) => x.score - y.score).slice(0, NB_PRIORITES);
   return { axes, global, priorites };
 }
 const niveau = g => NIVEAUX.filter(([, seuil]) => g >= seuil).pop()[0];
@@ -204,12 +205,12 @@ $("valider").onclick = () => {
   $("scoreGlobal").textContent = arrondi(r.global);
   $("niveau").textContent = niveau(r.global);
   $("barres").innerHTML = r.axes.map(x => `<div class="ligne"><span>${esc(x.axe.libelle)}</span>
-    <span class="fond"><span class="plein ${x.score != null && x.score < R.seuilPriorite ? "faible" : ""}" style="width:${x.score ?? 0}%"></span></span>
+    <span class="fond"><span class="plein ${x.score != null && x.score < SEUIL ? "faible" : ""}" style="width:${x.score ?? 0}%"></span></span>
     <span class="val">${arrondi(x.score)}</span></div>`).join("");
   $("priorites").innerHTML = r.priorites.length
-    ? `<h2>Vos priorités</h2><p class="sous">Les axes sous ${R.seuilPriorite}, du plus faible au moins faible : là où un premier effort rapporte le plus.</p>
+    ? `<h2>Vos priorités</h2><p class="sous">Les axes sous ${SEUIL}, du plus faible au moins faible : là où un premier effort rapporte le plus.</p>
       ${r.priorites.map(x => `<div class="priorite"><h3>${esc(x.axe.libelle)} · ${arrondi(x.score)}</h3><p>${esc(x.axe.levier)}</p></div>`).join("")}`
-    : `<h2>Vos priorités</h2><p class="sous">Aucun axe sous ${R.seuilPriorite} : il s'agit de tenir dans la durée ce qui est en place, et de viser le niveau suivant.</p>`;
+    : `<h2>Vos priorités</h2><p class="sous">Aucun axe sous ${SEUIL} : il s'agit de tenir dans la durée ce qui est en place, et de viser le niveau suivant.</p>`;
   const c = code(s);
   $("code").value = c;
   const qui = I.consultant || "votre interlocuteur";
@@ -222,7 +223,8 @@ $("valider").onclick = () => {
       + `${s.entreprise ? " pour " + s.entreprise : ""} : ${arrondi(r.global)} / 100 (${niveau(r.global)}).\n`
       + r.axes.map(x => `- ${x.axe.libelle} : ${arrondi(x.score)}`).join("\n")
       + `\n\nCode de mes réponses, à importer dans koob :\n${c}\n`;
-    $("courriel").href = "mailto:" + I.contact + "?subject=" + encodeURIComponent(objet) + "&body=" + encodeURIComponent(corps);
+    // L'adresse a été vérifiée par koob ; encodée quand même, elle ne peut rien ajouter au lien (« ?bcc= »…).
+    $("courriel").href = "mailto:" + encodeURIComponent(I.contact).replace(/%40/g, "@") + "?subject=" + encodeURIComponent(objet) + "&body=" + encodeURIComponent(corps);
     $("courriel").classList.remove("cache");
   } else {
     $("courriel").classList.add("cache");
