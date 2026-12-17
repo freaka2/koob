@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Estimation express</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<link rel="stylesheet" href="/commun.css">
+<style>
+.colonnes { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; gap: 20px; align-items: start; }
+.saisie label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--doux); margin-bottom: 12px; }
+.saisie label small { font-size: 11.5px; }
+.saisie input { font: inherit; font-size: 15px; padding: 7px 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); }
+.saisie details { margin-top: 4px; font-size: 13px; }
+.saisie summary { cursor: pointer; color: var(--accent); margin-bottom: 10px; }
+.fourchette { font-size: 34px; font-weight: 750; letter-spacing: -.5px; color: var(--gain); margin: 4px 0 2px; }
+.jauge { position: relative; height: 14px; border-radius: 7px; background: var(--fond); border: 1px solid var(--trait); margin: 8px 0 4px; overflow: hidden; }
+.jauge .ref { position: absolute; top: 0; bottom: 0; left: 0; background: var(--gain-doux); border-right: 2px solid var(--gain); }
+.jauge .actuelle { position: absolute; top: 3px; height: 6px; left: 0; border-radius: 3px; background: var(--accent); }
+.legende { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--doux); flex-wrap: wrap; }
+ul.constats { margin: 8px 0 0; padding-left: 20px; }
+ul.constats li { margin-bottom: 6px; }
+ul.ratios { margin: 6px 0 0; padding-left: 20px; font-size: 13px; color: var(--doux); }
+textarea#accroche { width: 100%; min-height: 230px; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); color: var(--texte); resize: vertical; }
+.suite { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 860px) { .colonnes { grid-template-columns: 1fr; } }
+@media print {
+  header, .parcours, .profils, .entete .actions-entete, .saisie, #carteAccroche, button { display: none !important; }
+  .colonnes { grid-template-columns: 1fr; }
+  body { background: #fff; }
+  .carte { box-shadow: none; break-inside: avoid; }
+  @page { size: A4; margin: 12mm; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<script src="/parcours.js"></script>
+<script src="/aide.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">koob<span>.</span></div>
+  <nav><a href="/">Tableau de bord</a><a href="/pilotage.html">Pilotage</a><a href="/decisions.html">Décisions</a><a href="/reseau.html">Réseau &amp; SDLI</a><a href="/import.html">Importer</a><a href="/qualite.html">Qualité</a><a href="/donnees.html">Données &amp; mappings</a><a href="/methode.html">Méthode</a></nav>
+</header>
+
+<main>
+  <div class="entete">
+    <div><h2 style="font-size:20px">Estimation express</h2>
+      <p class="sous" style="margin:0">Cinq chiffres connus de tête, sans extraction : un ordre de grandeur de la trésorerie immobilisée
+        en trop dans le stock, calculé avec des ratios prudents. De quoi ouvrir la conversation, avant de le vérifier sur les données.</p></div>
+    <div class="actions-entete">
+      <a class="bouton" href="/maturite.html#envoyer">Questionnaire à distance</a>
+      <a class="bouton" href="/import.html">Importer ses extractions</a>
+      <button id="imprimer">Imprimer</button>
+    </div>
+  </div>
+
+  <div class="colonnes">
+    <form class="carte saisie" id="saisie" autocomplete="off" onsubmit="return false">
+      <label>Entreprise <small>facultatif, pour le texte d'accroche</small><input id="eEntreprise" maxlength="120"></label>
+      <label>Chiffre d'affaires annuel (k€) <input id="eCa" type="number" min="1" step="100" inputmode="decimal"></label>
+      <label>Valeur du stock (k€) <small>au dernier bilan ou à l'inventaire</small><input id="eStock" type="number" min="1" step="50" inputmode="decimal"></label>
+      <label>Nombre de références en stock <input id="eRefs" type="number" min="1" step="10" inputmode="numeric"></label>
+      <label>Délai fournisseur moyen (jours) <input id="eDelai" type="number" min="1" max="365" step="1" inputmode="numeric"></label>
+      <label>Taux de service ressenti (%) <small>commandes clients livrées complètes et à l'heure ; vide si inconnu</small><input id="eService" type="number" min="0" max="100" step="1" inputmode="numeric"></label>
+      <details>
+        <summary>Hypothèses modifiables</summary>
+        <label>Achats consommés / chiffre d'affaires (%) <input id="eAchats" type="number" min="5" max="95" step="5"></label>
+        <label>Coût de possession du stock (% par an) <input id="ePossession" type="number" min="0" max="100" step="1"></label>
+      </details>
+      <p class="erreur" id="erreur" hidden></p>
+    </form>
+
+    <div id="resultat"><div class="carte vide">Saisissez le chiffre d'affaires, la valeur du stock, le nombre de références et le délai fournisseur.</div></div>
+  </div>
+</main>
+
+<script src="/commun.js"></script>
+<script>
+const CLE = "koob.estimation";
+const DEFAUT = { entreprise: "", ca: "", stock: "", refs: "", delai: "", service: "", achats: 55, possession: 20 };
+const CHAMPS = { entreprise: "eEntreprise", ca: "eCa", stock: "eStock", refs: "eRefs", delai: "eDelai", service: "eService", achats: "eAchats", possession: "ePossession" };
+
+let etat;
+try { etat = { ...DEFAUT, ...(JSON.parse(localStorage.getItem(CLE)) || {}) }; } catch (_) { etat = { ...DEFAUT }; }
+for (const [k, id] of Object.entries(CHAMPS)) $(id).value = etat[k];
+
+/** Un ordre de grandeur : deux chiffres significatifs suffisent, et n'en promettent pas plus. */
+function arrondi(v) {
+  if (!(v > 0)) return 0;
+  const p = Math.pow(10, Math.floor(Math.log10(v)) - 1);
+  return Math.round(v / p) * p;
+}
+const nombre = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const jours = v => fmt0.format(Math.round(v));
+
+const CONSTATS = {
+  COUVERTURE_ELEVEE: e => `<li><span>Le stock couvre</span> <b>${jours(e.couvertureJours)} <span>jours</span></b> <span>de consommation, quand</span> <b>${jours(e.couvertureReference)} <span>jours</span></b> <span>suffisent largement avec un délai fournisseur de</span> <span>${jours(e.saisie.delaiFournisseurJours)}</span> <span>jours.</span></li>`,
+  COUVERTURE_SERREE: e => `<li><span>Le stock couvre</span> <b>${jours(e.couvertureJours)} <span>jours</span></b> <span>de consommation : c'est déjà serré. Le levier est plutôt la fiabilité des approvisionnements que la baisse du stock.</span></li>`,
+  STOCK_MAL_REPARTI: () => `<li><span>Beaucoup de stock et pourtant des ruptures : le stock n'est pas sur les bonnes références. C'est le cas le plus fréquent, et celui où l'on gagne sur les deux tableaux.</span></li>`,
+  SERVICE_A_SECURISER: () => `<li><span>Peu de stock et des ruptures : il manque des paramètres de réapprovisionnement (stocks de sécurité, points de commande) sur les références qui comptent.</span></li>`,
+  DELAI_LONG: e => `<li><span>Plus d'un mois de délai fournisseur : chaque jour gagné sur ce délai réduit le stock de sécurité nécessaire.</span></li>`,
+};
+
+function texteAccroche(e) {
+  const nom = etat.entreprise.trim();
+  const basse = euros(arrondi(e.tresorerieBasse)), haute = euros(arrondi(e.tresorerieHaute));
+  const lignes = [`Bonjour,`, ``];
+  if (e.tresorerieHaute > 0) {
+    lignes.push(`Avec ${fmt0.format(Math.round(e.couvertureJours))} jours de consommation en stock pour un délai fournisseur de ${e.saisie.delaiFournisseurJours} jours, `
+      + `${nom || "votre entreprise"} immobilise probablement entre ${basse} et ${haute} de trésorerie de trop, `
+      + `soit ${euros(arrondi(e.gainAnnuelBas))} à ${euros(arrondi(e.gainAnnuelHaut))} de coûts de possession par an.`);
+  } else {
+    lignes.push(`Avec ${fmt0.format(Math.round(e.couvertureJours))} jours de consommation en stock, ${nom || "votre entreprise"} a déjà un stock serré : `
+      + `l'enjeu est plutôt de sécuriser le service sans le faire gonfler.`);
+  }
+  lignes.push(``, `C'est un ordre de grandeur, tiré de ratios prudents. En une heure, sur vos extractions, je vous montre référence par référence `
+    + `où se trouve ce stock, ce qu'il coûte et comment le récupérer.`, ``, `Bien cordialement,`);
+  return lignes.join("\n");
+}
+
+function afficher(e) {
+  const r = e.ratios;
+  const echelle = Math.max(e.couvertureJours, e.couvertureReference) * 1.1;
+  const html = `
+  <div class="carte">
+    <div class="petit-texte doux">Trésorerie récupérable, ordre de grandeur</div>
+    <div class="fourchette num" id="fourchette">${e.tresorerieHaute > 0
+      ? `<span>${euros(arrondi(e.tresorerieBasse))}</span> <span>à</span> <span>${euros(arrondi(e.tresorerieHaute))}</span>` : `<span>Pas de baisse à annoncer</span>`}</div>
+    <div class="doux">${e.tresorerieHaute > 0
+      ? `<span>soit</span> <span>${euros(arrondi(e.gainAnnuelBas))}</span> <span>à</span> <span>${euros(arrondi(e.gainAnnuelHaut))}</span> <span>de coûts de possession évités chaque année</span>`
+      : `<span>La couverture du stock est déjà proche de la référence.</span>`}</div>
+    <div class="jauge" aria-hidden="true">
+      <div class="ref" style="width:${(e.couvertureReference / echelle * 100).toFixed(1)}%"></div>
+      <div class="actuelle" style="width:${(e.couvertureJours / echelle * 100).toFixed(1)}%"></div>
+    </div>
+    <div class="legende"><span><span>Couverture actuelle :</span> <b id="couverture">${jours(e.couvertureJours)}</b> <span>jours</span></span>
+      <span><span>Référence prudente :</span> <b>${jours(e.couvertureReference)}</b> <span>jours</span></span></div>
+  </div>
+  <div class="kpis">
+    <div class="carte kpi"><div class="libelle">Consommation annuelle</div><div class="valeur num">${euros(e.consommationAnnuelle)}</div><div class="detail"><span>achats consommés,</span> <span>${pct.format(e.saisie.partAchats)}</span> <span>du chiffre d'affaires</span></div></div>
+    <div class="carte kpi"><div class="libelle">Rotation du stock</div><div class="valeur num"><span>${fmt1.format(e.rotation)}</span> <span>fois par an</span></div><div class="detail">consommation / stock</div></div>
+    <div class="carte kpi"><div class="libelle">Références à regarder d'abord</div><div class="valeur num"><span>environ</span> <span>${fmt0.format(e.referencesEnjeu)}</span></div><div class="detail"><span>en général</span> <span>${pct.format(r.partReferences)}</span> <span>des références portent l'essentiel de la valeur</span></div></div>
+  </div>
+  <div class="carte">
+    <h3 style="margin:0">Ce que disent ces chiffres</h3>
+    <ul class="constats" id="constats">${e.constats.map(c => CONSTATS[c](e)).join("")}</ul>
+    <h3 style="margin:16px 0 0">Ratios prudents utilisés</h3>
+    <ul class="ratios">
+      <li><span>Couverture de référence : délai fournisseur ×</span> <span>${fmt1.format(r.facteurDelai)}</span> <span>+</span> <span>${r.margeJours}</span> <span>jours de marge.</span></li>
+      <li><span>Seule une partie du stock au-delà est retenue :</span> <span>${pct.format(r.partBasse)}</span> <span>à</span> <span>${pct.format(r.partHaute)}</span><span>, et jamais plus de</span> <span>${pct.format(r.plafondStock)}</span> <span>du stock.</span></li>
+      <li><span>Gain annuel : trésorerie × coût de possession de</span> <span>${pct.format(e.saisie.tauxPossession)}</span> <span>par an (financement, stockage, assurance, obsolescence).</span></li>
+      <li>Montants arrondis à deux chiffres : l'analyse des extractions donnera le chiffre référence par référence.</li>
+    </ul>
+  </div>
+  <div class="carte" id="carteAccroche">
+    <h3 style="margin:0 0 8px">Texte d'accroche</h3>
+    <textarea id="accroche" readonly></textarea>
+    <div class="suite"><button class="primaire" id="copier">Copier le texte</button>
+      <a class="bouton" href="/maturite.html#envoyer">Envoyer l'auto-évaluation</a>
+      <a class="bouton" href="/import.html">Importer ses extractions</a></div>
+  </div>`;
+  $("resultat").innerHTML = html;
+  $("accroche").value = texteAccroche(e);
+  $("copier").onclick = async () => {
+    try { await navigator.clipboard.writeText($("accroche").value); $("copier").textContent = "Copié"; }
+    catch (_) { $("accroche").select(); document.execCommand("copy"); $("copier").textContent = "Copié"; }
+  };
+}
+
+let minuterie, numero = 0;
+async function estimer() {
+  const ca = nombre(etat.ca), stock = nombre(etat.stock), refs = nombre(etat.refs), delai = nombre(etat.delai);
+  $("erreur").hidden = true;
+  if (ca == null || stock == null || refs == null || delai == null) {
+    $("resultat").innerHTML = `<div class="carte vide">Saisissez le chiffre d'affaires, la valeur du stock, le nombre de références et le délai fournisseur.</div>`;
+    return;
+  }
+  const service = nombre(etat.service);
+  const demande = { chiffreAffaires: ca * 1000, valeurStock: stock * 1000, nbReferences: Math.round(refs),
+    tauxServiceRessenti: service == null ? null : service / 100, delaiFournisseurJours: Math.round(delai),
+    partAchats: nombre(etat.achats) == null ? null : nombre(etat.achats) / 100,
+    tauxPossession: nombre(etat.possession) == null ? null : nombre(etat.possession) / 100 };
+  const n = ++numero;
+  try {
+    const e = await envoyer("/api/estimation", "POST", demande);
+    if (n === numero) afficher(e);
+  } catch (err) {
+    if (n !== numero) return;
+    $("erreur").textContent = err.message; $("erreur").hidden = false;
+    $("resultat").innerHTML = `<div class="carte vide">Corrigez la saisie pour voir l'estimation.</div>`;
+  }
+}
+
+$("saisie").addEventListener("input", () => {
+  for (const [k, id] of Object.entries(CHAMPS)) etat[k] = $(id).value;
+  try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (_) {}
+  clearTimeout(minuterie); minuterie = setTimeout(estimer, 250);
+});
+$("imprimer").onclick = () => window.print();
+estimer();
+</script>
+</body>
+</html>
