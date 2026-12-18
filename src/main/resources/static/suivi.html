@@ -99,8 +99,11 @@ textarea, input { font: inherit; color: var(--texte); }
     <button id="presentation" hidden>Présentation PowerPoint</button>
     <button id="imprimer" hidden>Imprimer / Enregistrer en PDF</button>
     <button id="modifier" hidden>Modifier l'engagement</button>
+    <button id="ajouterPortefeuille" hidden>Ajouter au portefeuille</button>
+    <button id="exporterFiche" hidden title="Résumé du suivi, sans donnée article, à envoyer au consultant qui tient le portefeuille">Exporter la fiche</button>
     <a class="bouton" href="/revue.html">Revue mensuelle</a>
     <a class="bouton" href="/proposition.html">Proposition</a>
+    <a class="bouton" href="/portefeuille.html">Portefeuille</a>
     <a class="bouton" href="/methode.html#suivi-d-accompagnement">Méthode</a>
   </div>
 </div>
@@ -108,6 +111,7 @@ textarea, input { font: inherit; color: var(--texte); }
 
 <script src="/classeur.js"></script>
 <script src="/diapos.js"></script>
+<script src="/portefeuille.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -141,7 +145,7 @@ const INDICATEURS = {
 };
 const STATUTS = { ATTEINT: "Atteint", DANS_LA_TRAJECTOIRE: "Dans la trajectoire", EN_RETARD: "En retard sur la trajectoire", NON_MESURABLE: "Non mesurable" };
 
-let suivi = null, mois = null, enCours = Promise.resolve();
+let suivi = null, bilan = null, mois = null, enCours = Promise.resolve();
 
 async function api(url, options) {
   const r = await fetch(url, options);
@@ -184,6 +188,7 @@ async function afficherEngagement() {
   const duree = e?.dureeMois ?? p.lignes?.find(l => l.id === "SUIVI" && l.inclus)?.mois ?? 6;
   const valeur = (i, v) => v == null ? "" : INDICATEURS[i].taux ? fmt1.format(v * 100).replace(",", ".").replace(/\s/g, "") : String(Math.round(v));
   $("choixMois").hidden = $("presentation").hidden = $("imprimer").hidden = $("modifier").hidden = true;
+  $("ajouterPortefeuille").hidden = $("exporterFiche").hidden = true;
   $("etat").textContent = "";
   $("contenu").innerHTML = `<form class="engagement" id="formEngagement">
     <h1>${e ? "Modifier l'engagement" : "Engager le suivi mensuel"}</h1>
@@ -300,6 +305,8 @@ function afficher() {
   if (!mois) mois = moisParDefaut();
   $("choixMois").innerHTML = moisProposes().map(m => `<option data-sans-traduction value="${m}" ${m === mois ? "selected" : ""}>${moisTexte(m)}${suivi.comptesRendus.some(c => c.mois === m) ? " ✓" : ""}</option>`).join("");
   $("choixMois").hidden = $("presentation").hidden = $("imprimer").hidden = $("modifier").hidden = false;
+  $("ajouterPortefeuille").hidden = $("exporterFiche").hidden = false;
+  majPortefeuille();
   const cr = compteRendu() ?? { faits: "", commentaire: "", recommandations: [], prochaineRevue: null };
   const recos = [...cr.recommandations, "", "", "", "", ""].slice(0, 5);
   $("contenu").innerHTML = `<section class="page">
@@ -334,6 +341,7 @@ function enregistrer() {
     try {
       const r = await envoyer(`/api/suivi/comptes-rendus/${cible}`, "PUT", corps);
       suivi = r;
+      majPortefeuille();
       if (cible === mois) {
         $("etat").textContent = t("Enregistré");
         [...$("choixMois").options].forEach(o => { o.textContent = moisTexte(o.value) + (suivi.comptesRendus.some(c => c.mois === o.value) ? " ✓" : ""); });
@@ -381,6 +389,32 @@ function diapositives() {
   return liste;
 }
 
+/* ---------- Portefeuille du consultant ---------- */
+const P = window.koobPortefeuille;
+const heberge = () => !!window.koobEspace?.jeton();
+/** Fiche du client pour le portefeuille ; le forfait n'est donné qu'à l'ajout (ensuite, celui du portefeuille fait foi). */
+function ficheCourante(forfait = null) {
+  return P.fiche(suivi, bilan, { forfait, lien: heberge() ? window.koobEspace.lien() : null, source: heberge() ? "heberge" : "local", aujourdhui: aujourdhui() });
+}
+/** Une fiche déjà au portefeuille suit le suivi : elle se met à jour à chaque visite et à chaque enregistrement. */
+function majPortefeuille() {
+  if (!suivi?.engagement) return;
+  const present = P.rafraichir(ficheCourante());
+  $("ajouterPortefeuille").textContent = t(present ? "Au portefeuille ✓" : "Ajouter au portefeuille");
+}
+$("ajouterPortefeuille").onclick = () => {
+  const ligne = proposition().lignes?.find(l => l.id === "SUIVI" && l.inclus);
+  P.enregistrer(P.fusionner(P.charger(), ficheCourante(ligne ? ligne.forfait : null)));
+  majPortefeuille();
+  $("etat").innerHTML = `<a href="/portefeuille.html">${esc(t("Voir le portefeuille"))}</a>`;
+};
+$("exporterFiche").onclick = async () => {
+  await enCours;
+  const f = { ...ficheCourante(), lien: null, source: "fichier" };   // jamais de clé d'accès dans un fichier envoyé
+  const nom = `fiche-suivi-${f.id.split("@")[0]}-${aujourdhui()}.json`;
+  koobClasseur.telecharger(new Blob([JSON.stringify(f, null, 2)], { type: "application/json" }), nom);
+};
+
 $("choixMois").onchange = async () => { await enCours; const m = $("choixMois").value; if (/^\d{4}-\d{2}$/.test(m)) mois = m; afficher(); };
 $("imprimer").onclick = async () => { await enCours; window.print(); };
 $("modifier").onclick = async () => { await enCours; afficherEngagement(); };
@@ -392,7 +426,7 @@ $("presentation").onclick = async () => {
 
 (async () => {
   try {
-    suivi = await api("/api/suivi");
+    [suivi, bilan] = await Promise.all([api("/api/suivi"), api("/api/actions/bilan").catch(() => null)]);
     afficher();
   } catch (err) {
     $("contenu").innerHTML = `<div class="chargement erreur"><span>Suivi impossible :</span> <span data-sans-traduction>${esc(err.message)}</span></div>`;

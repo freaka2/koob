@@ -101,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Restitution", "/presentation.html"],
+        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Estimer le potentiel", "/estimation.html", "Cinq chiffres connus du dirigeant, sans extraction : un ordre de grandeur de la trésorerie à récupérer et un texte d'accroche."],
@@ -120,6 +120,7 @@
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
         ["Coacher la résolution de problèmes", "/a3.html", "Une feuille A3 par problème qui revient : 5 pourquoi jusqu'à la cause racine, contre-mesures au plan d'actions, vérification puis standard."],
         ["Suivre l'accompagnement chaque mois", "/suivi.html", "Objectifs fixés au départ, trajectoire mesurée à chaque import du client, compte rendu de la revue à remettre au dirigeant."],
+        ["Tenir le portefeuille clients", "/portefeuille.html", "Tous les accompagnements en un tableau : revues à tenir, renouvellements à préparer, données à redemander, revenu mensuel récurrent."],
       ],
     },
   ];

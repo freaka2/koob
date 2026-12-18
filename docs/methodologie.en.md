@@ -667,6 +667,23 @@ The report of each review (highlights, consultant's reading, at most five priori
 Highlights can be prefilled with what koob dated within the month: closed actions, applied decisions, A3 sheets
 changed, data received.
 
+### Client portfolio {#portefeuille-clients}
+
+The portfolio gathers, in the consultant's browser, one **follow-up sheet** per engagement: client, start, end (start
++ duration in months, moved to the last day of the month if needed), current month, data date, objectives and their
+status (see above), last report, next review, open and overdue actions, monthly fee. The sheet holds no item data. It
+is added from the follow-up page and updated at each visit; a client who runs koob on their own computer exports it as
+JSON to send it. On import, every field is checked against a whitelist (dates, finite numbers, known statuses,
+bounded texts) and any access link is removed.
+
+- **Active**: the end has not passed.
+- **Monthly recurring revenue** = sum of the fees of active clients; **to renew** = the same sum for those whose end
+  falls within sixty days.
+- **To do**, by severity (3 the highest): review overdue (3); review within seven days, engagement ended, renewal
+  within sixty days, data older than forty-five days, objectives behind schedule (2); next review to schedule, overdue
+  actions (1). Only severities 2 and 3 appear in the "To do" list.
+- **Client order**: decreasing sum of severities, then nearest next review, then name.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}

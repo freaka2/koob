@@ -93,6 +93,10 @@ rien ne quitte le poste.
   attendue, mesuré à chaque import du client, et compte rendu de la revue du mois (faits marquants préremplis depuis
   koob, lecture du consultant, priorités, prochaine revue) sur une page A4 ou en présentation PowerPoint. L'exemple
   pose un accompagnement commencé trois mois avant les données.
+- `/portefeuille.html` : **portefeuille clients** du consultant : une fiche par accompagnement (ajoutée depuis le suivi,
+  ou reçue en JSON d'un client qui tient koob sur son poste), revues à tenir, renouvellements à préparer, données à
+  redemander, objectifs en retard, revenu mensuel récurrent ; export Excel. Les fiches restent dans le navigateur et ne
+  contiennent aucune donnée article.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -231,6 +235,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    à la solution généralisée, contre-mesures suivies au plan d'actions.
 12. **Suivre l'accompagnement** (`/suivi.html`) : chaque mois, l'import du client fait avancer la trajectoire face aux
    objectifs, et le compte rendu de la revue se remet au dirigeant.
+13. **Tenir le portefeuille** (`/portefeuille.html`) : tous les clients accompagnés sur un tableau, du plus urgent au
+   moins urgent.
 
 Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,

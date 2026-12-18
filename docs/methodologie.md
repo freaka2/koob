@@ -685,6 +685,23 @@ Le compte rendu de chaque revue (faits marquants, lecture du consultant, cinq pr
 gardé par mois. Les faits marquants peuvent être préremplis avec ce que koob a daté dans le mois : actions closes,
 décisions appliquées, fiches A3 modifiées, données reçues.
 
+### Portefeuille clients
+
+Le portefeuille réunit, dans le navigateur du consultant, une **fiche de suivi** par accompagnement : client, début,
+fin (début + durée en mois, ramenée au dernier jour du mois si besoin), mois en cours, date des données, objectifs et
+leur statut (voir ci-dessus), dernier compte rendu, prochaine revue, actions ouvertes et en retard, forfait mensuel.
+La fiche ne contient aucune donnée article. Elle s'ajoute depuis la page de suivi et se met à jour à chaque visite ;
+un client qui tient koob sur son poste l'exporte en JSON pour l'envoyer. À l'import, chaque champ est vérifié en liste
+blanche (dates, nombres finis, statuts connus, textes bornés) et le lien d'accès éventuel est retiré.
+
+- **Actif** : la fin n'est pas passée.
+- **Revenu mensuel récurrent** = somme des forfaits des clients actifs ; **à renouveler** = la même somme pour ceux
+  dont la fin tombe sous soixante jours.
+- **À faire**, par gravité (3 la plus forte) : revue dépassée (3) ; revue sous sept jours, accompagnement terminé,
+  renouvellement sous soixante jours, données de plus de quarante-cinq jours, objectifs en retard sur la trajectoire
+  (2) ; prochaine revue à fixer, actions en retard (1). Seules les gravités 2 et 3 figurent dans la liste « À faire ».
+- **Ordre des clients** : somme des gravités décroissante, puis prochaine revue la plus proche, puis nom.
+
 ---
 
 ## 8. Hypothèses et limites connues
