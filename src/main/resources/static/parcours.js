@@ -130,6 +130,20 @@
   const lire = cle => { try { return localStorage.getItem(cle); } catch (_) { return null; } };
   const ecrire = (cle, v) => { try { v == null ? localStorage.removeItem(cle) : localStorage.setItem(cle, v); } catch (_) {} };
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  /** Secteur de l'exemple de démonstration : vocabulaire des articles, fournisseurs, postes et entreprise. */
+  const CLE_SECTEUR = "koob.secteurExemple";
+  const SECTEURS = [["mecanique", "Mécanique de précision"], ["agroalimentaire", "Agroalimentaire, plats cuisinés"],
+    ["negoce", "Négoce de matériel électrique et de chauffage"], ["btp", "Bâtiment, gros et second œuvre"]];
+  const secteurDemo = () => { const s = lire(CLE_SECTEUR); return SECTEURS.some(x => x[0] === s) ? s : "mecanique"; };
+  const choixSecteur = () => `<select data-secteur aria-label="Secteur de l'exemple" title="Vocabulaire de l'exemple : articles, fournisseurs, postes. Les chiffres restent les mêmes.">${
+    SECTEURS.map(([id, libelle]) => `<option value="${id}"${id === secteurDemo() ? " selected" : ""}>${esc(libelle)}</option>`).join("")}</select>`;
+  // Tout menu déroulant « data-secteur » de la page retient le secteur choisi.
+  document.addEventListener("change", e => {
+    if (!e.target.matches?.("select[data-secteur]")) return;
+    ecrire(CLE_SECTEUR, e.target.value);
+    document.querySelectorAll("select[data-secteur]").forEach(s => { s.value = e.target.value; });
+  });
   const profil = () => PROFILS.find(p => p.id === lire(CLE_PROFIL)) || null;
   const choisi = () => lire(CLE_PROFIL) != null;
 
@@ -180,6 +194,7 @@
 .profils .grille i { display: block; color: var(--accent, #2f5bea); font-size: 12px; font-style: normal; margin-top: 6px; }
 .profils .bas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 13px; }
 .profils .bas a { color: var(--accent, #2f5bea); cursor: pointer; }
+.profils .bas select { font: inherit; font-size: 13px; padding: 2px 4px; border: 1px solid var(--trait, #e3e6eb); border-radius: 6px; background: var(--carte, #fff); color: inherit; max-width: 100%; }
 section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px); }
 .cible-parcours { outline: 3px solid var(--accent, #2f5bea); outline-offset: 4px; border-radius: 6px; transition: outline-color 1.5s; }
 @media print { .parcours, .profils, .profil-bouton { display: none !important; } }`;
@@ -223,7 +238,8 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
         <a data-reinitialiser title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</a>
         <a data-langue title="${window.koobI18n?.langue === "en" ? "Afficher koob en français" : "Show koob in English"}">${window.koobI18n?.langue === "en" ? "🌐 Français" : "🌐 English"}</a>
         <a href="https://github.com/freaka2/koob" target="_blank" rel="noopener" title="koob est un logiciel libre (licence AGPL-3.0) : code source, signalement de problèmes, contributions">Code source (AGPL)</a>
-        ${window.koobVersion?.reglage() ?? ""}</div>`;
+        ${window.koobVersion?.reglage() ?? ""}
+        <span class="secteur-demo"><span>Exemple :</span> ${choixSecteur()}</span></div>`;
     bloc.onclick = e => {
       if (e.target.closest("[data-reinitialiser]")) { reinitialiserDemo(); return; }
       if (e.target.closest("[data-langue]")) { window.koobI18n?.changer(window.koobI18n.langue === "en" ? "fr" : "en"); return; }
@@ -245,18 +261,20 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
    * Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration, et
    * le choix d'être prévenu des nouvelles versions.
    */
-  const CLES_GARDEES = ["koob.acces", "koob.pseudo", "koob.admin", "koob.langue", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
+  const CLES_GARDEES = ["koob.secteurExemple", "koob.acces", "koob.pseudo", "koob.admin", "koob.langue", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
 
   /**
    * Remet la démonstration à zéro, entre deux rendez-vous : le serveur supprime scénarios et décisions et recharge
    * l'exemple ; le navigateur oublie les réglages, le profil et la visite en cours. Retour au tableau de bord.
    */
   async function reinitialiserDemo() {
-    if (!confirm("Remettre la démo à zéro ?\n\nL'exemple est rechargé (articles, mouvements, réceptions, commandes, "
+    const francais = SECTEURS.find(x => x[0] === secteurDemo())[1];
+    const libelle = window.koobI18n?.t(francais) ?? francais;
+    if (!confirm("Remettre la démo à zéro ?\n\nL'exemple « " + libelle + " » est rechargé (articles, mouvements, réceptions, commandes, "
       + "organisation) ; les scénarios, les décisions et les notes sont supprimés, le plan d'actions et les auto-évaluations "
       + "reviennent à ceux de l'exemple ; les réglages, le profil et les choix faits dans ce navigateur sont oubliés. Les mappings sont "
       + "gardés.")) return false;
-    const r = await fetch("/api/imports/exemple/reinitialiser", { method: "POST" });
+    const r = await fetch(urlExemple("/api/imports/exemple/reinitialiser"), { method: "POST" });
     if (!r.ok) {
       let msg = r.status + " " + r.statusText;
       try { const j = await r.json(); msg = j.detail || msg; } catch (_) {}
@@ -271,7 +289,9 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     location.href = "/";
     return true;
   }
-  window.koobDemo = { reinitialiser: reinitialiserDemo };
+  /** Adresse de chargement de l'exemple, dans le secteur choisi. */
+  function urlExemple(base = "/api/imports/exemple") { return base + "?secteur=" + encodeURIComponent(secteurDemo()); }
+  window.koobDemo = { reinitialiser: reinitialiserDemo, urlExemple, choixSecteur };
 
   function bandeau(header) {
     const p = profil();

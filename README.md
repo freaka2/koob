@@ -220,6 +220,13 @@ extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui
 disent ses données et ce qu'il a déclaré. Après la démonstration, la **proposition** (`/proposition.html`) chiffre
 l'accompagnement et son retour sur investissement. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
 
+L'exemple existe dans quatre **secteurs** : mécanique de précision (par défaut), agroalimentaire, négoce de matériel
+électrique et de chauffage, bâtiment. Choisir le secteur dans le menu des profils (« Exemple : ») ou sur la page
+*Données*, puis remettre la démo à zéro : désignations, familles, fournisseurs, postes de travail, actions et
+auto-évaluations d'exemple prennent le vocabulaire du secteur (le négoce vend au lieu de consommer en production). Les
+quantités, les dates et les prix ne changent pas, donc les chiffres de la démonstration non plus
+(`POST /api/imports/exemple?secteur=agroalimentaire`).
+
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
 *Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions, auto-évaluations et réglages du navigateur ; les
 mappings sont gardés.
@@ -363,8 +370,8 @@ l'option « aléa fournisseur » est active (note de méthode, §7).
 | Méthode | Chemin | Description |
 |---|---|---|
 | POST | `/api/imports` | multipart `mapping` + `articles` + `mouvements` ; remplace le jeu de données |
-| POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni |
-| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions, notes et historique, recharge l'exemple |
+| POST | `/api/imports/exemple` | charge le jeu SAP d'exemple fourni ; `?secteur=` agroalimentaire, negoce ou btp pour son vocabulaire (mecanique par défaut) |
+| POST | `/api/imports/exemple/reinitialiser` | remet la démonstration à zéro : supprime scénarios, décisions, notes et historique, recharge l'exemple (même paramètre `secteur`) |
 | GET | `/api/etat` | nombre d'articles, de mouvements, période couverte |
 | GET | `/api/notes?code=&site=` | notes sur les articles (toutes, ou celles d'un article, notes « tous sites » comprises) |
 | POST | `/api/notes` | corps `{code, site, texte, aRevoir}` : ajoute une note (site vide : tous les sites) |

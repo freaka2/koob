@@ -199,7 +199,7 @@ $("btnEntrer").onclick = async e => {
   e.target.disabled = true;
   koobEspace.enregistrer(nouveau.jeton, nouveau.cle);
   try {
-    if (nouveau.espace.demonstration) await appel("/api/imports/exemple", { method: "POST" });
+    if (nouveau.espace.demonstration) await appel(window.koobDemo?.urlExemple() ?? "/api/imports/exemple", { method: "POST" });
     location.href = "/";
   } catch (err) { $("erreurEntrer").textContent = err.message; e.target.disabled = false; }
 };

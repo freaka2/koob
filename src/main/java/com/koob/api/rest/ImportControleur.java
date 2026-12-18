@@ -3,6 +3,7 @@ package com.koob.api.rest;
 import com.koob.domaine.modele.FichierExtraction;
 import com.koob.domaine.modele.NatureFichier;
 import com.koob.domaine.modele.ResumeImport;
+import com.koob.domaine.modele.exemple.SecteurExemple;
 import com.koob.domaine.port.entrant.ImporterCommandesOuvertes;
 import com.koob.domaine.port.entrant.ImporterExtraction;
 import com.koob.domaine.port.entrant.ImporterReceptions;
@@ -87,36 +88,64 @@ public class ImportControleur {
     }
 
     /** Charge le jeu SAP d'exemple fourni avec koob, pour découvrir l'outil sans extraction réelle. */
-    @PostMapping("/exemple")
     public ResumeImport importerExemple() throws IOException {
+        return importerExemple(null);
+    }
+
+    /**
+     * Comme {@link #importerExemple()}, avec le vocabulaire d'un secteur (mecanique, agroalimentaire, negoce, btp) :
+     * désignations, familles, fournisseurs, postes et entreprise d'exemple changent, les mouvements restent les mêmes.
+     */
+    @PostMapping("/exemple")
+    public ResumeImport importerExemple(@RequestParam(name = "secteur", required = false) String secteur)
+            throws IOException {
+        SecteurExemple s = SecteurExemple.depuis(secteur);
+        HabillageExemple habillage = s == SecteurExemple.MECANIQUE ? null
+                : HabillageExemple.pour(s, lire(EXEMPLE_ARTICLES, HabillageExemple.ARTICLES));
         ResumeImport resume;
-        try (InputStream a = new ClassPathResource(EXEMPLE_ARTICLES).getInputStream();
-             InputStream m = new ClassPathResource(EXEMPLE_MOUVEMENTS).getInputStream()) {
+        try (InputStream a = ouvrir(habillage, EXEMPLE_ARTICLES, HabillageExemple.ARTICLES);
+             InputStream m = ouvrir(habillage, EXEMPLE_MOUVEMENTS, HabillageExemple.MOUVEMENTS)) {
             resume = importerExtraction.importer(MAPPING_EXEMPLE, List.of(
                     new FichierExtraction(NatureFichier.ARTICLES, "articles.csv", a),
                     new FichierExtraction(NatureFichier.MOUVEMENTS, "mouvements-mb51.csv", m)));
         }
         // Réceptions de commandes d'achat de l'exemple : délais réels et ponctualité des fournisseurs
-        try (InputStream r = new ClassPathResource(EXEMPLE_RECEPTIONS).getInputStream()) {
+        try (InputStream r = ouvrir(habillage, EXEMPLE_RECEPTIONS, HabillageExemple.RECEPTIONS)) {
             importerReceptions.importer(new FichierExtraction(NatureFichier.RECEPTIONS, "receptions-achats.csv", r), null);
         }
         // Commandes ouvertes de l'exemple : de quoi essayer l'assistant de rééchelonnement
-        try (InputStream c = new ClassPathResource(EXEMPLE_COMMANDES).getInputStream()) {
+        try (InputStream c = ouvrir(habillage, EXEMPLE_COMMANDES, HabillageExemple.COMMANDES)) {
             importerCommandes.importerCommandes(
                     new FichierExtraction(NatureFichier.COMMANDES_OUVERTES, "commandes-ouvertes.csv", c), null);
         }
         // Organisation de l'exemple : trois approvisionneurs, six postes de travail
-        try (InputStream p = new ClassPathResource(EXEMPLE_POSTES).getInputStream();
-             InputStream f = new ClassPathResource(EXEMPLE_AFFECTATIONS).getInputStream()) {
+        try (InputStream p = ouvrir(habillage, EXEMPLE_POSTES, HabillageExemple.POSTES);
+             InputStream f = ouvrir(habillage, EXEMPLE_AFFECTATIONS, HabillageExemple.AFFECTATIONS)) {
             organisation.importerPostes(new FichierExtraction(NatureFichier.ORGANISATION, "postes.csv", p));
             organisation.importerAffectations(new FichierExtraction(NatureFichier.ORGANISATION, "affectations.csv", f));
         }
         historique.photographier();
         // Quelques actions d'exemple, si le plan est vide : les rituels de la démonstration ont un plan à suivre
-        actions.amorcerExemple();
+        actions.amorcerExemple(s);
         // Deux auto-évaluations d'exemple, à six mois d'écart : un résultat de maturité et son évolution
-        maturite.amorcerExemple();
+        maturite.amorcerExemple(s);
         return resume;
+    }
+
+    private static InputStream ouvrir(HabillageExemple habillage, String chemin, String fichier) throws IOException {
+        InputStream source = new ClassPathResource(chemin).getInputStream();
+        if (habillage == null) {
+            return source;
+        }
+        try (source) {
+            return habillage.habiller(fichier, source);
+        }
+    }
+
+    private static String lire(String chemin, String fichier) throws IOException {
+        try (InputStream in = new ClassPathResource(chemin).getInputStream()) {
+            return new String(in.readAllBytes(), HabillageExemple.encodage(fichier));
+        }
     }
 
     /**
@@ -124,8 +153,14 @@ public class ImportControleur {
      * d'actions et les auto-évaluations, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes,
      * organisation) avec un historique neuf. Les mappings sont gardés.
      */
-    @PostMapping("/exemple/reinitialiser")
     public ResumeImport reinitialiserDemonstration() throws IOException {
+        return reinitialiserDemonstration(null);
+    }
+
+    /** Comme {@link #reinitialiserDemonstration()}, en rechargeant l'exemple d'un secteur. */
+    @PostMapping("/exemple/reinitialiser")
+    public ResumeImport reinitialiserDemonstration(@RequestParam(name = "secteur", required = false) String secteur)
+            throws IOException {
         for (Decision decision : decisions.lister()) {
             decisions.supprimer(decision.id());
         }
@@ -142,6 +177,6 @@ public class ImportControleur {
             maturite.supprimer(r.evaluation().id());
         }
         historique.effacer();
-        return importerExemple();
+        return importerExemple(secteur);
     }
 }

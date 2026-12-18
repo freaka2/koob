@@ -928,6 +928,39 @@ test("l'estimation express chiffre un ordre de grandeur sans données et rédige
   }
 });
 
+test("l'exemple se recharge dans le vocabulaire d'un secteur, avec les mêmes chiffres", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  const syntheseMecanique = (await (await fetch(BASE + "/api/analyse")).json()).synthese;
+  try {
+    await onglet.goto(BASE + "/donnees.html", { waitUntil: "networkidle" });
+    await onglet.selectOption("#choixSecteur select[data-secteur]", "negoce");
+    assert.equal(await onglet.evaluate(() => localStorage.getItem("koob.secteurExemple")), "negoce");
+    await Promise.all([onglet.waitForURL(BASE + "/"), onglet.click("#reinitialiser")]);
+    await onglet.waitForLoadState("networkidle");
+    // Le secteur choisi survit à la remise à zéro, qui efface les autres réglages du navigateur.
+    assert.equal(await onglet.evaluate(() => localStorage.getItem("koob.secteurExemple")), "negoce");
+
+    const analyse = await (await fetch(BASE + "/api/analyse")).json();
+    assert.ok(analyse.articles.some(a => /Disjoncteur/.test(a.designation)), "désignations du négoce");
+    assert.ok(!analyse.articles.some(a => /Granulé/.test(a.designation)), "plus de désignations de mécanique");
+    assert.equal(Math.round(analyse.synthese.gainAnnuel), Math.round(syntheseMecanique.gainAnnuel));
+    const evaluations = await (await fetch(BASE + "/api/maturite")).json();
+    assert.ok(evaluations.every(r => r.evaluation.entreprise === "Exemple · Négoce de matériel électrique et de chauffage"));
+    await onglet.goto(BASE + "/prediagnostic.html", { waitUntil: "networkidle" });
+    await onglet.locator("[data-champ=entreprise]").waitFor();
+    assert.match(await onglet.getAttribute("[data-champ=entreprise]", "placeholder"), /Négoce de matériel électrique/);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await fetch(BASE + "/api/imports/exemple/reinitialiser", { method: "POST" });
+    await contexte.close();
+  }
+});
+
 test("la proposition chiffre l'accompagnement et son retour sur investissement sur deux pages A4", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();

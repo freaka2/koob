@@ -105,6 +105,7 @@
       <label>Articles <input type="file" name="articles" required></label>
       <label>Mouvements <input type="file" name="mouvements" required></label>
       <button>Importer</button>
+      <span id="choixSecteur"></span>
       <button type="button" class="secondaire" id="exemple">Charger l'exemple SAP</button>
       <button type="button" class="secondaire" id="reinitialiser" title="Recharger l'exemple et effacer scénarios, décisions et réglages">↺ Remettre la démo à zéro</button>
     </form>
@@ -353,7 +354,8 @@ function afficherBilan(b) {
 }
 const erreurBilan = e => { $("bilan").className = "erreur"; $("bilan").textContent = e.message; };
 $("reinitialiser").onclick = () => window.koobDemo?.reinitialiser();
-$("exemple").onclick = () => appel("/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
+$("choixSecteur").innerHTML = window.koobDemo?.choixSecteur() ?? "";
+$("exemple").onclick = () => appel(window.koobDemo?.urlExemple() ?? "/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
 $("import").onsubmit = ev => {
   ev.preventDefault();
   appel("/api/imports", { method: "POST", body: new FormData(ev.target) })

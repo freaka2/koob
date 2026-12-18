@@ -32,5 +32,10 @@ public interface SuivrePlanActions {
      *
      * @return nombre d'actions posées
      */
-    int amorcerExemple();
+    default int amorcerExemple() {
+        return amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple.MECANIQUE);
+    }
+
+    /** Comme {@link #amorcerExemple()}, avec le vocabulaire du secteur de l'exemple chargé. */
+    int amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple secteur);
 }

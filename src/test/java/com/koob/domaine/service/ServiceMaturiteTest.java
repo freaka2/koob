@@ -167,9 +167,18 @@ class ServiceMaturiteTest {
     }
 
     @Test
+    void l_exemple_d_un_secteur_porte_son_nom() {
+        service.amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple.AGROALIMENTAIRE);
+        assertThat(service.lister()).hasSize(2).allSatisfy(r -> assertThat(r.evaluation().entreprise())
+                .isEqualTo("Exemple · Agroalimentaire, plats cuisinés"));
+    }
+
+    @Test
     void l_exemple_montre_un_progres_en_six_mois() {
         assertThat(service.amorcerExemple()).isEqualTo(2);
         assertThat(service.amorcerExemple()).isZero();
+        assertThat(service.lister()).allSatisfy(r -> assertThat(r.evaluation().entreprise())
+                .isEqualTo("Exemple · Mécanique de précision"));
 
         ResultatMaturite recente = service.lister().getFirst();
         // Il y a six mois : 25 → réactif ; aujourd'hui : (68,75 × 3 + 62,5 + 31,25) / 5 = 60 → piloté.
