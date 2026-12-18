@@ -6,6 +6,7 @@ import com.koob.domaine.port.sortant.DepotDecisions;
 import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotEvaluations;
+import com.koob.domaine.port.sortant.DepotFichesA3;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
@@ -22,6 +23,7 @@ import com.koob.domaine.service.ServiceCube;
 import com.koob.domaine.service.ServiceDecisions;
 import com.koob.domaine.service.ServiceNotes;
 import com.koob.domaine.service.ServicePlanActions;
+import com.koob.domaine.service.ServiceResolutionProblemes;
 import com.koob.domaine.service.ServiceMaturite;
 import com.koob.domaine.service.ServiceEchelonnement;
 import com.koob.domaine.service.ServiceImport;
@@ -47,6 +49,7 @@ import com.koob.infra.json.DepotDecisionsJson;
 import com.koob.infra.json.DepotNotesJson;
 import com.koob.infra.json.DepotActionsJson;
 import com.koob.infra.json.DepotEvaluationsJson;
+import com.koob.infra.json.DepotFichesA3Json;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
@@ -254,6 +257,18 @@ public class ConfigurationKoob {
     public DepotEvaluations depotEvaluations(JsonMapper json, @Value("${koob.maturite.repertoire}") Path repertoire,
                                              @Value("${koob.hebergement.actif:false}") boolean heberge) {
         return heberge ? new DepotsRoutes.Evaluations() : new DepotEvaluationsJson(json, repertoire);
+    }
+
+    @Bean
+    public DepotFichesA3 depotFichesA3(JsonMapper json, @Value("${koob.a3.repertoire}") Path repertoire,
+                                       @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.FichesA3() : new DepotFichesA3Json(json, repertoire);
+    }
+
+    @Bean
+    public ServiceResolutionProblemes serviceResolutionProblemes(DepotFichesA3 depot, ServicePlanActions plan,
+                                                                 Clock horloge) {
+        return new ServiceResolutionProblemes(depot, plan, horloge);
     }
 
     @Bean

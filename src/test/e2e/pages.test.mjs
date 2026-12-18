@@ -365,9 +365,10 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
     await onglet.click(".profil-bouton");
     await Promise.all([onglet.waitForURL(BASE + "/"), onglet.click("[data-reinitialiser]")]);
     assert.deepEqual(await (await fetch(BASE + "/api/scenarios")).json(), []);
-    // Le plan d'actions revient à celui de l'exemple.
+    // Le plan d'actions revient à celui de l'exemple : cinq actions et les deux contre-mesures de la fiche A3.
     const actions = await (await fetch(BASE + "/api/actions")).json();
-    assert.equal(actions.length, 5);
+    assert.equal(actions.length, 7);
+    assert.equal((await (await fetch(BASE + "/api/a3")).json()).length, 1);
     assert.ok(!actions.some(a => a.titre === "Action à effacer"));
     // Les auto-évaluations reviennent aux deux de l'exemple.
     const evaluations = await (await fetch(BASE + "/api/maturite")).json();
@@ -957,6 +958,87 @@ test("l'exemple se recharge dans le vocabulaire d'un secteur, avec les mêmes ch
     assert.deepEqual(erreurs, []);
   } finally {
     await fetch(BASE + "/api/imports/exemple/reinitialiser", { method: "POST" });
+    await contexte.close();
+  }
+});
+
+test("une fiche A3 part de la fiche article, fait tourner la roue PDCA avec le plan d'actions et tient sur A4 paysage", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  const analyse = await (await fetch(BASE + "/api/analyse")).json();
+  const article = analyse.articles.find(a => a.cyclesEnRupture > 0);
+  assert.ok(article, "l'exemple a un article en rupture");
+  let idAction = null;
+  const remplir = async (selecteur, valeur) => {
+    const champ = onglet.locator(selecteur);
+    await champ.fill(valeur);
+    await Promise.all([onglet.waitForResponse(r => r.url().includes("/api/a3/") && r.request().method() === "PUT"),
+      champ.dispatchEvent("change")]);
+  };
+  const phase = () => onglet.getAttribute("#roue .active", "data-phase");
+  try {
+    // L'exemple a sa fiche, en cours : deux contre-mesures au plan d'actions.
+    await onglet.goto(BASE + "/a3.html", { waitUntil: "networkidle" });
+    await onglet.locator("#roue .active").waitFor();
+    assert.equal(await phase(), "DO");
+    assert.equal(await onglet.locator("#tableContreMesures tbody tr").count(), 2);
+
+    // Depuis la fiche article : une feuille dont la situation et l'objectif sont tirés de l'analyse.
+    await onglet.goto(BASE + "/#article=" + encodeURIComponent(article.code + "@" + article.site), { waitUntil: "networkidle" });
+    await Promise.all([onglet.waitForURL(/\/a3\.html#fiche=/), onglet.click("#lienA3")]);
+    await onglet.locator("#roue .active").waitFor();
+    assert.equal(await phase(), "PLAN");
+    assert.match(await onglet.inputValue("#titre"), new RegExp(`Article ${article.code} : ruptures`));
+    const situation = await onglet.inputValue("[data-champ=situation]");
+    assert.match(situation, new RegExp(`${article.code}[\\s\\S]*rupture`));
+    assert.equal(await onglet.inputValue("[data-objectif=indicateur]"), "Ruptures sur la période");
+    assert.equal(await onglet.inputValue("[data-objectif=cible]"), "0");
+    assert.match(await onglet.textContent("#manques"), /Analyse des causes[\s\S]*Cause racine[\s\S]*Contre-mesures/);
+
+    await remplir("[data-pourquoi='0']", "Le stock tombe à zéro avant la livraison.");
+    await remplir("[data-pourquoi='1']", "Le délai de l'ERP est trop court.");
+    await remplir("[data-champ=causeRacine]", "Délai fournisseur jamais mis à jour.");
+    await onglet.waitForFunction(() => !/Cause racine/.test(document.querySelector("#manques").textContent));
+
+    // Une contre-mesure part au plan d'actions ; la close fait passer la fiche à la vérification.
+    await onglet.fill("#ajout [name=titre]", "Mettre à jour le délai fournisseur dans l'ERP");
+    await onglet.fill("#ajout [name=responsable]", "Julie");
+    await onglet.click("#ajout button[type=submit]");
+    await onglet.locator("#tableContreMesures tbody tr").waitFor();
+    assert.equal(await phase(), "DO");
+    const actions = await (await fetch(BASE + "/api/actions")).json();
+    const action = actions.find(a => a.titre === "Mettre à jour le délai fournisseur dans l'ERP");
+    idAction = action.id;
+    assert.equal(action.code, article.code);
+    assert.equal(action.rituel, "HEBDOMADAIRE");
+    await onglet.selectOption("#tableContreMesures tr[data-id] [data-statut]", "FAITE");
+    await onglet.waitForFunction(() => document.querySelector("#roue .active")?.dataset.phase === "CHECK");
+
+    await remplir("[data-champ=resultat]", "Aucune rupture sur les huit dernières semaines.");
+    await onglet.locator("[name=efficacite][value=EFFICACE]").check();
+    await onglet.waitForFunction(() => document.querySelector("#roue .active")?.dataset.phase === "ACT");
+    await remplir("[data-champ=standardisation]", "Revue mensuelle des délais fournisseurs.");
+    await onglet.waitForFunction(() => document.querySelector("#roue .active")?.dataset.phase === "CLOS");
+    assert.match(await onglet.textContent("#choixFiche"), /Clos · Article/);
+
+    // À l'impression : une page A4 paysage.
+    await onglet.emulateMedia({ media: "print" });
+    const hauteur = await onglet.evaluate(() => document.querySelector(".page").scrollHeight);
+    assert.ok(hauteur <= 210 * 96 / 25.4 + 1, `page de ${hauteur} px`);
+    await onglet.emulateMedia({ media: "screen" });
+
+    // Supprimer la fiche laisse ses contre-mesures au plan.
+    await onglet.click("#supprimer");
+    await onglet.waitForFunction(() => !/Article/.test(document.querySelector("#choixFiche").textContent));
+    assert.ok((await (await fetch(BASE + "/api/actions")).json()).some(a => a.id === idAction));
+    assert.equal((await (await fetch(BASE + "/api/a3")).json()).length, 1);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    if (idAction) await fetch(BASE + "/api/actions/" + encodeURIComponent(idAction), { method: "DELETE" });
     await contexte.close();
   }
 });

@@ -20,6 +20,8 @@ import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotEvaluations;
+import com.koob.domaine.port.sortant.DepotFichesA3;
+import com.koob.domaine.modele.probleme.FicheA3;
 import com.koob.domaine.modele.maturite.EvaluationMaturite;
 import com.koob.domaine.modele.plan.ActionPlan;
 import com.koob.domaine.modele.note.NoteArticle;
@@ -129,6 +131,17 @@ public final class DepotsRoutes {
         @Override public List<EvaluationMaturite> lister() { return d().lister(); }
         @Override public Optional<EvaluationMaturite> obtenir(String id) { return d().obtenir(id); }
         @Override public void enregistrer(EvaluationMaturite evaluation) { d().enregistrer(evaluation); }
+        @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class FichesA3 implements DepotFichesA3 {
+        private static DepotFichesA3 d() {
+            return EspaceCourant.exiger().fichesA3();
+        }
+
+        @Override public List<FicheA3> lister() { return d().lister(); }
+        @Override public Optional<FicheA3> obtenir(String id) { return d().obtenir(id); }
+        @Override public void enregistrer(FicheA3 fiche) { d().enregistrer(fiche); }
         @Override public void supprimer(String id) { d().supprimer(id); }
     }
 

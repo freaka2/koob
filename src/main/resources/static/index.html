@@ -1444,7 +1444,8 @@ async function ouvrirArticle(a, avant) {
     <h2 style="margin-top:22px">Derniers mouvements</h2>
     <div id="mvtsArticle" class="chargement">…</div>
     <p style="margin:8px 0 0"><a href="${lienCubeArticle(a)}">Explorer tous ses mouvements dans le cube →</a>
-      · <a href="#article=${encodeURIComponent(a.code + "@" + a.site)}" id="lienFiche">Lien vers cette fiche</a></p>
+      · <a href="#article=${encodeURIComponent(a.code + "@" + a.site)}" id="lienFiche">Lien vers cette fiche</a>
+      · <a href="/a3.html#nouveau=${encodeURIComponent(a.code + "@" + a.site)}" id="lienA3">Résoudre un problème (A3)</a></p>
     <h2 style="margin-top:22px">Détail du calcul</h2>
     <p class="sous">Chaque formule appliquée aux valeurs de cette référence. <a href="/methode.html">Hypothèses et limites</a></p>
     ${detailCalcul(a)}`;

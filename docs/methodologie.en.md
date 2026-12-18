@@ -531,6 +531,27 @@ The meetings read the same calculations as the other screens, at the data date:
 
 Safety, quality and participants are entered on the page and stay in the browser.
 
+### A3 problem solving {#resolution-de-probleme-a3}
+
+A recurring problem (repeated stock-outs, stock count gaps, missed lead times) is handled on an A3 sheet: context,
+current situation, measurable target, cause analysis with the “5 whys” down to the root cause, countermeasures,
+check, standardisation. Opened from an item's sheet, the A3 picks up the analysis figures: stock, coverage,
+consumption, stock-outs, observed service level, current and target average stock. The suggested target is
+“stock-outs over the period → 0” if the item ran out, otherwise “current average stock → target average stock”.
+
+Countermeasures are actions of the action plan (weekly review by default, item of the sheet): they are followed in
+the meetings like the others. The **PDCA phase** is not entered; it is read as follows:
+
+1. verdict “effective”: **closed** if the standardisation is written, otherwise **Act** (spread it);
+2. at least one open countermeasure (to do or in progress): **Do**;
+3. at least one countermeasure done and no verdict: **Check** (measure the indicator, conclude);
+4. otherwise (no countermeasure, all abandoned, or verdict “not effective”): **Plan**.
+
+After a “not effective” verdict, the first new countermeasure clears the verdict: a new round starts and the result
+must be checked again. An action deleted from the plan disappears from the sheet; deleting the sheet or removing a
+countermeasure from it leaves the action in the plan. In the Plan phase, the sheet shows what is missing: situation,
+target with indicator and value, at least two “whys”, root cause, countermeasures. Five “whys” at most.
+
 ### Quick estimate {#estimation-express}
 
 Before any data extract, five figures the manager knows off the top of their head: revenue, stock value, number of

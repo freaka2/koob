@@ -11,6 +11,8 @@ import com.koob.domaine.port.entrant.GererOrganisation;
 import com.koob.domaine.port.entrant.AnnoterArticles;
 import com.koob.domaine.port.entrant.SuivrePlanActions;
 import com.koob.domaine.port.entrant.EvaluerMaturite;
+import com.koob.domaine.port.entrant.ResoudreProblemes;
+import com.koob.domaine.modele.probleme.SuiviA3;
 import com.koob.domaine.modele.maturite.ResultatMaturite;
 import com.koob.domaine.port.entrant.GererScenarios;
 import com.koob.domaine.port.entrant.PiloterDecisions;
@@ -54,16 +56,18 @@ public class ImportControleur {
     private final AnnoterArticles notes;
     private final SuivrePlanActions actions;
     private final EvaluerMaturite maturite;
+    private final ResoudreProblemes problemes;
 
     public ImportControleur(ImporterExtraction importerExtraction, ImporterReceptions importerReceptions,
                             ImporterCommandesOuvertes importerCommandes, GererOrganisation organisation,
                             GererScenarios scenarios, PiloterDecisions decisions, SuivreHistorique historique,
                             AnnoterArticles notes, SuivrePlanActions actions,
-                            EvaluerMaturite maturite) {
+                            EvaluerMaturite maturite, ResoudreProblemes problemes) {
         this.historique = historique;
         this.notes = notes;
         this.actions = actions;
         this.maturite = maturite;
+        this.problemes = problemes;
         this.scenarios = scenarios;
         this.decisions = decisions;
         this.organisation = organisation;
@@ -129,6 +133,8 @@ public class ImportControleur {
         actions.amorcerExemple(s);
         // Deux auto-évaluations d'exemple, à six mois d'écart : un résultat de maturité et son évolution
         maturite.amorcerExemple(s);
+        // Une résolution de problème A3 d'exemple, en cours : ses contre-mesures sont au plan d'actions
+        problemes.amorcerExemple(s);
         return resume;
     }
 
@@ -150,7 +156,7 @@ public class ImportControleur {
 
     /**
      * Remet la démonstration à zéro, entre deux rendez-vous : supprime les scénarios, les décisions, les notes, le plan
-     * d'actions et les auto-évaluations, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes,
+     * d'actions, les fiches A3 et les auto-évaluations, puis recharge l'exemple (articles, mouvements, réceptions, commandes ouvertes,
      * organisation) avec un historique neuf. Les mappings sont gardés.
      */
     public ResumeImport reinitialiserDemonstration() throws IOException {
@@ -169,6 +175,9 @@ public class ImportControleur {
         }
         for (NoteArticle note : notes.lister()) {
             notes.supprimer(note.id());
+        }
+        for (SuiviA3 a3 : problemes.lister()) {
+            problemes.supprimer(a3.fiche().id());
         }
         for (ActionPlan action : actions.lister()) {
             actions.supprimer(action.id());

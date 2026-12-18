@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Résolution de problème A3</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --alerte: #b7791f; --alerte-doux: #fff5e0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 10pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.outils select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--trait); max-width: 380px; }
+.etat { color: var(--doux); font-size: 12.5px; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit { padding: 2px 8px; font-size: 8.5pt; }
+button.lien { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+button.danger { color: var(--perte); }
+.page { width: 297mm; min-height: 210mm; margin: 24px auto; padding: 8mm 10mm 12mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 10mm; right: 10mm; bottom: 5mm; display: flex; justify-content: space-between; gap: 12px; color: var(--doux); font-size: 7.5pt; border-top: 1px solid var(--trait); padding-top: 3px; }
+.tete { display: grid; grid-template-columns: 1fr auto; gap: 4mm; align-items: start; margin-bottom: 3mm; }
+.tete .champs { display: flex; flex-wrap: wrap; gap: 2mm 5mm; font-size: 8.5pt; color: var(--doux); align-items: center; }
+input, textarea, select { font: inherit; color: var(--texte); }
+.page input, .page textarea { border: 0; border-bottom: 1px dashed var(--trait); background: transparent; padding: 1px 2px; outline: none; width: 100%; }
+.page input:focus, .page textarea:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.page textarea { resize: vertical; field-sizing: content; min-height: 12mm; line-height: 1.35; }
+input#titre { font-size: 15pt; font-weight: 800; letter-spacing: -.3px; border-bottom-style: solid; }
+.tete .champs input { width: 34mm; font-size: 9pt; }
+.roue { display: flex; gap: 2px; }
+.roue span { padding: 3px 8px; font-size: 8pt; font-weight: 700; color: var(--doux); background: var(--fond); white-space: nowrap; }
+.roue span:first-child { border-radius: 6px 0 0 6px; } .roue span:last-child { border-radius: 0 6px 6px 0; }
+.roue span.faite { background: var(--gain-doux); color: var(--gain); }
+.roue span.active { background: var(--accent); color: #fff; }
+.manques { font-size: 8pt; color: var(--alerte); margin-top: 3px; text-align: right; }
+.colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.colonnes > div { min-width: 0; }
+section { border-top: 2px solid var(--accent); padding-top: 1.5mm; margin-bottom: 3mm; }
+section.do { border-top-color: var(--alerte); } section.check { border-top-color: var(--gain); } section.act { border-top-color: #8a5cf5; }
+h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 1mm; display: flex; gap: 6px; align-items: baseline; }
+h2 .n { color: var(--accent); }
+h2 .aide { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--doux); font-size: 8pt; }
+.objectif { display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr; gap: 3mm; font-size: 8pt; color: var(--doux); }
+.objectif label { display: flex; flex-direction: column; }
+.pourquoi { margin: 0; padding: 0; list-style: none; }
+.pourquoi li { display: grid; grid-template-columns: 22mm 1fr; gap: 2mm; align-items: baseline; font-size: 8.5pt; }
+.pourquoi li > span { color: var(--doux); font-weight: 600; }
+.racine { display: grid; grid-template-columns: 22mm 1fr; gap: 2mm; align-items: baseline; font-size: 8.5pt; margin-top: 1mm; }
+.racine b { color: var(--perte); }
+table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+th { text-align: left; font-size: 7.5pt; color: var(--doux); font-weight: 600; text-transform: uppercase; border-bottom: 1px solid var(--trait); padding: 1px 3px; }
+td { border-bottom: 1px solid var(--trait); padding: 2px 3px; vertical-align: top; }
+td select { font-size: 8pt; padding: 1px 3px; border-radius: 5px; border: 1px solid var(--trait); background: #fff; }
+tr.close td { color: var(--doux); }
+.retard { color: var(--perte); font-weight: 700; }
+.ajout { display: grid; grid-template-columns: 1fr 26mm 28mm auto; gap: 2mm; margin-top: 2mm; padding: 2mm; border-radius: 8px; background: var(--accent-doux); }
+.ajout input { border: 1px solid var(--trait) !important; border-radius: 5px; background: #fff !important; font-size: 8.5pt; }
+.verdict { display: flex; gap: 4mm; font-size: 8.5pt; margin-top: 1mm; flex-wrap: wrap; }
+.verdict label { display: flex; gap: 3px; align-items: center; }
+.page .verdict input { width: auto; margin: 0; }
+.erreur { color: var(--perte); }
+.doux { color: var(--doux); }
+.vide { color: var(--doux); font-style: italic; font-size: 8.5pt; }
+.chargement, .accueil { text-align: center; padding: 100px 24px; color: var(--doux); }
+.accueil h1 { color: var(--texte); font-size: 22px; }
+.accueil p { max-width: 640px; margin: 8px auto 16px; }
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .outils, .ecran { display: none !important; }
+  .page { margin: 0; box-shadow: none; height: 210mm; overflow: hidden; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page input, .page textarea { border-bottom: 0; resize: none; }
+  .page ::placeholder { color: transparent; }
+  .page input::-webkit-calendar-picker-indicator { display: none; }
+  .verdict label:not(:has(input:checked)) { display: none; }
+  td select { border: 0; appearance: none; padding: 0; }
+}
+@media not print { .imprime { display: none; } }
+@media screen and (max-width: 310mm) {
+  .page { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; }
+}
+@media screen and (max-width: 760px) {
+  .colonnes, .objectif, .tete, .ajout { grid-template-columns: 1fr; } .manques { text-align: left; }
+  .tete > * { min-width: 0; } .roue { flex-wrap: wrap; } #contreMesures { overflow-x: auto; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <select id="choixFiche" aria-label="Fiche A3"></select>
+  <button class="primaire" id="nouvelle">+ Nouvelle fiche A3</button>
+  <span class="etat" id="etat"></span>
+  <div class="droite">
+    <button id="imprimer">Imprimer</button>
+    <button class="danger" id="supprimer">Supprimer</button>
+    <a class="bouton" href="/actions.html">Plan d'actions</a>
+    <a class="bouton" href="/rituels.html#hebdomadaire">Rituels</a>
+  </div>
+</div>
+<div id="contenu"><div class="chargement">Lecture des fiches…</div></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+const qte = v => v == null ? "—" : (Math.abs(v) >= 100 ? fmt0.format(v) : fmt1.format(v));
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—";
+const PHASES = [["PLAN", "Préparer (Plan)"], ["DO", "Faire (Do)"], ["CHECK", "Vérifier (Check)"], ["ACT", "Généraliser (Act)"], ["CLOS", "Clos"]];
+const LIBELLE_PHASE = Object.fromEntries(PHASES);
+const STATUTS = { A_FAIRE: "À faire", EN_COURS: "En cours", FAITE: "Faite", ABANDONNEE: "Abandonnée" };
+const ouverte = a => a.statut === "A_FAIRE" || a.statut === "EN_COURS";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+let fiches = [], courant = null;
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+const envoyer = (url, methode, corps) => api(url, { method: methode, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+
+/* ---------- La feuille ---------- */
+
+function zone(champ, aide, valeur) {
+  return `<textarea data-champ="${champ}" maxlength="2000" placeholder="${esc(aide)}" aria-label="${esc(aide)}">${esc(valeur)}</textarea>`;
+}
+
+function afficher() {
+  const f = courant.fiche, o = f.objectif;
+  const pq = [0, 1, 2, 3, 4].map(i => f.pourquoi[i] ?? "");
+  $("contenu").innerHTML = `
+  <div class="page" id="feuille">
+    <div class="tete">
+      <div>
+        <input id="titre" data-champ="titre" maxlength="200" required aria-label="Problème" placeholder="Le problème, en une phrase" value="${esc(f.titre)}">
+        <div class="champs">
+          <span>Responsable</span><input data-champ="responsable" maxlength="80" placeholder="Nom ou fonction" value="${esc(f.responsable)}">
+          <span>Article</span><input data-champ="code" maxlength="80" placeholder="facultatif" value="${esc(f.code)}">
+          <span>Site</span><input data-champ="site" maxlength="80" placeholder="tous" value="${esc(f.site)}">
+          <button class="lien ecran" id="reprendre" type="button">Reprendre les chiffres de l'article</button>
+          <span>Ouverte le</span> <span>${dateFr(f.creeLe.slice(0, 10))}</span>
+        </div>
+      </div>
+      <div><div class="roue" id="roue"></div><div class="manques ecran" id="manques"></div></div>
+    </div>
+    <div class="colonnes">
+      <div>
+        <section><h2><span class="n">1</span> <span>Contexte</span> <span class="aide">Pourquoi ce problème compte</span></h2>
+          ${zone("contexte", "Client, coût, sécurité : ce que le problème coûte", f.contexte)}</section>
+        <section><h2><span class="n">2</span> <span>Situation actuelle</span> <span class="aide">Les faits, chiffres à l'appui</span></h2>
+          ${zone("situation", "Ce qui se passe aujourd'hui, mesuré sur le terrain ou dans les données", f.situation)}</section>
+        <section><h2><span class="n">3</span> <span>Objectif</span> <span class="aide">Mesurable et daté</span></h2>
+          <div class="objectif">
+            <label>Indicateur<input data-objectif="indicateur" maxlength="120" placeholder="ex. ruptures par mois" value="${esc(o.indicateur)}"></label>
+            <label>Au départ<input data-objectif="actuel" maxlength="60" value="${esc(o.actuel)}"></label>
+            <label>Cible<input data-objectif="cible" maxlength="60" value="${esc(o.cible)}"></label>
+            <label>Pour le<input data-objectif="echeance" type="date" value="${esc(o.echeance || "")}"></label>
+          </div></section>
+        <section><h2><span class="n">4</span> <span>Analyse des causes</span> <span class="aide">Chaque réponse est la cause de la précédente</span></h2>
+          <ol class="pourquoi">${pq.map((p, i) => `<li><span>Pourquoi ? ${i + 1}</span><input data-pourquoi="${i}" maxlength="300" aria-label="Pourquoi ${i + 1}" value="${esc(p)}"></li>`).join("")}</ol>
+          <div class="racine"><b>Cause racine</b>${zone("causeRacine", "La cause sur laquelle agir", f.causeRacine)}</div></section>
+      </div>
+      <div>
+        <section class="do"><h2><span class="n">5</span> <span>Contre-mesures</span> <span class="aide">Suivies au plan d'actions, dans les rituels</span></h2>
+          <div id="contreMesures"></div>
+          <form class="ajout ecran" id="ajout">
+            <input name="titre" required maxlength="300" placeholder="Contre-mesure : un verbe, une action" aria-label="Contre-mesure">
+            <input name="responsable" maxlength="80" placeholder="Qui" aria-label="Responsable">
+            <input name="echeance" type="date" aria-label="Échéance">
+            <button class="primaire petit" type="submit">Ajouter</button>
+            <span class="erreur" id="erreurAjout" style="grid-column:1/-1"></span>
+          </form></section>
+        <section class="check"><h2><span class="n">6</span> <span>Vérification</span> <span class="aide">L'indicateur a-t-il atteint la cible ?</span></h2>
+          ${zone("resultat", "Valeur de l'indicateur après les contre-mesures", f.resultat)}
+          <div class="verdict" id="verdict">
+            <label><input type="radio" name="efficacite" value="" ${f.efficacite ? "" : "checked"}> <span>Pas encore vérifié</span></label>
+            <label><input type="radio" name="efficacite" value="EFFICACE" ${f.efficacite === "EFFICACE" ? "checked" : ""}> <span>Efficace : le problème a disparu</span></label>
+            <label><input type="radio" name="efficacite" value="NON_EFFICACE" ${f.efficacite === "NON_EFFICACE" ? "checked" : ""}> <span>Non efficace : reprendre l'analyse</span></label>
+          </div></section>
+        <section class="act"><h2><span class="n">7</span> <span>Standardisation</span> <span class="aide">Ce qui devient la règle, et où l'étendre</span></h2>
+          ${zone("standardisation", "Standard mis à jour, autres articles, autres sites, leçons", f.standardisation)}</section>
+      </div>
+    </div>
+    <div class="pied"><span>koob · <span>Résolution de problème A3</span></span><span data-sans-traduction>${esc(f.titre)}</span></div>
+  </div>`;
+  $("feuille").addEventListener("change", e => {
+    if (e.target.closest("#ajout") || e.target.matches("[data-statut]")) return;
+    enregistrer();
+  });
+  $("ajout").onsubmit = ajouterContreMesure;
+  $("reprendre").onclick = reprendreArticle;
+  rafraichir();
+}
+
+/** Ce qui dépend de l'avancement : roue PDCA, rubriques à compléter, contre-mesures. */
+function rafraichir() {
+  const s = courant, rang = PHASES.findIndex(p => p[0] === s.phase);
+  $("roue").innerHTML = PHASES.map(([code, libelle], i) =>
+    `<span class="${i < rang ? "faite" : i === rang ? "active" : ""}" data-phase="${code}">${libelle}</span>`).join("");
+  $("manques").innerHTML = s.aCompleter.length
+    ? `<span>À compléter :</span> ${s.aCompleter.map(m => `<span>${esc(m)}</span>`).join(" · ")}` : "";
+  const jour = aujourdhui();
+  $("contreMesures").innerHTML = s.contreMesures.length ? `<table id="tableContreMesures"><thead><tr><th>Action</th><th>Qui</th><th>Échéance</th><th>Statut</th><th class="ecran"></th></tr></thead><tbody>
+    ${s.contreMesures.map(a => `<tr data-id="${esc(a.id)}" class="${ouverte(a) ? "" : "close"}">
+      <td data-sans-traduction>${esc(a.titre)}</td><td data-sans-traduction>${esc(a.responsable)}</td>
+      <td class="${ouverte(a) && a.echeance && a.echeance < jour ? "retard" : ""}">${dateFr(a.echeance)}</td>
+      <td><select data-statut aria-label="Statut">${Object.entries(STATUTS).map(([v, l]) => `<option value="${v}" ${v === a.statut ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+      <td class="ecran"><button class="petit" data-detacher title="Retirer de la fiche ; l'action reste au plan">Retirer</button></td></tr>`).join("")}
+    </tbody></table>` : `<p class="vide">Aucune contre-mesure : choisissez-les une fois la cause racine trouvée.</p>`;
+  document.querySelectorAll("#tableContreMesures tr[data-id]").forEach(tr => {
+    tr.querySelector("[data-statut]").onchange = async e => {
+      try { await envoyer(`/api/actions/${encodeURIComponent(tr.dataset.id)}/statut`, "POST", { statut: e.target.value }); await recharger(); }
+      catch (err) { alert(err.message); }
+    };
+    tr.querySelector("[data-detacher]").onclick = async () => {
+      try { courant = await api(`/api/a3/${encodeURIComponent(courant.fiche.id)}/contre-mesures/${encodeURIComponent(tr.dataset.id)}`, { method: "DELETE" }); rafraichir(); listerFiches(); }
+      catch (err) { alert(err.message); }
+    };
+  });
+  listerFiches();
+}
+
+function listerFiches() {
+  const i = fiches.findIndex(s => s.fiche.id === courant?.fiche.id);
+  if (i >= 0) fiches[i] = courant;
+  $("choixFiche").innerHTML = fiches.map(s => `<option value="${esc(s.fiche.id)}" ${s.fiche.id === courant?.fiche.id ? "selected" : ""}>${esc(LIBELLE_PHASE[s.phase])} · ${esc(s.fiche.titre)}</option>`).join("");
+  $("choixFiche").disabled = !fiches.length;
+  $("supprimer").disabled = $("imprimer").disabled = !courant;
+}
+
+/* ---------- Enregistrement ---------- */
+
+function saisie() {
+  const v = sel => document.querySelector(sel)?.value.trim() ?? "";
+  return {
+    titre: v("#titre"), responsable: v("[data-champ=responsable]"), code: v("[data-champ=code]"), site: v("[data-champ=site]"),
+    contexte: v("[data-champ=contexte]"), situation: v("[data-champ=situation]"), causeRacine: v("[data-champ=causeRacine]"),
+    resultat: v("[data-champ=resultat]"), standardisation: v("[data-champ=standardisation]"),
+    objectif: { indicateur: v("[data-objectif=indicateur]"), actuel: v("[data-objectif=actuel]"), cible: v("[data-objectif=cible]"),
+      echeance: v("[data-objectif=echeance]") || null },
+    pourquoi: [0, 1, 2, 3, 4].map(i => v(`[data-pourquoi="${i}"]`)),
+    efficacite: document.querySelector("[name=efficacite]:checked")?.value || null,
+  };
+}
+
+/** Enregistrements l'un après l'autre ; une réponse arrivée après un changement de fiche est ignorée. */
+let enCours = Promise.resolve();
+function enregistrer() {
+  if (!courant) return enCours;
+  const id = courant.fiche.id, corps = saisie();
+  enCours = enCours.then(async () => {
+    $("etat").textContent = "Enregistrement…";
+    try {
+      const s = await envoyer(`/api/a3/${encodeURIComponent(id)}`, "PUT", corps);
+      if (courant?.fiche.id !== id) return;
+      courant = s;
+      $("etat").textContent = "Enregistré";
+      rafraichir();
+    } catch (e) { $("etat").innerHTML = `<span class="erreur">${esc(e.message)}</span>`; }
+  });
+  return enCours;
+}
+
+async function ajouterContreMesure(e) {
+  e.preventDefault();
+  const f = e.target;
+  $("erreurAjout").textContent = "";
+  try {
+    await enregistrer();
+    courant = await envoyer(`/api/a3/${encodeURIComponent(courant.fiche.id)}/contre-mesures`, "POST",
+      { titre: f.titre.value.trim(), responsable: f.responsable.value.trim(), echeance: f.echeance.value || null });
+    f.reset();
+    const radio = document.querySelector(`[name=efficacite][value="${courant.fiche.efficacite || ""}"]`);
+    if (radio) radio.checked = true;
+    rafraichir();
+    f.titre.focus();
+  } catch (err) { $("erreurAjout").textContent = err.message; }
+}
+
+/* ---------- Préremplissage depuis l'analyse d'un article ---------- */
+
+async function analyseArticle(code, site) {
+  const analyse = await api("/api/analyse");
+  return analyse.articles.find(a => a.code === code && (!site || a.site === site)) ?? null;
+}
+
+/** Faits de l'analyse koob sur l'article, pour la situation actuelle et l'objectif. */
+function faits(a) {
+  const u = a.unite || "u";
+  const morceaux = [`${a.code} ${a.designation || ""} (site ${a.site}, segment ${a.segment})`.replace(/\s+/g, " ")
+    + ` : stock de ${qte(a.stockFinal)} ${u}`
+    + (a.actuel.couvertureJours != null ? `, soit ${fmt0.format(a.actuel.couvertureJours)} jours de consommation` : "") + "."];
+  morceaux.push(`Consommation annuelle : ${qte(a.consommationAnnuelle)} ${u} en ${fmt0.format(a.nbSorties)} sorties.`);
+  if (a.cyclesEnRupture) morceaux.push(`${fmt0.format(a.cyclesEnRupture)} rupture(s) sur la période analysée`
+    + (a.tauxServiceObserve != null ? `, taux de service observé ${pct.format(a.tauxServiceObserve)}.` : "."));
+  morceaux.push(`Stock moyen actuel ${qte(a.actuel.stockMoyen)} ${u}, cible koob ${qte(a.cible.stockMoyen)} ${u}`
+    + (a.gains.surstockValeur > 0 ? ` (surstock ${fmt0.format(a.gains.surstockValeur)} €).` : "."));
+  const objectif = a.cyclesEnRupture
+    ? { indicateur: "Ruptures sur la période", actuel: fmt0.format(a.cyclesEnRupture), cible: "0" }
+    : { indicateur: `Stock moyen (${u})`, actuel: qte(a.actuel.stockMoyen), cible: qte(a.cible.stockMoyen) };
+  return { situation: morceaux.join(" "), objectif };
+}
+
+async function reprendreArticle() {
+  const code = document.querySelector("[data-champ=code]").value.trim(), site = document.querySelector("[data-champ=site]").value.trim();
+  if (!code) { alert("Indiquez d'abord le code de l'article."); return; }
+  try {
+    const a = await analyseArticle(code, site);
+    if (!a) { alert("Article absent de l'analyse : vérifiez le code et le site."); return; }
+    const f = faits(a), zoneSituation = document.querySelector("[data-champ=situation]");
+    zoneSituation.value = zoneSituation.value ? zoneSituation.value + "\n" + f.situation : f.situation;
+    document.querySelector("[data-champ=site]").value = a.site;
+    for (const [cle, valeur] of Object.entries(f.objectif)) {
+      const champ = document.querySelector(`[data-objectif=${cle}]`);
+      if (!champ.value) champ.value = valeur;
+    }
+    await enregistrer();
+  } catch (e) { alert(e.message); }
+}
+
+/** /a3.html#nouveau=CODE@SITE, depuis la fiche article : une fiche sur l'article, situation déjà décrite. */
+async function nouvelleDepuisArticle(cle) {
+  const i = cle.lastIndexOf("@");
+  const code = i < 0 ? cle : cle.slice(0, i), site = i < 0 ? "" : cle.slice(i + 1);
+  const a = await analyseArticle(code, site);
+  const f = a ? faits(a) : { situation: "", objectif: null };
+  const titre = a ? `Article ${a.code} : ${a.cyclesEnRupture ? "ruptures" : "surstock"}${a.designation ? " · " + a.designation : ""}` : `Article ${code}`;
+  return envoyer("/api/a3", "POST", { titre: titre.slice(0, 200), code, site: a?.site || site, situation: f.situation, objectif: f.objectif });
+}
+
+/* ---------- Navigation ---------- */
+
+async function ouvrir(id) {
+  courant = id ? await api(`/api/a3/${encodeURIComponent(id)}`) : null;
+  if (courant) {
+    history.replaceState(null, "", "#fiche=" + encodeURIComponent(courant.fiche.id));
+    afficher();
+  } else {
+    $("contenu").innerHTML = `<div class="accueil"><h1>Résoudre un problème sur une feuille A3</h1>
+      <p>Contexte, situation chiffrée, objectif, les « 5 pourquoi » jusqu'à la cause racine, puis les contre-mesures, suivies au plan d'actions
+        comme les autres actions des rituels. La fiche avance d'elle-même dans la roue PDCA au fil des actions closes.</p>
+      <p>Depuis la fiche d'un article, le lien « Résoudre un problème (A3) » ouvre une feuille dont la situation est déjà chiffrée.</p></div>`;
+    listerFiches();
+  }
+}
+
+async function recharger(id) {
+  fiches = await api("/api/a3");
+  await ouvrir(id ?? courant?.fiche.id ?? fiches[0]?.fiche.id);
+}
+
+$("choixFiche").onchange = async e => { await enCours; await ouvrir(e.target.value); };
+$("imprimer").onclick = () => window.print();
+$("nouvelle").onclick = async () => {
+  const titre = prompt("Quel problème voulez-vous résoudre ? (une phrase)");
+  if (!titre || !titre.trim()) return;
+  try { const s = await envoyer("/api/a3", "POST", { titre: titre.trim() }); await recharger(s.fiche.id); }
+  catch (e) { alert(e.message); }
+};
+$("supprimer").onclick = async () => {
+  if (!courant || !confirm("Supprimer cette fiche A3 ? Ses contre-mesures restent dans le plan d'actions.")) return;
+  await enCours;
+  try { await api(`/api/a3/${encodeURIComponent(courant.fiche.id)}`, { method: "DELETE" }); courant = null; await recharger(null); }
+  catch (e) { alert(e.message); }
+};
+
+(async () => {
+  try {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.startsWith("nouveau=")) {
+      const s = await nouvelleDepuisArticle(h.slice(8));
+      await recharger(s.fiche.id);
+    } else {
+      await recharger(h.startsWith("fiche=") ? h.slice(6) : null);
+    }
+  } catch (e) {
+    $("contenu").innerHTML = `<div class="accueil erreur">${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

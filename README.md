@@ -48,8 +48,9 @@ Chaque profil (direction, supply chain, approvisionneur, logistique, schéma dir
 sa visite, qui enchaîne ses écrans : bouton « ▶ Visite guidée » de son bandeau de parcours, ou lien
 `/?visite=<profil>` (par exemple `/?visite=direction`).
 Les données sont stockées dans `~/.koob/koob.duckdb` (propriété `koob.duckdb.url`), les mappings, scénarios,
-décisions, notes, actions et auto-évaluations dans `~/.koob/mappings`, `~/.koob/scenarios`, `~/.koob/decisions`,
-`~/.koob/notes`, `~/.koob/actions` et `~/.koob/maturite` (un fichier JSON par objet) ;
+décisions, notes, actions, auto-évaluations et fiches A3 dans `~/.koob/mappings`, `~/.koob/scenarios`,
+`~/.koob/decisions`, `~/.koob/notes`, `~/.koob/actions`, `~/.koob/maturite` et `~/.koob/a3` (un fichier JSON par
+objet) ;
 rien ne quitte le poste.
 
 - `/` : tableau de bord (surstock, gains, paramètres actuels → cibles, top 10, matrice ABC/XYZ, Pareto,
@@ -79,6 +80,11 @@ rien ne quitte le poste.
 - `/actions.html` : **plan d'actions** partagé par les rituels (quoi, qui, pour quand, réunion d'origine, article
   concerné) : actions ouvertes, en retard, à échéance dans la semaine, échéances tenues sur 30 jours, charge par
   responsable. La revue mensuelle en reprend les retards. L'exemple pose quelques actions de démonstration.
+- `/a3.html` : **résolution de problème A3**, sur une feuille A4 paysage : contexte, situation chiffrée, objectif,
+  « 5 pourquoi » jusqu'à la cause racine, contre-mesures, vérification, standardisation. Les contre-mesures sont des
+  actions du plan, suivies dans les rituels ; la phase PDCA se déduit de leur avancement et du verdict. Ouverte depuis
+  la fiche d'un article (« Résoudre un problème (A3) »), la feuille reprend ses chiffres. L'exemple pose une fiche en
+  cours.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -212,6 +218,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
+11. **Coacher la résolution de problèmes** (`/a3.html`) : une feuille A3 par problème qui revient, des « 5 pourquoi »
+   à la solution généralisée, contre-mesures suivies au plan d'actions.
 
 Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
@@ -228,7 +236,7 @@ quantités, les dates et les prix ne changent pas, donc les chiffres de la démo
 (`POST /api/imports/exemple?secteur=agroalimentaire`).
 
 Entre deux démonstrations, **↺ Remettre la démo à zéro** (bandeau « Par où commencer ? », menu des profils ou page
-*Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions, auto-évaluations et réglages du navigateur ; les
+*Données*) recharge l'exemple et efface scénarios, décisions, notes, plan d'actions, fiches A3, auto-évaluations et réglages du navigateur ; les
 mappings sont gardés.
 
 ## Architecture hexagonale
