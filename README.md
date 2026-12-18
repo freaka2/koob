@@ -111,6 +111,9 @@ rien ne quitte le poste.
   rupture, mal placés et contrôles de classe A, sur un site, dans l'ordre des magasins. Sur place (téléphone ou feuille
   imprimée), stock constaté et observations ; écarts chiffrés, exactitude des stocks, et chaque constat devient une
   action du plan en un clic. Export Excel.
+- `/audit-5s.html` : **audit 5S du bord de ligne**, mené pendant le gemba walk : vingt critères notés de 0 à 4 par
+  zone, constat et photo ; score par pilier et niveau, avant/après entre le premier et le dernier audit d'une zone,
+  critères faibles ajoutés au plan d'actions. Gardé dans le navigateur.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.

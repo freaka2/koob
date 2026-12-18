@@ -787,6 +787,23 @@ La lettre reprend les prestations cochées de la proposition, au tarif journalie
 - Les clauses proposées (contexte, engagements des deux parties, données et confidentialité, résiliation) se
   modifient ; une clause vidée est retirée et les articles sont renumérotés. C'est un modèle, à faire relire.
 
+### Audit 5S du bord de ligne
+
+L'audit se mène pendant le gemba walk, une zone à la fois (poste, ligne, magasin). Vingt critères, quatre par
+pilier (trier, ranger, nettoyer, standardiser, maintenir), sont notés de 0 (absent) à 4 (toujours) ; un critère
+sans objet pour la zone n'est pas noté.
+
+- **Score d'un pilier** = somme des notes / (4 × nombre de critères notés du pilier) × 100 ; un pilier sans note n'a
+  pas de score. **Score global** = même calcul sur tous les critères notés (et non la moyenne des piliers : un pilier
+  dont un seul critère est noté ne pèse pas autant qu'un pilier complet). Arrondis au dixième.
+- **Niveau** : à lancer sous 40, engagé de 40 à moins de 60, établi de 60 à moins de 80, exemplaire à partir de 80.
+- **Avant/après** : pour une zone (nom comparé sans casse ni espaces en trop), premier et dernier audit par date ;
+  écart = score du dernier − score du premier, en points, global et par pilier. La liste des zones montre d'abord
+  les plus faibles.
+- **Critères à améliorer** : ceux notés 0 ou 1 au dernier audit. Chacun peut devenir une action du plan (rituel
+  gemba, échéance à 14 jours, constat de l'audit en commentaire), une seule fois.
+- La photo est réduite dans le navigateur (640 px au plus, JPEG) et gardée avec l'audit ; rien ne quitte le poste.
+
 ---
 
 ## 8. Hypothèses et limites connues

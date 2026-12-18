@@ -1503,6 +1503,66 @@ test("la lettre de mission reprend la proposition : prestations, honoraires, éc
   }
 });
 
+test("l'audit 5S note une zone, montre l'avant/après et envoie un critère faible au plan d'actions", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  let actionId = null;
+  const noter = async (notes) => { for (const [c, n] of Object.entries(notes)) await onglet.click(`input[name="${c}"][value="${n}"] + span`); };
+  try {
+    await onglet.goto(BASE + "/audit-5s.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => localStorage.removeItem("koob.audit5s"));
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.match(await onglet.textContent("#zones"), /Aucun audit pour l'instant/);
+
+    // Premier audit : score en direct, « sans objet » ne compte pas, bouton Supprimer masqué.
+    await onglet.click("#nouveau");
+    assert.ok(!(await onglet.isVisible("#supprimer")));
+    await onglet.fill("#zone", "Ligne 1");
+    await onglet.fill("#date", "2026-10-01");
+    await noter({ S1A: 1, S1B: 1, S2A: 2, S2C: 0 });
+    assert.equal((await onglet.textContent('[data-score-pilier="S1"]')).trim(), "25");
+    assert.equal((await onglet.textContent('[data-score-pilier="S3"]')).trim(), "—");
+    assert.match(await onglet.textContent("#scoreForm"), /^25 \/ 100 À lancer/);
+    await onglet.fill("#constats", "Pas d'étiquettes mini/maxi");
+    await onglet.click("#enregistrer");
+    assert.match(await onglet.textContent("#scoreZone"), /^25$/);
+
+    // Second audit de la même zone : avant/après.
+    await onglet.click("#reauditer");
+    assert.equal(await onglet.inputValue("#zone"), "Ligne 1");
+    await onglet.fill("#date", "2026-12-15");
+    await noter({ S1A: 3, S1B: 3, S2A: 4, S2C: 1 });
+    await onglet.click("#enregistrer");
+    assert.match(await onglet.textContent("#scoreZone"), /^68,8$/);
+    assert.match(await onglet.textContent("#ecartZone"), /^\+43,8 pts$/);
+    assert.match(await onglet.textContent("#detail"), /depuis le 01\/10\/2026/);
+
+    // Le critère noté 1 devient une action du plan, une seule fois.
+    assert.match(await onglet.textContent("#detail"), /1\/4 · Les quantités minimum et maximum sont visibles à l'emplacement/);
+    await onglet.click('[data-creer="S2C"]');
+    await onglet.waitForSelector('[data-zone-action="S2C"] .etat');
+    actionId = await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.audit5s")).audits[1].actions.S2C);
+    const action = await (await fetch(BASE + "/api/actions")).json().then(l => l.find(a => a.id === actionId));
+    assert.equal(action.titre, "Ligne 1 · Les quantités minimum et maximum sont visibles à l'emplacement");
+    assert.equal(action.rituel, "GEMBA");
+
+    // Liste des zones après rechargement.
+    await onglet.reload({ waitUntil: "networkidle" });
+    const zones = await onglet.textContent("#zones");
+    assert.match(zones, /Ligne 1/);
+    assert.match(zones, /68,8/);
+    assert.match(zones, /\+43,8 pts/);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    if (actionId) await fetch(BASE + "/api/actions/" + actionId, { method: "DELETE" }).catch(() => {});
+    await onglet.evaluate(() => localStorage.removeItem("koob.audit5s")).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

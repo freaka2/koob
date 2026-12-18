@@ -767,6 +767,22 @@ The letter takes the services ticked in the proposal, at its daily rate:
 - The suggested clauses (background, both parties' commitments, data and confidentiality, termination) can be
   edited; an emptied clause is removed and the articles are renumbered. It is a template, to have reviewed.
 
+### 5S line-side audit {#audit-5s-du-bord-de-ligne}
+
+The audit is run during the gemba walk, one area at a time (workstation, line, store). Twenty criteria, four per
+pillar (sort, set in order, shine, standardise, sustain), are scored from 0 (absent) to 4 (always); a criterion that
+does not apply to the area is not scored.
+
+- **Pillar score** = sum of the scores / (4 × number of scored criteria in the pillar) × 100; a pillar with no score
+  has no result. **Overall score** = the same calculation over all scored criteria (not the average of the pillars: a
+  pillar with a single scored criterion does not weigh as much as a full one). Rounded to one decimal.
+- **Level**: to start below 40, under way from 40 to under 60, established from 60 to under 80, exemplary from 80.
+- **Before/after**: for an area (name compared ignoring case and extra spaces), the first and last audits by date;
+  change = last score − first score, in points, overall and per pillar. The list of areas shows the weakest first.
+- **Criteria to improve**: those scored 0 or 1 in the last audit. Each can become an action plan item (gemba
+  ritual, due in 14 days, audit findings as comment), once.
+- The photo is reduced in the browser (640 px at most, JPEG) and kept with the audit; nothing leaves the computer.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
