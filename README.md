@@ -189,8 +189,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 ## Prise en main (responsable supply chain)
 
 1. **Charger l'exemple SAP** depuis l'accueil, ou importer vos fichiers depuis *Données & mappings* : koob
-   reconnaît le format (SAP, Sage, Dynamics, Oracle…) à partir des en-têtes. Sinon, remplissez les modèles
-   CSV koob depuis Excel.
+   reconnaît le format (SAP, Sage, Dynamics, Oracle…) à partir des en-têtes. Sans extraction de l'ERP, remplissez
+   le **modèle Excel** de la page *Importer* (articles et consommations mensuelles) et déposez-le tel quel.
 2. **Lire le surstock** : montant immobilisé au-delà du besoin, son coût annuel, la trésorerie récupérable.
 3. **Jouer avec « Et si… ? »** : taux de possession, coût d'une commande, taux de service ; enregistrer
    chaque variante comme **scénario** pour les comparer.
@@ -259,12 +259,17 @@ le format des dates et des nombres. Mappings fournis :
 | Dynamics 365 Finance & Supply Chain | `dynamics-fo` | transactions de stock (InventTrans) | produits lancés + couverture |
 | Oracle E-Business Suite | `oracle-ebs` | MTL_MATERIAL_TRANSACTIONS | MTL_SYSTEM_ITEMS_B + coûts + stock |
 | Tout ERP | `koob-standard` | modèle CSV `/modeles/koob-mouvements.csv` | modèle CSV `/modeles/koob-articles.csv` |
+| Sans ERP (Excel) | `koob-standard` | feuille *Consommations* du modèle Excel (mois en colonnes) | feuille *Articles* du modèle Excel |
 
 Les codes de mouvement varient selon le paramétrage de chaque entreprise : dupliquez le mapping fourni
 depuis la page Données pour l'ajuster. Chaque mapping est testé sur un extrait au format de l'ERP
 (`src/test/resources/erp`).
 
-Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`), UTF-8 ou Windows-1252.
+Fichiers acceptés : CSV (`;`, `,`, tabulation) ou liste SAP non convertie (`|`), UTF-8 ou Windows-1252, et
+classeurs Excel `.xlsx`. Un classeur est lu dans le navigateur (`classeur.js`, sans dépendance) et part en CSV :
+la feuille qui porte le nom du fichier attendu (Articles, Mouvements…), sinon la première. Le modèle Excel
+(page *Importer*) a une feuille *Consommations* mensuelle convertie en mouvements : voir la
+[note de méthode](docs/methodologie.md#modèle-excel--consommations-mensuelles).
 
 ### Note de qualité des données
 

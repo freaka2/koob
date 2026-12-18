@@ -87,6 +87,7 @@
   #suiteCube button { margin-top:10px; }
 </style>
 <script src="/anonymisation.js"></script>
+<script src="/classeur.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
 <link rel="stylesheet" href="/petit-ecran.css">
@@ -111,10 +112,11 @@
     </form>
     <p id="reconnaissance" style="margin:6px 0"></p>
     <p id="aideMapping"style="color:var(--doux, #667);max-width:900px;margin:6px 0"></p>
-    <p style="margin:6px 0">Votre ERP n'est pas dans la liste ? Remplissez les modèles koob depuis Excel :
+    <p style="margin:6px 0">Votre ERP n'est pas dans la liste ? Remplissez le <a href="#" id="modeleExcel">modèle Excel koob</a>
+      (articles et consommations mensuelles, à déposer dans <a href="/import.html">Importer</a>), ou les modèles CSV
       <a href="/modeles/koob-articles.csv" download>articles.csv</a> ·
       <a href="/modeles/koob-mouvements.csv" download>mouvements.csv</a>
-      (mapping « Modèle koob »), ou créez votre propre mapping ci-dessous.</p>
+      (mapping « Modèle koob »), ou créez votre propre mapping ci-dessous. Les fichiers Excel (.xlsx) sont acceptés partout sur cette page.</p>
     <p id="bilan"></p>
   </section>
 
@@ -331,7 +333,13 @@ const joli = s => s.toLowerCase().replaceAll("_", " ");
 let modele, mappings = [], courant = null, nouveau = false;
 const entetes = { ARTICLES: [], MOUVEMENTS: [] }, distincts = { ARTICLES: {}, MOUVEMENTS: {} };
 
+/** Nature des fichiers envoyés à une route, pour choisir la feuille d'un classeur Excel. */
+const NATURE_ROUTE = { "/api/receptions": "RECEPTIONS", "/api/commandes-ouvertes": "COMMANDES_OUVERTES" };
 async function appel(url, options) {
+  if (options?.body instanceof FormData && window.koobClasseur) {
+    // Un classeur Excel est lu dans le navigateur et part en CSV, comme une extraction.
+    options = { ...options, body: await window.koobClasseur.formulaireEnCsv(options.body, NATURE_ROUTE[url.replace(/\/apercu$/, "")]) };
+  }
   const r = await fetch(url, options);
   if (r.status === 204) return null;
   const corps = await r.json();
@@ -353,6 +361,7 @@ function afficherBilan(b) {
   rafraichirEtat(); interroger();
 }
 const erreurBilan = e => { $("bilan").className = "erreur"; $("bilan").textContent = e.message; };
+$("modeleExcel").onclick = ev => { ev.preventDefault(); window.koobClasseur.telechargerModele(); };
 $("reinitialiser").onclick = () => window.koobDemo?.reinitialiser();
 $("choixSecteur").innerHTML = window.koobDemo?.choixSecteur() ?? "";
 $("exemple").onclick = () => appel(window.koobDemo?.urlExemple() ?? "/api/imports/exemple", { method: "POST" }).then(afficherBilan).catch(erreurBilan);
@@ -366,8 +375,9 @@ $("import").onsubmit = ev => {
 /* Reconnaissance du format : les en-têtes des fichiers choisis sont comparés aux colonnes de chaque mapping. */
 const normaliserEntete = s => s.replace(/^﻿/, "").replace(/^["']|["']$/g, "").trim()
   .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-async function entetesDe(fichier) {
+async function entetesDe(fichier, nature) {
   if (!fichier) return [];
+  try { fichier = await window.koobClasseur.enCsv(fichier, nature); } catch (_) { return []; }
   const octets = await fichier.slice(0, 65536).arrayBuffer();
   let debut;
   try { debut = new TextDecoder("utf-8", { fatal: true }).decode(octets, { stream: true }); }
@@ -379,7 +389,7 @@ async function entetesDe(fichier) {
 }
 async function reconnaitreFormat() {
   const form = $("import");
-  const [ea, em] = await Promise.all([entetesDe(form.articles.files[0]), entetesDe(form.mouvements.files[0])]);
+  const [ea, em] = await Promise.all([entetesDe(form.articles.files[0], "ARTICLES"), entetesDe(form.mouvements.files[0], "MOUVEMENTS")]);
   if (!ea.length && !em.length) return;
   const score = m => {
     let trouves = 0, total = 0;

@@ -961,6 +961,54 @@ test("l'exemple se recharge dans le vocabulaire d'un secteur, avec les mêmes ch
   }
 });
 
+test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/import.html", { waitUntil: "networkidle" });
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#telechargerModele")]);
+    assert.equal(telechargement.suggestedFilename(), "modele-koob.xlsx");
+    const vierge = await C.lire(readFileSync(await telechargement.path()));
+    assert.deepEqual(vierge.feuilles.map(f => f.nom), ["Lisez-moi", "Articles", "Consommations", "Réceptions"]);
+
+    // Trois articles, douze mois de consommations ; le site laissé vide prend le site par défaut.
+    const conso = [[40, 35, 50, 45, 38, 42, 47, 51, 39, 44, 48, 41], [5, 0, 0, 12, 0, 3, 0, 0, 8, 0, 0, 2], [200, 210, 190, 205, 220, 198, 202, 215, 207, 199, 211, 204]];
+    const rempli = C.modele(new Date(), {
+      articles: [["XL-001", "", "Roulement 6204", "PC", "Roulements", 3.2, 450, 14], ["XL-002", "", "Joint torique", "PC", "Joints", 0.4, 900, 30],
+        ["XL-003", "", "Vis M8", "PC", "Visserie", 0.05, 600, 7]],
+      consommations: conso.map((q, i) => [`XL-00${i + 1}`, "", ...q]),
+    });
+    const octets = Buffer.from(await rempli.arrayBuffer());
+    await onglet.setInputFiles("#depotModele input", { name: "stock.xlsx", mimeType: "application/octet-stream", buffer: octets });
+    await onglet.waitForFunction(() => document.querySelector("#depotModele")?.classList.contains("pret")
+      || document.querySelector("#depotModele .erreur"));
+    assert.match(await onglet.textContent("#depotModele [data-aide]"), /stock\.xlsx importé · 12 mois de consommations · sans réceptions/);
+    const nbMouvements = 2 * conso.flat().filter(q => q).length;
+    assert.match(await onglet.textContent("#resultatModele .bilan"), new RegExp(`Articles importés\\s*3\\s*Mouvements importés\\s*${nbMouvements}\\s*Lignes rejetées\\s*0`));
+    await onglet.locator("#resultatModele .qualite").waitFor();
+    const analyse = await (await fetch(BASE + "/api/analyse")).json();
+    assert.deepEqual(analyse.articles.map(a => a.code).sort(), ["XL-001", "XL-002", "XL-003"]);
+    assert.ok(analyse.articles.every(a => a.site === "PRINCIPAL"));
+
+    // L'assistant accepte aussi un classeur : chaque dépôt lit la feuille de sa nature.
+    await onglet.setInputFiles("#depotARTICLES input", { name: "stock.xlsx", mimeType: "application/octet-stream", buffer: octets });
+    await onglet.setInputFiles("#depotMOUVEMENTS input", { name: "stock.xlsx", mimeType: "application/octet-stream", buffer: octets });
+    await onglet.waitForFunction(() => !document.querySelector("#vers2").disabled);
+    assert.match(await onglet.textContent("#depotARTICLES [data-aide]"), /3 lignes · 10 colonnes/);
+    assert.match(await onglet.textContent("#depotMOUVEMENTS [data-aide]"), new RegExp(`${nbMouvements} lignes · 6 colonnes`));
+    assert.match(await onglet.textContent("#reconnu"), /Format reconnu : Modèle koob/);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await fetch(BASE + "/api/imports/exemple", { method: "POST" });
+    await contexte.close();
+  }
+});
+
 test("la proposition chiffre l'accompagnement et son retour sur investissement sur deux pages A4", async () => {
   const contexte = await navigateur.newContext();
   const onglet = await contexte.newPage();
