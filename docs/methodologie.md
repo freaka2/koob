@@ -67,6 +67,28 @@ retirés : saisissez-les comme fermetures. Le même calendrier compte les jours 
 projections (plan d'approvisionnement, rééchelonnement des commandes ouvertes).
 Les grandeurs annuelles sont ramenées à **250 jours ouvrés**.
 
+### Modèle Excel : consommations mensuelles
+
+Sans extraction de l'ERP, le **modèle Excel** de koob (page Importer) se remplit avec une feuille *Articles* et une
+feuille *Consommations* : une ligne par article, une colonne par mois. Le classeur est lu dans le navigateur et
+converti en mouvements au format du modèle koob avant l'envoi :
+
+```
+pour chaque article et chaque mois m saisi :
+  consommation = − quantité(m), datée du 1er du mois (du dernier jour pour le dernier mois saisi)
+  réception    = quantité reçue(m) si la feuille Réceptions est remplie, sinon quantité(m), le même jour
+```
+
+- La date du dernier mois est son dernier jour pour que la période analysée couvre **tous** les mois saisis.
+- **Sans feuille Réceptions, le stock est supposé stable** : chaque mois, l'article reçoit ce qu'il consomme, et le
+  stock reconstitué reste au niveau du *Stock actuel* toute la période. La situation actuelle vaut donc le stock du
+  jour ; le délai et sa variabilité viennent de la colonne *Délai (jours)*, faute de réceptions datées.
+- Un site laissé vide prend la valeur `PRINCIPAL`. Une cellule vide vaut « rien ce mois-là ». Une valeur qui n'est
+  pas un nombre est refusée, avec la feuille, la ligne et le mois.
+- La demande n'est connue qu'au mois : garder la **maille mensuelle** (la maille hebdomadaire verrait une seule
+  semaine chargée par mois). La simulation (§4) rejoue une sortie par mois : son taux de service est à lire comme un
+  ordre de grandeur.
+
 ---
 
 ## 2. Segmentation ABC / XYZ

@@ -74,6 +74,9 @@ tr.manquant td.champ b { color: var(--perte); }
 .bilan div { background: var(--fond); border-radius: 10px; padding: 12px 14px; }
 .bilan b { display: block; font-size: 24px; }
 .cache { display: none !important; }
+.excel { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; margin-top: 14px; }
+.excel .depot { padding: 16px; }
+@media (max-width: 900px) { .excel { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .depots, .colonnes, .grille, .bilan { grid-template-columns: 1fr; } }
 .qualite { margin: 14px 0 0; padding: 12px 14px; border-radius: 10px; border-left: 4px solid var(--qualite); background: var(--fond); }
 .qualite > b { color: var(--qualite); }
@@ -81,6 +84,7 @@ tr.manquant td.champ b { color: var(--perte); }
 .qualite.FIABLE { --qualite: var(--gain, #0c8a5f); } .qualite.A_VERIFIER { --qualite: var(--alerte, #b7791f); } .qualite.INSUFFISANT { --qualite: var(--perte, #d9480f); }
 </style>
 <script src="/anonymisation.js"></script>
+<script src="/classeur.js"></script>
 <script src="/espace.js"></script>
 <script src="/parcours.js"></script>
 <link rel="stylesheet" href="/petit-ecran.css">
@@ -102,20 +106,36 @@ tr.manquant td.champ b { color: var(--perte); }
     <div data-e="4"><b>Étape 4</b>Enregistrer et importer</div>
   </div>
 
+  <!-- Sans extraction : le modèle Excel -->
+  <section class="carte" id="excel">
+    <h2>Pas d'extraction ERP ? Partez du modèle Excel</h2>
+    <p class="aide">Une feuille d'articles et une feuille de consommations par mois, à remplir à la main ou par copier-coller depuis vos
+      tableaux. Le classeur est lu dans votre navigateur et importé tel quel, sans réglage.</p>
+    <div class="excel">
+      <button id="telechargerModele">⬇ Télécharger le modèle Excel</button>
+      <label class="depot" id="depotModele">
+        <div class="titre">📗 Déposer le modèle rempli</div>
+        <div class="aide" data-aide>Classeur .xlsx : feuilles Articles, Consommations et, si vous l'avez, Réceptions.</div>
+        <input type="file" accept=".xlsx">
+      </label>
+    </div>
+    <div id="resultatModele"></div>
+  </section>
+
   <!-- Étape 1 -->
   <section class="carte" id="e1">
     <h2>Vos deux extractions</h2>
-    <p class="aide">CSV, TXT ou liste SAP, séparateur quelconque, UTF-8 ou Windows. Une ligne d'en-têtes en haut du fichier.</p>
+    <p class="aide">CSV, TXT, liste SAP ou classeur Excel (.xlsx), séparateur quelconque, UTF-8 ou Windows. Une ligne d'en-têtes en haut du fichier.</p>
     <div class="depots" style="margin-top:14px">
       <label class="depot" id="depotARTICLES">
         <div class="icone">📦</div><div class="titre">Fichier des articles</div>
         <div class="aide" data-aide>Une ligne par article (et par site) : code, prix, stock, délai…</div>
-        <input type="file" accept=".csv,.txt,.tsv" data-nature="ARTICLES">
+        <input type="file" accept=".csv,.txt,.tsv,.xlsx" data-nature="ARTICLES">
       </label>
       <label class="depot" id="depotMOUVEMENTS">
         <div class="icone">🔁</div><div class="titre">Fichier des mouvements de stock</div>
         <div class="aide" data-aide>Une ligne par mouvement : article, date, type, quantité. 12 mois idéalement.</div>
-        <input type="file" accept=".csv,.txt,.tsv" data-nature="MOUVEMENTS">
+        <input type="file" accept=".csv,.txt,.tsv,.xlsx" data-nature="MOUVEMENTS">
       </label>
     </div>
     <div class="reconnu cache" id="reconnu"></div>
@@ -215,8 +235,12 @@ async function api(url, options) {
   return r.status === 204 ? null : r.json();
 }
 
+/** Message d'erreur, une ligne par erreur (chacune se traduit seule). */
+const erreurHtml = e => e.message.split("\n").map(l => `<span class="erreur" style="display:block">${esc(l)}</span>`).join("");
+
 function aller(n) {
   for (let i = 1; i <= 4; i++) $("e" + i).classList.toggle("cache", i !== n);
+  $("excel").classList.toggle("cache", n !== 1);
   document.querySelectorAll("#etapes div").forEach(d => {
     const e = +d.dataset.e;
     d.classList.toggle("active", e === n);
@@ -239,6 +263,8 @@ async function charger(nature, fichier) {
   const zone = $("depot" + nature);
   zone.querySelector("[data-aide]").textContent = "Lecture de " + fichier.name + "…";
   try {
+    // Un classeur Excel est converti en CSV dans le navigateur : l'assistant voit alors ses colonnes comme une extraction.
+    fichier = await koobClasseur.enCsv(fichier, nature);
     const donnees = new FormData();
     donnees.append("nature", nature);
     donnees.append("fichier", fichier);
@@ -251,7 +277,7 @@ async function charger(nature, fichier) {
     $("m1").textContent = "";
   } catch (e) {
     zone.classList.remove("pret");
-    zone.querySelector("[data-aide]").innerHTML = `<span class="erreur">${esc(e.message)}</span>`;
+    zone.querySelector("[data-aide]").innerHTML = erreurHtml(e);
   }
   const prets = NATURES.every(n => etat.apercus[n]);
   $("vers2").disabled = !prets;
@@ -534,21 +560,7 @@ $("importer").onclick = async () => {
     donnees.append("articles", etat.fichiers.ARTICLES);
     donnees.append("mouvements", etat.fichiers.MOUVEMENTS);
     const bilan = await api("/api/imports", { method: "POST", body: donnees });
-    const total = bilan.nbArticles + bilan.nbMouvements + bilan.nbRejets;
-    $("resultat").innerHTML = `
-      <div class="bilan">
-        <div><span class="aide">Articles importés</span><b>${bilan.nbArticles.toLocaleString("fr-FR")}</b></div>
-        <div><span class="aide">Mouvements importés</span><b>${bilan.nbMouvements.toLocaleString("fr-FR")}</b></div>
-        <div><span class="aide">Lignes rejetées</span><b class="${bilan.nbRejets ? "erreur" : ""}">${bilan.nbRejets.toLocaleString("fr-FR")}</b>
-          <span class="aide">${total ? (100 * bilan.nbRejets / total).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %" : ""}</span></div>
-      </div>
-      ${bilan.rejets.length ? `<details ${bilan.nbRejets > bilan.nbMouvements / 10 ? "open" : ""}><summary>Voir les rejets</summary><table>
-        <thead><tr><th>Fichier</th><th>Ligne</th><th>Motif</th></tr></thead><tbody>
-        ${bilan.rejets.slice(0, 20).map(r => `<tr><td>${esc(r.fichier)}</td><td>${r.ligne}</td><td>${esc(r.motif)}</td></tr>`).join("")}
-        </tbody></table><p class="aide">Beaucoup de rejets ? Revenez à l'étape 3 (format des dates, séparateur décimal) puis réimportez.</p></details>` : ""}
-      <div id="qualiteImport" class="qualite-import"></div>
-      <p style="margin-top:14px"><a href="/"><b>Voir l'analyse ABC/XYZ →</b></a></p>`;
-    noteQualite();
+    afficherBilan($("resultat"), bilan, true);
     bouton.textContent = "Réimporter";
     etat.mappings = await api("/api/mappings");
   } catch (e) {
@@ -559,15 +571,69 @@ $("importer").onclick = async () => {
   }
 };
 
+/** Bilan d'un import : nombres, rejets, puis note de qualité. */
+function afficherBilan(cible, bilan, conseilEtape3) {
+    const total = bilan.nbArticles + bilan.nbMouvements + bilan.nbRejets;
+    cible.innerHTML = `
+      <div class="bilan">
+        <div><span class="aide">Articles importés</span><b>${bilan.nbArticles.toLocaleString("fr-FR")}</b></div>
+        <div><span class="aide">Mouvements importés</span><b>${bilan.nbMouvements.toLocaleString("fr-FR")}</b></div>
+        <div><span class="aide">Lignes rejetées</span><b class="${bilan.nbRejets ? "erreur" : ""}">${bilan.nbRejets.toLocaleString("fr-FR")}</b>
+          <span class="aide">${total ? (100 * bilan.nbRejets / total).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " %" : ""}</span></div>
+      </div>
+      ${bilan.rejets.length ? `<details ${bilan.nbRejets > bilan.nbMouvements / 10 ? "open" : ""}><summary>Voir les rejets</summary><table>
+        <thead><tr><th>Fichier</th><th>Ligne</th><th>Motif</th></tr></thead><tbody>
+        ${bilan.rejets.slice(0, 20).map(r => `<tr><td>${esc(r.fichier)}</td><td>${r.ligne}</td><td>${esc(r.motif)}</td></tr>`).join("")}
+        </tbody></table>${conseilEtape3 ? `<p class="aide">Beaucoup de rejets ? Revenez à l'étape 3 (format des dates, séparateur décimal) puis réimportez.</p>` : ""}</details>` : ""}
+      <div class="qualite-import"></div>
+      <p style="margin-top:14px"><a href="/"><b>Voir l'analyse ABC/XYZ →</b></a></p>`;
+    noteQualite(cible.querySelector(".qualite-import"));
+}
+
+/* ---------- Modèle Excel : télécharger, remplir, déposer ---------- */
+
+$("telechargerModele").onclick = () => koobClasseur.telechargerModele();
+{
+  const zone = $("depotModele"), entree = zone.querySelector("input");
+  entree.onchange = () => entree.files[0] && importerModele(entree.files[0]);
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("survol"); };
+  zone.ondragleave = () => zone.classList.remove("survol");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("survol"); if (e.dataTransfer.files[0]) importerModele(e.dataTransfer.files[0]); };
+}
+
+async function importerModele(fichier) {
+  const zone = $("depotModele"), aide = zone.querySelector("[data-aide]");
+  zone.classList.remove("pret");
+  $("resultatModele").innerHTML = "";
+  aide.textContent = "Lecture de " + fichier.name + "…";
+  try {
+    const prepare = await koobClasseur.preparerModele(fichier);
+    aide.textContent = "Import en cours…";
+    const donnees = new FormData();
+    donnees.append("mapping", "koob-standard");
+    donnees.append("articles", prepare.articles);
+    donnees.append("mouvements", prepare.mouvements);
+    const bilan = await api("/api/imports", { method: "POST", body: donnees });
+    zone.classList.add("pret");
+    const r = prepare.resume;
+    aide.innerHTML = `<b>${esc(fichier.name)}</b> importé`
+      + (r.nbMois ? ` · <span>${Number(r.nbMois)}</span> mois de consommations` : "")
+      + (r.source === "Consommations" && !r.receptionsSaisies ? ` · <span>sans réceptions : stock supposé stable</span>` : "");
+    afficherBilan($("resultatModele"), bilan, false);
+  } catch (e) {
+    aide.innerHTML = erreurHtml(e);
+  }
+}
+
 /* ---------- Note de qualité, juste après l'import ---------- */
 
 const NIVEAUX_QUALITE = { FIABLE: "Données fiables", A_VERIFIER: "Données à vérifier", INSUFFISANT: "Données insuffisantes" };
-async function noteQualite() {
+async function noteQualite(cible) {
   try {
     const q = await api("/api/qualite");
     if (q.niveau === "VIDE") return;
     const graves = q.controles.filter(c => c.gravite !== "INFORMATION").slice(0, 3);
-    $("qualiteImport").innerHTML = `<div class="qualite ${q.niveau}">
+    cible.innerHTML = `<div class="qualite ${q.niveau}">
       <b>${NIVEAUX_QUALITE[q.niveau]} · ${q.score} %</b> des articles sans anomalie qui fausse leurs chiffres.
       ${graves.length ? `<ul>${graves.map(c => `<li>${esc(c.titre)}${c.global ? "" : ` : ${c.nbArticles.toLocaleString("fr-FR")} article(s)`}</li>`).join("")}</ul>` : ""}
       <a href="/qualite.html">Voir la note de qualité et la liste à corriger →</a></div>`;

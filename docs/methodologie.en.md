@@ -64,6 +64,27 @@ shutdowns. The same calendar counts the stock availability days and dates the pr
 rescheduling of open orders).
 Annual values are based on **250 working days**.
 
+### Excel template: monthly consumption {#modele-excel-consommations-mensuelles}
+
+Without an ERP extract, koob's **Excel template** (Import page) is filled with an *Articles* sheet and a
+*Consommations* sheet: one row per item, one column per month. The workbook is read in the browser and turned into
+movements in the koob template format before it is sent:
+
+```
+for each item and each month m entered:
+  consumption = − quantity(m), dated the 1st of the month (the last day for the last month entered)
+  receipt     = quantity received(m) if the Réceptions sheet is filled, otherwise quantity(m), on the same day
+```
+
+- The last month is dated its last day so that the analysed period covers **all** the months entered.
+- **Without a Réceptions sheet, stock is assumed stable**: each month the item receives what it consumes, and the
+  rebuilt stock stays at the *Stock actuel* level over the whole period. The current situation is therefore today's
+  stock; the lead time and its variability come from the *Délai (jours)* column, as there are no dated receipts.
+- A blank site becomes `PRINCIPAL`. A blank cell means “nothing that month”. A value that is not a number is
+  rejected, with the sheet, row and month.
+- Demand is only known by month: keep the **monthly bucket** (a weekly bucket would see a single busy week per
+  month). The simulation (§4) replays one issue per month: read its service level as an order of magnitude.
+
 ---
 
 ## 2. ABC / XYZ segmentation {#2-segmentation-abc-xyz}
