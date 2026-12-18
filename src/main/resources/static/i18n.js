@@ -115,7 +115,10 @@
     document.documentElement.style.visibility = "";
   }
 
-  window.koobI18n = { langue, changer, t: s => (langue === "en" && traduire(s)) || s, original };
+  // pret : résolue quand t() connaît le dictionnaire (tout de suite en français), pour les pages qui traduisent avant d'écrire.
+  let signalerPret = () => {};
+  const pretPourT = langue === "en" ? new Promise(r => { signalerPret = r; }) : Promise.resolve();
+  window.koobI18n = { langue, changer, t: s => (langue === "en" && traduire(s)) || s, original, pret: pretPourT };
   if (langue !== "en") return;
 
   document.documentElement.lang = "en";
@@ -132,6 +135,6 @@
       .map(c => [new RegExp("^" + c.split("{*}").map(echapper).join("(.+?)") + "$"), d[c]]);
   });
   const dom = new Promise(r => document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r) : r());
-  Promise.all([pret, dom]).then(installer);
+  Promise.all([pret, dom]).then(installer).finally(signalerPret);
   setTimeout(() => { document.documentElement.style.visibility = ""; }, 3000);   // filet : jamais de page invisible
 })();

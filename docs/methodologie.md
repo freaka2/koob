@@ -757,6 +757,36 @@ faite, proposition remise, puis signé ou perdu. Chaque changement d'étape est 
 - **Préremplissage** : entreprise et contact de la proposition, du pré-diagnostic ou de l'estimation de ce navigateur ;
   montant = Σ (jours × tarif journalier + forfait mensuel × mois) des prestations retenues dans la proposition.
 
+### Compte rendu de démonstration
+
+Le compte rendu se remplit à la sortie de la démonstration. Il devient un e-mail de suite, en texte brut :
+
+- **Chiffres clés**, au choix, tirés de l'analyse des données chargées : valeur du stock, surstock (et nombre
+  d'articles), stock dormant (et nombre d'articles), trésorerie libérable, gain annuel estimé, taux de service
+  observé, articles en rupture sur la période. Par défaut : valeur du stock, surstock, trésorerie, service.
+- **Rubriques** : ce qui a fait réagir, priorités, questions et réponses (une idée par ligne, les puces saisies sont
+  retirées), prochaine étape et sa date ; une rubrique vide n'apparaît pas.
+- L'e-mail est copié ou ouvert dans la messagerie de l'utilisateur, sans destinataire : rien ne part seul.
+- **Prospect** : l'étape passe à « démonstration faite » si elle était avant (jamais en arrière, jamais pour un
+  prospect signé ou perdu) ; la suite devient la prochaine action, sa date la relance ; les notes reçoivent la date,
+  les participants et les trois premières réactions.
+
+### Lettre de mission
+
+La lettre reprend les prestations cochées de la proposition, au tarif journalier de celle-ci :
+
+- **Montant d'une prestation** = jours × tarif journalier + forfait mensuel × mois (mois entiers) ; total HT = somme ;
+  TVA = total HT × taux (20 % par défaut) ; TTC = HT + TVA. Montants arrondis au centime.
+- **Échéancier HT** : acompte à la signature = part des journées (30 % par défaut) × total des journées ; solde des
+  journées = total des journées − acompte ; mensualité du mois *m* = somme des forfaits dont la durée est d'au moins
+  *m* mois. La somme des échéances vaut le total HT ; une échéance nulle n'apparaît pas.
+- **Durée** = le plus long des forfaits, en mois, ou le délai de réalisation des journées (3 mois par défaut) s'il
+  est plus long. **Date de fin** = la veille du même jour, autant de mois après le début (début le 15 janvier,
+  six mois : fin le 14 juillet) ; si ce jour n'existe pas dans le mois d'arrivée, le dernier jour du mois (31 janvier
+  plus un mois : 28 ou 29 février). Sans date de début, la lettre indique la durée à compter de la signature.
+- Les clauses proposées (contexte, engagements des deux parties, données et confidentialité, résiliation) se
+  modifient ; une clause vidée est retirée et les articles sont renumérotés. C'est un modèle, à faire relire.
+
 ---
 
 ## 8. Hypothèses et limites connues

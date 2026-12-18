@@ -166,7 +166,7 @@ function ouvrir(id) {
   enEdition = id ? prospects.find(p => p.id === id) : null;
   const p = enEdition ?? { entreprise: "", contact: "", secteur: "", source: "", etape: "CONTACT", montant: null, prochaineAction: "", relance: null, notes: "" };
   $("fiche").innerHTML = `<section class="fiche"><h2>${enEdition ? `<span data-sans-traduction>${esc(p.entreprise)}</span>` : "Nouveau prospect"}</h2>
-    <div class="grille">
+    <div class="grille form">
       <label class="large">Entreprise<input id="fEntreprise" maxlength="120" value="${esc(p.entreprise)}"></label>
       <label>Contact<input id="fContact" maxlength="120" value="${esc(p.contact)}"></label>
       <label>Étape<select id="fEtape">${ORDRE.map(e => `<option value="${e}" ${e === p.etape ? "selected" : ""}>${P.ETAPES[e].libelle}</option>`).join("")}</select></label>
@@ -181,6 +181,7 @@ function ouvrir(id) {
       <button id="fEnregistrer" class="primaire">Enregistrer</button>
       <button id="fAnnuler">Annuler</button>
       ${enEdition ? "" : `<button id="fKoob" title="${esc(t("Entreprise, contact et montant tirés de l'estimation, du pré-diagnostic et de la proposition de ce navigateur"))}">Reprendre l'estimation et la proposition en cours</button>`}
+      ${enEdition && !P.CLOSES.includes(enEdition.etape) ? `<a class="bouton" id="fDemo" href="/demo.html?prospect=${encodeURIComponent(enEdition.id)}">Compte rendu de démonstration</a>` : ""}
       ${enEdition ? `<button id="fSupprimer" class="danger">Supprimer</button>` : ""}
       ${enEdition?.historique.length ? `<span class="doux"><span>Historique :</span> <span data-sans-traduction>${enEdition.historique.map(h => `${t(P.ETAPES[h.etape].libelle)} ${dateFr(h.le)}`).map(esc).join(" → ")}</span></span>` : ""}
     </div></section>`;
