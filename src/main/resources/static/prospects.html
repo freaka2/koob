@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Prospects</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input, select, textarea, button { font: inherit; color: var(--texte); }
+button, .bouton { cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; display: inline-block; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.danger { color: var(--perte); }
+button.petit { padding: 1px 7px; font-size: 12px; }
+main { max-width: 1400px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+.chapeau { color: var(--doux); margin: 0 0 16px; max-width: 860px; }
+.tuiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tuile, .carte { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(16,24,40,.06); min-width: 0; }
+.tuile .l { color: var(--doux); font-size: 12.5px; font-weight: 600; }
+.tuile .v { font-size: 24px; font-weight: 800; }
+.tuile .d { color: var(--doux); font-size: 12px; }
+.tuile.rouge .v { color: var(--perte); } .tuile.vert .v { color: var(--gain); }
+.carte { margin-bottom: 16px; }
+.relances { margin: 0; padding-left: 18px; }
+.relances li { margin: 3px 0; }
+.retard { color: var(--perte); font-weight: 600; }
+.doux, .vide { color: var(--doux); }
+.tableau { display: grid; grid-template-columns: repeat(7, minmax(180px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.colonne { background: #e6e9ee; border-radius: 12px; padding: 8px; min-width: 0; }
+.colonne h3 { font-size: 12.5px; margin: 2px 4px 8px; display: flex; flex-direction: column; }
+.colonne h3 .n { color: var(--doux); font-weight: 600; font-size: 12px; }
+.prospect { background: #fff; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; box-shadow: 0 1px 4px rgba(16,24,40,.08); }
+.prospect .nom { font-weight: 700; cursor: pointer; background: none; border: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.prospect .nom:hover { color: var(--accent); }
+.prospect .montant { font-weight: 700; color: var(--accent); }
+.prospect .action { font-size: 12.5px; color: var(--doux); overflow-wrap: anywhere; }
+.prospect .bas { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; }
+.fiche { background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 4px 24px rgba(16,24,40,.1); margin-bottom: 16px; border: 2px solid var(--accent); }
+.fiche .grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.fiche label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); min-width: 0; }
+.fiche label.large { grid-column: span 2; }
+.fiche label.entier { grid-column: 1 / -1; }
+.fiche input, .fiche select, .fiche textarea { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; width: 100%; min-width: 0; }
+.fiche textarea { min-height: 70px; resize: vertical; }
+.fiche .boutons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.erreur { color: var(--perte); }
+@media (max-width: 900px) {
+  .outils { position: static; padding: 10px 12px; }
+  main { padding: 14px 12px 30px; }
+  .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tableau { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .fiche .grille { grid-template-columns: minmax(0, 1fr); }
+  .fiche label.large { grid-column: auto; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <button id="nouveau" class="primaire">Nouveau prospect</button>
+  <div class="droite">
+    <button id="exporter">Exporter en Excel</button>
+    <a class="bouton" href="/estimation.html">Estimation</a>
+    <a class="bouton" href="/proposition.html">Proposition</a>
+    <a class="bouton" href="/portefeuille.html">Portefeuille</a>
+    <a class="bouton" href="/methode.html#prospects">Méthode</a>
+  </div>
+</div>
+<main>
+  <h1>Prospects</h1>
+  <p class="chapeau">De la première prise de contact à la signature : où en est chaque entreprise, ce qu'il faut relancer et ce
+    que vaut le portefeuille d'affaires. Les prospects restent dans ce navigateur.</p>
+  <div id="fiche"></div>
+  <p class="erreur" id="erreur"></p>
+  <div id="contenu"></div>
+</main>
+
+<script src="/classeur.js"></script>
+<script src="/prospects.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const P = window.koobProspects;
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function euros(v) {
+  if (v == null) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e6) return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+const lireLocal = cle => { try { return JSON.parse(localStorage.getItem(cle)); } catch (_) { return null; } };
+const ORDRE = Object.keys(P.ETAPES);
+
+let prospects = P.charger(), enEdition = null;
+
+function afficher() {
+  const j = aujourdhui(), s = P.synthese(prospects), r = P.relances(prospects, j);
+  $("contenu").innerHTML = `<div class="tuiles">
+      <div class="tuile"><div class="l">En cours</div><div class="v">${fmt0.format(s.nbEnCours)}</div><div class="d"><span>sur</span> <span>${fmt0.format(prospects.length)}</span> <span>prospects</span></div></div>
+      <div class="tuile"><div class="l">Montant en jeu</div><div class="v" data-sans-traduction>${euros(s.montantEnJeu)}</div><div class="d">propositions et estimations en cours</div></div>
+      <div class="tuile"><div class="l">Montant pondéré</div><div class="v" data-sans-traduction>${euros(s.montantPondere)}</div><div class="d">selon l'étape de chaque prospect</div></div>
+      <div class="tuile vert"><div class="l">Signé</div><div class="v" data-sans-traduction>${euros(s.montantSigne)}</div><div class="d">${s.parEtape.SIGNE > 1 ? `<span>${fmt0.format(s.parEtape.SIGNE)}</span> <span>clients signés</span>` : s.parEtape.SIGNE ? `<span>un client signé</span>` : `<span>aucun client signé</span>`}</div></div>
+      <div class="tuile"><div class="l">Taux de transformation</div><div class="v" data-sans-traduction>${s.tauxTransformation == null ? "—" : pct.format(s.tauxTransformation)}</div>
+        <div class="d">${s.delaiSignature == null ? `<span>signés / (signés + perdus)</span>` : `<span>signature en</span> <span>${fmt0.format(s.delaiSignature)}</span> <span>jours en moyenne</span>`}</div></div>
+    </div>
+    <div class="carte"><h2>À relancer</h2>${r.length ? `<ul class="relances">${r.map(([p, n, motif]) => `<li data-relance="${esc(p.id)}">
+      <b data-sans-traduction>${esc(p.entreprise)}</b> · <span>${P.ETAPES[p.etape].libelle}</span> · ${motif === "RELANCE"
+        ? `<span class="${n > 0 ? "retard" : ""}"><span>relance prévue le</span> <span>${dateFr(p.relance)}</span></span>`
+        : `<span class="retard"><span>sans nouvelles depuis</span> <span>${fmt0.format(n + P.JOURS_SANS_NOUVELLES)}</span> <span>jours</span></span>`}
+      ${p.prochaineAction ? ` · <span data-sans-traduction>${esc(p.prochaineAction)}</span>` : ""}</li>`).join("")}</ul>`
+      : `<p class="vide">Aucune relance en retard.</p>`}</div>
+    ${prospects.length ? `<div class="tableau">${ORDRE.map(colonne).join("")}</div>`
+      : `<div class="carte vide">Aucun prospect pour l'instant. Cliquez « Nouveau prospect » : l'estimation, le pré-diagnostic et la proposition en
+        cours dans ce navigateur peuvent le préremplir.</div>`}`;
+  document.querySelectorAll("[data-ouvrir]").forEach(b => b.onclick = () => ouvrir(b.dataset.ouvrir));
+  document.querySelectorAll("[data-deplacer]").forEach(b => b.onclick = () => {
+    const p = prospects.find(x => x.id === b.dataset.deplacer);
+    const etape = ORDRE[ORDRE.indexOf(p.etape) + Number(b.dataset.sens)];
+    if (etape) remplacer(P.modifier(p, { etape }, aujourdhui()));
+  });
+}
+
+function colonne(e) {
+  const liste = prospects.filter(p => p.etape === e).sort((a, b) => (a.relance ?? "9999").localeCompare(b.relance ?? "9999") || a.entreprise.localeCompare(b.entreprise));
+  const somme = liste.reduce((s, p) => s + (p.montant ?? 0), 0);
+  return `<div class="colonne" data-etape="${e}"><h3><span>${P.ETAPES[e].libelle}</span><span class="n" data-sans-traduction>${liste.length}${somme ? " · " + euros(somme) : ""}</span></h3>
+    ${liste.map(p => `<div class="prospect" data-prospect="${esc(p.id)}">
+      <button class="nom" data-ouvrir="${esc(p.id)}" data-sans-traduction>${esc(p.entreprise)}</button>
+      ${p.montant != null ? `<div class="montant" data-sans-traduction>${euros(p.montant)}</div>` : ""}
+      ${p.prochaineAction ? `<div class="action" data-sans-traduction>${esc(p.prochaineAction)}</div>` : ""}
+      <div class="bas"><span class="${p.relance && p.relance <= aujourdhui() ? "retard" : "doux"}">${p.relance ? dateFr(p.relance) : ""}</span>
+        <span>${ORDRE.indexOf(e) > 0 ? `<button class="petit" data-deplacer="${esc(p.id)}" data-sens="-1" title="Étape précédente">←</button>` : ""}
+        ${ORDRE.indexOf(e) < ORDRE.length - 1 ? `<button class="petit" data-deplacer="${esc(p.id)}" data-sens="1" title="Étape suivante">→</button>` : ""}</span></div>
+    </div>`).join("")}</div>`;
+}
+
+function remplacer(p) {
+  const liste = prospects.some(x => x.id === p.id) ? prospects.map(x => x.id === p.id ? p : x) : [...prospects, p];
+  P.enregistrer(liste);
+  prospects = liste;
+  afficher();
+}
+
+/* ---------- Fiche d'un prospect ---------- */
+function ouvrir(id) {
+  enEdition = id ? prospects.find(p => p.id === id) : null;
+  const p = enEdition ?? { entreprise: "", contact: "", secteur: "", source: "", etape: "CONTACT", montant: null, prochaineAction: "", relance: null, notes: "" };
+  $("fiche").innerHTML = `<section class="fiche"><h2>${enEdition ? `<span data-sans-traduction>${esc(p.entreprise)}</span>` : "Nouveau prospect"}</h2>
+    <div class="grille">
+      <label class="large">Entreprise<input id="fEntreprise" maxlength="120" value="${esc(p.entreprise)}"></label>
+      <label>Contact<input id="fContact" maxlength="120" value="${esc(p.contact)}"></label>
+      <label>Étape<select id="fEtape">${ORDRE.map(e => `<option value="${e}" ${e === p.etape ? "selected" : ""}>${P.ETAPES[e].libelle}</option>`).join("")}</select></label>
+      <label>Secteur<input id="fSecteur" maxlength="80" value="${esc(p.secteur)}"></label>
+      <label>Origine<input id="fSource" maxlength="80" value="${esc(p.source)}" placeholder="${esc(t("recommandation, salon, réseau…"))}"></label>
+      <label>Montant estimé (€ HT)<input id="fMontant" inputmode="numeric" value="${p.montant ?? ""}"></label>
+      <label>Relance le<input id="fRelance" type="date" value="${p.relance ?? ""}"></label>
+      <label class="entier">Prochaine action<input id="fAction" maxlength="200" value="${esc(p.prochaineAction)}" placeholder="${esc(t("ex. : envoyer l'estimation, caler la démonstration"))}"></label>
+      <label class="entier">Notes<textarea id="fNotes" maxlength="2000">${esc(p.notes)}</textarea></label>
+    </div>
+    <div class="boutons">
+      <button id="fEnregistrer" class="primaire">Enregistrer</button>
+      <button id="fAnnuler">Annuler</button>
+      ${enEdition ? "" : `<button id="fKoob" title="${esc(t("Entreprise, contact et montant tirés de l'estimation, du pré-diagnostic et de la proposition de ce navigateur"))}">Reprendre l'estimation et la proposition en cours</button>`}
+      ${enEdition ? `<button id="fSupprimer" class="danger">Supprimer</button>` : ""}
+      ${enEdition?.historique.length ? `<span class="doux"><span>Historique :</span> <span data-sans-traduction>${enEdition.historique.map(h => `${t(P.ETAPES[h.etape].libelle)} ${dateFr(h.le)}`).map(esc).join(" → ")}</span></span>` : ""}
+    </div></section>`;
+  $("fEntreprise").focus();
+  $("fAnnuler").onclick = fermer;
+  $("fEnregistrer").onclick = enregistrer;
+  if ($("fKoob")) $("fKoob").onclick = () => {
+    const s = P.depuisKoob({ estimation: lireLocal("koob.estimation"), prediagnostic: lireLocal("koob.prediagnostic"), proposition: lireLocal("koob.proposition") });
+    if (s.entreprise) $("fEntreprise").value = s.entreprise;
+    if (s.contact) $("fContact").value = s.contact;
+    if (s.montant != null) $("fMontant").value = s.montant;
+    $("fEtape").value = s.etape;
+  };
+  if ($("fSupprimer")) $("fSupprimer").onclick = () => {
+    if (!confirm(t("Supprimer ce prospect ?"))) return;
+    const liste = prospects.filter(x => x.id !== enEdition.id);
+    P.enregistrer(liste); prospects = liste; fermer(); afficher();
+  };
+}
+function fermer() { $("fiche").innerHTML = ""; $("erreur").textContent = ""; enEdition = null; }
+
+function enregistrer() {
+  const brut = $("fMontant").value.trim().replace(/\s/g, "").replace(",", ".");
+  const saisie = { entreprise: $("fEntreprise").value, contact: $("fContact").value, etape: $("fEtape").value, secteur: $("fSecteur").value,
+    source: $("fSource").value, montant: brut === "" ? null : Number(brut), relance: $("fRelance").value || null,
+    prochaineAction: $("fAction").value, notes: $("fNotes").value };
+  try {
+    remplacer(enEdition ? P.modifier(enEdition, saisie, aujourdhui()) : P.nouveau(saisie, { aujourdhui: aujourdhui(), existants: prospects.map(p => p.id) }));
+    fermer();
+  } catch (e) {
+    $("erreur").textContent = e instanceof P.ProspectInvalide ? t(e.message) : t("Le prospect n'a pas pu être enregistré.");
+  }
+}
+
+$("nouveau").onclick = () => ouvrir(null);
+$("exporter").onclick = () => {
+  const lignes = [[t("Entreprise"), t("Contact"), t("Secteur"), t("Origine"), t("Étape"), t("Montant estimé (€ HT)"), t("Prochaine action"), t("Relance le"),
+    t("Créé le"), t("Depuis le"), t("Notes")],
+    ...prospects.map(p => [p.entreprise, p.contact, p.secteur, p.source, t(P.ETAPES[p.etape].libelle), p.montant ?? "", p.prochaineAction,
+      dateFr(p.relance), dateFr(p.creeLe), dateFr(P.depuis(p)), p.notes])];
+  koobClasseur.telecharger(koobClasseur.ecrire([{ nom: t("Prospects"), lignes, largeurs: [30, 22, 20, 18, 20, 14, 40, 12, 12, 12, 60], entete: true }]),
+    `prospects-koob-${aujourdhui()}.xlsx`);
+};
+
+afficher();
+</script>
+</body>
+</html>

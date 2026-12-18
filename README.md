@@ -93,6 +93,9 @@ rien ne quitte le poste.
   attendue, mesuré à chaque import du client, et compte rendu de la revue du mois (faits marquants préremplis depuis
   koob, lecture du consultant, priorités, prochaine revue) sur une page A4 ou en présentation PowerPoint. L'exemple
   pose un accompagnement commencé trois mois avant les données.
+- `/prospects.html` : **prospects** du consultant, du premier contact à la signature : étape de chaque entreprise,
+  prochaine action et relance, montant en jeu et pondéré par l'étape, taux de transformation ; préremplissage depuis
+  l'estimation, le pré-diagnostic et la proposition en cours ; export Excel. Gardés dans le navigateur.
 - `/portefeuille.html` : **portefeuille clients** du consultant : une fiche par accompagnement (ajoutée depuis le suivi,
   ou reçue en JSON d'un client qui tient koob sur son poste), revues à tenir, renouvellements à préparer, données à
   redemander, objectifs en retard, revenu mensuel récurrent ; export Excel. Les fiches restent dans le navigateur et ne
@@ -101,6 +104,10 @@ rien ne quitte le poste.
   prospect : secteur et taille à la place du nom, montants arrondis (ou retirés), écarts avant / après, ce qui a été
   fait, témoignage ; les textes sont relus contre une liste de noms à ne jamais citer. Impression A4, diapositive
   PowerPoint ou texte à copier.
+- `/gemba.html` : **gemba walk**, la tournée terrain préparée par les données : articles en surstock, dormants, en
+  rupture, mal placés et contrôles de classe A, sur un site, dans l'ordre des magasins. Sur place (téléphone ou feuille
+  imprimée), stock constaté et observations ; écarts chiffrés, exactitude des stocks, et chaque constat devient une
+  action du plan en un clic. Export Excel.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -235,6 +242,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
    Le kit Excel et la présentation PowerPoint se laissent au client pour tenir les rituels sans koob ouvert.
+   Le **gemba walk** (`/gemba.html`) emmène l'équipe voir sur le terrain les articles que les données signalent.
 11. **Coacher la résolution de problèmes** (`/a3.html`) : une feuille A3 par problème qui revient, des « 5 pourquoi »
    à la solution généralisée, contre-mesures suivies au plan d'actions.
 12. **Suivre l'accompagnement** (`/suivi.html`) : chaque mois, l'import du client fait avancer la trajectoire face aux
@@ -243,7 +251,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    moins urgent.
 14. **Montrer un cas client** (`/cas-client.html`) : l'avant / après d'un client, anonymisé, pour convaincre le suivant.
 
-Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
+Les **prospects** (`/prospects.html`) gardent la trace de chaque entreprise approchée jusqu'à la signature. Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que

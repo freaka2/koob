@@ -1259,6 +1259,144 @@ test("le cas client anonymisé montre l'avant / après sans le nom du client", a
   }
 });
 
+test("le gemba walk prépare la tournée, chiffre les écarts et fait d'un constat une action du plan", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  let actionId = null;
+  try {
+    await onglet.goto(BASE + "/rituels.html", { waitUntil: "networkidle" });
+    await onglet.click("a[href='/gemba.html']");
+    await onglet.locator(".ligne").first().waitFor();
+    // Tournée préparée sur le premier site, chaque article avec son motif de visite.
+    assert.equal(await onglet.inputValue("#site"), "1000");
+    const nb = await onglet.locator(".ligne").count();
+    assert.ok(nb >= 8 && nb <= 14, `${nb} articles`);
+    assert.equal(await onglet.locator(".ligne .motif.SURSTOCK").count() >= 3, true);
+    assert.equal(await onglet.locator(".ligne .motif.DORMANT").count() >= 1, true);
+    assert.match(await onglet.textContent("#chapeau"), /site 1000 · données au 31\/12\/2025/);
+
+    // Comptage : un stock exact, un écart chiffré.
+    const theorique = async n => Number((await onglet.textContent(`.ligne:nth-child(${n + 1}) .compte b`)).replace(/[^\d,]/g, "").replace(",", "."));
+    const t0 = await theorique(0), t1 = await theorique(1);
+    await onglet.fill('input[data-constate="0"]', String(t0));
+    await onglet.fill('input[data-constate="1"]', String(Math.round(t1 * 0.5)));
+    assert.equal((await onglet.textContent("#ecart0")).trim(), "stock exact");
+    assert.match(await onglet.textContent("#ecart1"), /^écart −[\d\s\u202f,]+ \w+ · −[\d\s\u202f,]+ k?€$/);
+    assert.match(await onglet.textContent("#bilan"), /Articles comptés\s*2 \/ \d+/);
+    assert.match(await onglet.textContent("#bilan"), /Exactitude des stocks\s*50\s%/);
+
+    // Un constat devient une action du plan, rituel gemba.
+    assert.ok(await onglet.isDisabled('button[data-action="1"]'), "pas d'action sans constat");
+    await onglet.fill('textarea[data-observation="1"]', "Moitié du stock introuvable\nVoir avec le magasin");
+    const [reponse] = await Promise.all([onglet.waitForResponse(r => r.url().endsWith("/api/actions") && r.request().method() === "POST"),
+      onglet.click('button[data-action="1"]')]);
+    actionId = (await reponse.json()).id;
+    await onglet.locator("#bas1 .cree").waitFor();
+    const action = (await (await fetch(BASE + "/api/actions")).json()).find(a => a.id === actionId);
+    assert.equal(action.rituel, "GEMBA");
+    assert.match(action.titre, /^\S+ · Moitié du stock introuvable$/);
+    assert.match(action.commentaire, /Écart constaté/);
+
+    // La tournée est gardée au rechargement ; l'export reprend comptages et constats.
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.locator(".ligne").first().waitFor();
+    assert.equal(await onglet.inputValue('input[data-constate="0"]'), String(t0));
+    assert.equal(await onglet.locator("#bas1 .cree").count(), 1);
+    assert.match(await onglet.textContent("#bilan"), /Actions créées\s*1/);
+    const [excel] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    const lignes = (await C.lire(readFileSync(await excel.path()))).feuilles[0].lignes;
+    assert.equal(lignes.length, nb + 1);
+    assert.equal(lignes[2][10], "oui");
+    assert.match(lignes[2][9], /Moitié du stock introuvable/);
+
+    // Une nouvelle tournée repart de zéro, sur l'autre site.
+    await onglet.selectOption("#site", "2000");
+    await onglet.waitForFunction(() => /site 2000/.test(document.querySelector("#chapeau").textContent));
+    assert.match(await onglet.textContent("#bilan"), /Articles comptés\s*0 \//);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    if (actionId) await fetch(BASE + "/api/actions/" + actionId, { method: "DELETE" });
+    await onglet.evaluate(() => localStorage.removeItem("koob.gemba")).catch(() => {});
+    await contexte.close();
+  }
+});
+
+test("les prospects vont du premier contact à la signature, avec relances et montant pondéré", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  try {
+    await onglet.goto(BASE + "/proposition.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => localStorage.setItem("koob.proposition", JSON.stringify({ client: "Fonderie Martin", contact: "Mme Roux", tarif: 900,
+      lignes: [{ inclus: true, jours: 3, forfait: 0, mois: 0 }, { inclus: true, jours: 0, forfait: 600, mois: 6 }, { inclus: false, jours: 9, forfait: 0, mois: 0 }] })));
+    await onglet.click("a[href='/prospects.html']");
+    await onglet.waitForSelector("#nouveau");
+    assert.match(await onglet.textContent("#contenu"), /Aucun prospect pour l'instant/);
+
+    // Repris de la proposition en cours : entreprise, contact, montant, étape.
+    await onglet.click("#nouveau");
+    await onglet.click("#fKoob");
+    assert.equal(await onglet.inputValue("#fEntreprise"), "Fonderie Martin");
+    assert.equal(await onglet.inputValue("#fMontant"), String(3 * 900 + 600 * 6));
+    assert.equal(await onglet.inputValue("#fEtape"), "PROPOSITION");
+    await onglet.fill("#fRelance", "2020-01-15");
+    await onglet.fill("#fAction", "Relancer sur la proposition");
+    await onglet.click("#fEnregistrer");
+
+    // Saisie refusée, puis un second prospect avancé d'une étape.
+    await onglet.click("#nouveau");
+    await onglet.click("#fEnregistrer");
+    assert.match(await onglet.textContent("#erreur"), /Entreprise : obligatoire/);
+    await onglet.fill("#fEntreprise", "Négoce Durand");
+    await onglet.selectOption("#fEtape", "RDV");
+    await onglet.fill("#fMontant", "10000");
+    await onglet.click("#fEnregistrer");
+    await onglet.click('[data-deplacer="prospect-negoce-durand"][data-sens="1"]');
+    await onglet.locator('[data-etape="DEMO"] [data-prospect="prospect-negoce-durand"]').waitFor();
+
+    const tuiles = await onglet.textContent(".tuiles");
+    assert.match(tuiles, /En cours\s*2/);
+    assert.match(tuiles, /Montant en jeu\s*16\s*k€/);
+    assert.match(tuiles, /Montant pondéré\s*6\s*650\s*€/, "6 300 × 50 % + 10 000 × 35 %");
+    assert.match(await onglet.textContent(".relances"), /Fonderie Martin · Proposition remise · relance prévue le 15\/01\/2020/);
+
+    // Signature, gardée au rechargement, historique daté ; export Excel.
+    await onglet.click('[data-ouvrir="prospect-fonderie-martin"]');
+    await onglet.selectOption("#fEtape", "SIGNE");
+    await onglet.click("#fEnregistrer");
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.match(await onglet.textContent(".tuiles"), /Signé\s*6\s*300\s*€\s*un client signé/);
+    assert.match(await onglet.textContent(".tuiles"), /Taux de transformation\s*100\s*%/);
+    assert.equal(await onglet.locator(".relances").count(), 0, "un signé n'est plus à relancer");
+    await onglet.click('[data-ouvrir="prospect-fonderie-martin"]');
+    assert.match(await onglet.textContent(".fiche"), /Historique : Proposition remise \S+ → Signé \S+/);
+    await onglet.click("#fAnnuler");
+    const [excel] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    const lignes = (await C.lire(readFileSync(await excel.path()))).feuilles[0].lignes;
+    assert.equal(lignes.length, 3);
+    assert.deepEqual(lignes.find(l => l[0] === "Négoce Durand").slice(4, 6), ["Démonstration faite", "10000"]);
+
+    await onglet.click('[data-ouvrir="prospect-negoce-durand"]');
+    await onglet.click("#fSupprimer");
+    await onglet.waitForFunction(() => !document.querySelector('[data-prospect="prospect-negoce-durand"]'));
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await onglet.evaluate(() => { localStorage.removeItem("koob.prospects"); localStorage.removeItem("koob.proposition"); }).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

@@ -700,6 +700,43 @@ the engagement's starting baseline with the latest reading of the follow-up.
 - **Review**: each text is compared with the list of names never to mention (the client's name by default), ignoring
   case and accents and on whole words; as long as a name is found, printing, the slide and copying are blocked.
 
+### Gemba walk {#gemba-walk}
+
+The floor walk is prepared from the analysis of the chosen site (by default, the one holding the most stock value).
+For each reason, in this order, koob keeps the first items not chosen yet:
+
+- **Overstock** (4): highest overstock value, dormant items excluded;
+- **Dormant stock** (3): highest stock value (stock × price);
+- **Observed stockouts** (3): observed availability below 95%, class A first, then the lowest availability;
+- **Location to review** (2): consumed item whose current location (read from the store name, with the same words as
+  the layout screen) is not the recommended one, highest consumption value first;
+- **Accuracy check** (2): class A items with the highest stock value.
+
+An item also keeps the other reasons that apply to it (the check only if it was chosen for it). The walk follows the
+order of stores, then codes.
+
+- **Discrepancy** = counted stock − expected stock (final stock in the data); **accurate stock** if |discrepancy| ≤ 2%
+  of the expected stock (a zero expected stock must be counted as zero).
+- **Inventory accuracy** = accurate items / counted items.
+- **Value of discrepancies** = Σ |discrepancy| × price; **net discrepancy** = Σ discrepancy × price.
+- A finding becomes an action of the plan ("Gemba walk" routine, due in eight days), with the discrepancy and the
+  reason for the visit as comment.
+
+### Prospects {#prospects}
+
+Each prospect goes through the sales stages: first contact, estimate sent, meeting booked, demo done, proposal handed
+over, then signed or lost. Each change of stage is dated.
+
+- **Amount at stake** = sum of the estimated amounts of ongoing prospects (neither signed nor lost).
+- **Weighted amount** = Σ amount × probability of the stage: 5% at first contact, 10% estimate sent, 20% meeting
+  booked, 35% demo done, 50% proposal handed over.
+- **Conversion rate** = signed / (signed + lost); **time to sign** = average days from creation to entering
+  "signed", for prospects tracked before their signature.
+- **To follow up**: ongoing prospect whose dated follow-up has come, or, without a dated follow-up, that has stayed
+  more than 21 days at the same stage.
+- **Prefill**: company and contact from the proposal, pre-diagnosis or estimate in this browser; amount = Σ (days ×
+  daily rate + monthly fee × months) of the services kept in the proposal.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
