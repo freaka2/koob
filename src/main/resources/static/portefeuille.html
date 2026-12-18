@@ -209,7 +209,8 @@ $("exporter").onclick = () => {
     `portefeuille-koob-${j}.xlsx`);
 };
 
-afficher();
+// Les textes écrits par t() attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(afficher);
 </script>
 </body>
 </html>

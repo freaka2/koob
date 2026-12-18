@@ -260,7 +260,8 @@ $("presentation").onclick = () => {
   koobClasseur.telecharger(koobDiapos.presentation(diapos, { pied: `koob · ${t("Cas client")} · ${f.secteur}` }), "cas-client-koob.pptx");
 };
 
-charger().catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Le suivi n'a pas pu être lu.</div>`; });
+// Les textes écrits par t() attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(charger).catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Le suivi n'a pas pu être lu.</div>`; });
 </script>
 </body>
 </html>

@@ -101,5 +101,5 @@
 
   const api = { CLE, CHIFFRES, PAR_DEFAUT, chiffres, relire, courriel, mailto, pourProspect, charger, enregistrer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  racine.koobDemo = api;
+  racine.koobCompteRenduDemo = api;
 })(typeof window !== "undefined" ? window : globalThis);

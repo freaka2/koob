@@ -148,13 +148,18 @@
   }
 
   const stockage = () => { try { return racine.localStorage ?? null; } catch (_) { return null; } };
-  function charger() { try { return relire(JSON.parse(stockage()?.getItem(CLE) ?? "null")); } catch (_) { return []; } }
+  /** Les audits sont gardés à part pour chaque espace en ligne (comme la tournée du gemba walk). */
+  function cle() {
+    const jeton = racine.koobEspace?.jeton?.();
+    return typeof jeton === "string" && jeton ? CLE + "." + jeton.slice(0, 16) : CLE;
+  }
+  function charger() { try { return relire(JSON.parse(stockage()?.getItem(cle()) ?? "null")); } catch (_) { return []; } }
   /** Enregistre ; renvoie false si le navigateur manque de place (photos trop nombreuses). */
   function enregistrer(audits) {
-    try { stockage()?.setItem(CLE, JSON.stringify({ version: VERSION, audits: audits.slice(0, MAX_AUDITS) })); return true; } catch (_) { return false; }
+    try { stockage()?.setItem(cle(), JSON.stringify({ version: VERSION, audits: audits.slice(0, MAX_AUDITS) })); return true; } catch (_) { return false; }
   }
 
-  const api = { CLE, VERSION, PILIERS, CRITERES, ECHELLE, NOTE_MAX, SEUIL_FAIBLE, PHOTO_MAX, niveau, scores, faibles, historique,
+  const api = { CLE, cle, VERSION, PILIERS, CRITERES, ECHELLE, NOTE_MAX, SEUIL_FAIBLE, PHOTO_MAX, niveau, scores, faibles, historique,
     evolution, zones, action, relireAudit, relire, nouvelId, charger, enregistrer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   racine.koobAudit5S = api;

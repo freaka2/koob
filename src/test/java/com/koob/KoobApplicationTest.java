@@ -207,6 +207,13 @@ class KoobApplicationTest {
         assertThat(resume.nbArticles()).isEqualTo(180);
         assertThat(scenarios.lister()).isEmpty();
         assertThat(decisions.lister()).isEmpty();
+
+        // Un secteur inconnu est refusé avant toute suppression : l'espace garde ses données.
+        Scenario garde = scenarios.creer(new Scenario(null, "Gardé", "Secteur refusé", null));
+        assertThatThrownBy(() -> imports.reinitialiserDemonstration("chimie")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(scenarios.lister()).extracting(Scenario::id).containsExactly(garde.id());
+        assertThat(actions.lister()).hasSize(7);
+        scenarios.supprimer(garde.id());
         // Le plan d'actions revient aux actions de l'exemple : cinq, plus les deux contre-mesures de la fiche A3
         assertThat(actions.lister()).hasSize(7).extracting(ActionPlan::titre).doesNotContain("À effacer");
         // Les auto-évaluations reviennent aux deux de l'exemple, six mois d'écart

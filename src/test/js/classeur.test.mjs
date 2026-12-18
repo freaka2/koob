@@ -80,6 +80,22 @@ test("un classeur compressé par Excel est lu : chaînes partagées, nombres, da
   assert.equal(csv, "Code article;Prix;Date;Note\nR&D-1;3,2;01/01/2025;\"a;b\"\nX2;10;01/02/2025;\n");
 });
 
+test("nombres et dates s'écrivent au format du mapping qui relira le CSV (point décimal, motif de date imposé)", async () => {
+  const octets = classeurExcel([{ nom: "Mouvements", lignes: [
+    ["Code article", "Quantité", "Date"],
+    ["A1", 3.2000000000000002, { date: 45658 }],
+    ["A2", -1234.5, { date: 45689 }],
+  ] }]);
+  const sap = C.formatsPour({ formatNombre: "POINT_DECIMAL", formatDate: "dd.MM.yyyy" });
+  assert.deepEqual(sap, { decimal: ".", date: "dd.MM.yyyy" });
+  assert.equal(await (await C.enCsv(fichier(octets), "MOUVEMENTS", sap)).text(), "Code article;Quantité;Date\nA1;3.2;01.01.2025\nA2;-1234.5;01.02.2025\n");
+  assert.deepEqual(C.formatsPour({ formatNombre: "VIRGULE_DECIMALE", formatDate: null }), C.FORMATS_PAR_DEFAUT);
+  assert.deepEqual(C.formatsPour(undefined), C.FORMATS_PAR_DEFAUT);
+  assert.equal(C.ecrireDate(2025, 3, 7, "yyyyMMdd"), "20250307");
+  assert.equal(C.ecrireDate(2025, 3, 7, "M/d/yy HH:mm"), "3/7/25 00:00");
+  assert.equal(C.ecrireDate(2025, 3, 7, "yyyy-MM-dd"), "2025-03-07");
+});
+
 test("un classeur en base 1904 donne les mêmes dates", async () => {
   const octets = classeurExcel([{ nom: "F", lignes: [["Date"], [{ date: 45658 - 1462 }]] }], { date1904: true });
   assert.equal((await C.lire(octets)).feuilles[0].lignes[1][0], "01/01/2025");

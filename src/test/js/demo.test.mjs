@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 require("../../main/resources/static/prospects.js");
 require("../../main/resources/static/demo.js");
-const D = globalThis.koobDemo, P = globalThis.koobProspects;
+const D = globalThis.koobCompteRenduDemo, P = globalThis.koobProspects;
 
 const SYNTHESE = { valeurStockActuel: 2065332, surstockValeur: 859451, nbArticlesEnSurstock: 44, tresorerieLiberee: 981146,
   tauxServiceObserveGlobal: 0.9576, stockDormantValeur: 121826, nbArticlesDormants: 10 };

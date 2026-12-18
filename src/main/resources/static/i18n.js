@@ -69,7 +69,8 @@
   }
 
   function traduireAttributs(el) {
-    if (exclu(el)) return;
+    // Le contenu d'une zone de saisie reste tel quel, mais son aide (placeholder, aria-label, title) se traduit.
+    if (exclu(el.tagName === "TEXTAREA" ? el.parentElement : el)) return;
     for (const a of ATTRIBUTS) {
       const v = el.getAttribute(a);
       if (!v || el.dataset["fr" + a.replace("-", "")] === v) continue;

@@ -268,10 +268,13 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
   }
 
   /**
-   * Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration, et
-   * le choix d'être prévenu des nouvelles versions.
+   * Clés du navigateur gardées à la remise à zéro : l'accès à l'espace (version hébergée) et à l'administration, le
+   * choix d'être prévenu des nouvelles versions, et ce qui appartient au consultant plutôt qu'à la démonstration
+   * (prospects, portefeuille, identité, cas clients, comptes rendus de démonstration, lettre de mission) : ces données
+   * n'existent que dans ce navigateur.
    */
-  const CLES_GARDEES = ["koob.secteurExemple", "koob.acces", "koob.pseudo", "koob.admin", "koob.langue", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree"];
+  const CLES_GARDEES = ["koob.secteurExemple", "koob.acces", "koob.pseudo", "koob.admin", "koob.langue", "koob.versionAuto", "koob.versionVue", "koob.versionIgnoree",
+    "koob.prospects", "koob.portefeuille", "koob.consultant", "koob.casClient", "koob.demo", "koob.lettreMission"];
 
   /**
    * Remet la démonstration à zéro, entre deux rendez-vous : le serveur supprime scénarios et décisions et recharge
@@ -281,9 +284,9 @@ section, .carte, details, [id] { scroll-margin-top: var(--marge-parcours, 12px);
     const francais = SECTEURS.find(x => x[0] === secteurDemo())[1];
     const libelle = window.koobI18n?.t(francais) ?? francais;
     if (!confirm("Remettre la démo à zéro ?\n\nL'exemple « " + libelle + " » est rechargé (articles, mouvements, réceptions, commandes, "
-      + "organisation) ; les scénarios, les décisions et les notes sont supprimés, le plan d'actions et les auto-évaluations "
-      + "reviennent à ceux de l'exemple ; les réglages, le profil et les choix faits dans ce navigateur sont oubliés. Les mappings sont "
-      + "gardés.")) return false;
+      + "organisation) ; les scénarios, les décisions, les notes, les fiches A3 et le suivi d'accompagnement sont supprimés, le plan "
+      + "d'actions et les auto-évaluations reviennent à ceux de l'exemple ; les réglages, le profil et les choix faits dans ce navigateur "
+      + "sont oubliés. Les mappings, les prospects et le portefeuille sont gardés.")) return false;
     const r = await fetch(urlExemple("/api/imports/exemple/reinitialiser"), { method: "POST" });
     if (!r.ok) {
       let msg = r.status + " " + r.statusText;

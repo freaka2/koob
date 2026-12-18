@@ -173,6 +173,8 @@ public class ImportControleur {
     @PostMapping("/exemple/reinitialiser")
     public ResumeImport reinitialiserDemonstration(@RequestParam(name = "secteur", required = false) String secteur)
             throws IOException {
+        // Un secteur inconnu est refusé avant toute suppression : l'espace ne reste jamais vide.
+        SecteurExemple.depuis(secteur);
         for (Decision decision : decisions.lister()) {
             decisions.supprimer(decision.id());
         }

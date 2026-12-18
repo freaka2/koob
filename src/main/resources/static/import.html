@@ -219,7 +219,7 @@ const TYPES = { RECEPTION: "Réception (entrée)", CONSOMMATION: "Consommation (
 const NATURES = ["ARTICLES", "MOUVEMENTS"];
 
 const etat = {
-  fichiers: {}, apercus: {}, modele: [], mappings: [],
+  fichiers: {}, originaux: {}, apercus: {}, modele: [], mappings: [],
   champs: {},            // code champ -> { colonne } | { valeurFixe }
   typesMouvement: {}, typeParDefaut: "AUTRE", conventionSigne: "SIGNEE", valeursSensEntree: [],
   formatDate: "", formatNombre: "AUTO", supprimerZerosCode: false, base: null,
@@ -264,12 +264,15 @@ async function charger(nature, fichier) {
   zone.querySelector("[data-aide]").textContent = "Lecture de " + fichier.name + "…";
   try {
     // Un classeur Excel est converti en CSV dans le navigateur : l'assistant voit alors ses colonnes comme une extraction.
+    // L'original est gardé : à l'import, il est reconverti aux formats (décimales, dates) du mapping retenu.
+    const original = fichier;
     fichier = await koobClasseur.enCsv(fichier, nature);
     const donnees = new FormData();
     donnees.append("nature", nature);
     donnees.append("fichier", fichier);
     const apercu = await api("/api/mappings/apercu", { method: "POST", body: donnees });
     etat.fichiers[nature] = fichier;
+    etat.originaux[nature] = original;
     etat.apercus[nature] = apercu;
     zone.classList.add("pret");
     zone.querySelector("[data-aide]").innerHTML = `<b>${esc(fichier.name)}</b> · ${apercu.nbLignes.toLocaleString("fr-FR")} lignes · `
@@ -557,8 +560,9 @@ $("importer").onclick = async () => {
     bouton.textContent = "Import en cours…";
     const donnees = new FormData();
     donnees.append("mapping", id);
-    donnees.append("articles", etat.fichiers.ARTICLES);
-    donnees.append("mouvements", etat.fichiers.MOUVEMENTS);
+    const formats = koobClasseur.formatsPour(mappingDirect ?? { formatNombre: etat.formatNombre, formatDate: etat.formatDate });
+    donnees.append("articles", await koobClasseur.enCsv(etat.originaux.ARTICLES ?? etat.fichiers.ARTICLES, "ARTICLES", formats));
+    donnees.append("mouvements", await koobClasseur.enCsv(etat.originaux.MOUVEMENTS ?? etat.fichiers.MOUVEMENTS, "MOUVEMENTS", formats));
     const bilan = await api("/api/imports", { method: "POST", body: donnees });
     afficherBilan($("resultat"), bilan, true);
     bouton.textContent = "Réimporter";
