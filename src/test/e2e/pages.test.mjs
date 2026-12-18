@@ -1062,6 +1062,89 @@ test("une fiche A3 part de la fiche article, fait tourner la roue PDCA avec le p
   }
 });
 
+test("le suivi d'accompagnement mesure la trajectoire, garde le compte rendu du mois et tient sur A4", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  const initial = await (await fetch(BASE + "/api/suivi")).json();
+  const json = { "Content-Type": "application/json" };
+  try {
+    assert.ok(initial.engagement, "l'exemple engage un accompagnement");
+    const moisDonnees = initial.actuel.au.slice(0, 7);
+    await onglet.goto(BASE + "/suivi.html", { waitUntil: "networkidle" });
+    await onglet.locator(".carte").first().waitFor();
+    assert.equal(await onglet.locator(".carte").count(), 4);
+    assert.equal(await onglet.inputValue("#choixMois"), moisDonnees, "la revue porte sur le mois des dernières données");
+    assert.match(await onglet.textContent(".page h1"), /Revue de .* · Exemple · Mécanique de précision/);
+    const retard = initial.objectifs.filter(o => o.statut === "EN_RETARD").length;
+    assert.equal(await onglet.locator(".carte .statut.EN_RETARD").count(), retard);
+
+    // Les faits du mois viennent de koob ; le compte rendu s'enregistre au fil de la saisie.
+    await onglet.click("#remplir");
+    await onglet.waitForFunction(() => document.querySelector("#etat").textContent === "Enregistré");
+    assert.match(await onglet.inputValue("#faits"), /Données reçues au/);
+    await onglet.fill("#commentaire", "Le surstock fond, le dormant résiste.");
+    await onglet.locator("#commentaire").blur();
+    await onglet.fill("[data-reco='0']", "Déclasser les dormants de plus de deux ans");
+    await onglet.locator("[data-reco='0']").blur();
+    await onglet.fill("#prochaine", "2026-01-15");
+    await onglet.locator("#prochaine").blur();
+    await onglet.waitForFunction(() => document.querySelector("#etat").textContent === "Enregistré");
+    await onglet.waitForFunction(async m => {
+      const s = await (await fetch("/api/suivi")).json();
+      const cr = s.comptesRendus.find(c => c.mois === m);
+      return cr?.prochaineRevue === "2026-01-15" && cr.recommandations.length === 1 && cr.commentaire.startsWith("Le surstock");
+    }, moisDonnees);
+
+    // Présentation du compte rendu : couverture, objectifs, faits, lecture, priorités.
+    const [pptx] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#presentation")]);
+    assert.match(pptx.suggestedFilename(), new RegExp(`^suivi-exemple-mecanique-de-precision-${moisDonnees}\\.pptx$`));
+    const parties = await C.parties(readFileSync(await pptx.path()));
+    assert.equal([...parties.keys()].filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).length, 5);
+    assert.match(parties.get("ppt/slides/slide5.xml"), /Déclasser les dormants[\s\S]*Prochaine revue : 15\/01\/2026/);
+
+    await onglet.emulateMedia({ media: "print" });
+    assert.ok(await onglet.locator(".page").evaluate(p => p.offsetHeight <= 297 * 96 / 25.4 + 1), "une page A4");
+    await onglet.emulateMedia({ media: "screen" });
+
+    // Le compte rendu d'exemple du mois précédent se relit.
+    const precedent = initial.comptesRendus[0].mois;
+    await onglet.selectOption("#choixMois", precedent);
+    await onglet.waitForFunction(() => document.querySelector("#faits")?.value.includes("Paramètres de réapprovisionnement"));
+
+    // L'engagement se modifie, puis le suivi se termine et se réengage avec les valeurs proposées.
+    await onglet.click("#modifier");
+    await onglet.fill("#formEngagement input[name=dureeMois]", "9");
+    await onglet.click("#formEngagement button[type=submit]");
+    await onglet.waitForFunction(() => /sur\s*9/.test(document.querySelector(".chapeau")?.textContent ?? ""));
+    await onglet.click("#modifier");
+    await onglet.click("#terminer");
+    await onglet.waitForFunction(() => document.querySelector("#formEngagement h1")?.textContent === "Engager le suivi mensuel");
+    assert.equal((await (await fetch(BASE + "/api/suivi")).json()).engagement, null);
+    await onglet.click("#formEngagement button[type=submit]");
+    await onglet.locator(".carte").first().waitFor();
+    const nouveau = await (await fetch(BASE + "/api/suivi")).json();
+    assert.equal(nouveau.comptesRendus.length, 0);
+    assert.equal(nouveau.engagement.reference.au, initial.actuel.au, "la référence proposée est le dernier import");
+    assert.ok(nouveau.objectifs.every(o => o.avancement === 0), "rien de parcouru au départ");
+    assert.deepEqual(erreurs, []);
+  } finally {
+    // L'accompagnement d'exemple est remis tel qu'il était, pour les autres tests.
+    const e = initial.engagement;
+    await fetch(BASE + "/api/suivi", { method: "DELETE" });
+    await fetch(BASE + "/api/suivi/engagement", { method: "PUT", headers: json, body: JSON.stringify(e) });
+    for (const c of initial.comptesRendus) {
+      await fetch(`${BASE}/api/suivi/comptes-rendus/${c.mois}`, { method: "PUT", headers: json, body: JSON.stringify(c) });
+    }
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

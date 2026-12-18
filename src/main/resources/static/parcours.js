@@ -101,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Restitution", "/presentation.html"],
+        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Estimer le potentiel", "/estimation.html", "Cinq chiffres connus du dirigeant, sans extraction : un ordre de grandeur de la trésorerie à récupérer et un texte d'accroche."],
@@ -119,12 +119,13 @@
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
         ["Coacher la résolution de problèmes", "/a3.html", "Une feuille A3 par problème qui revient : 5 pourquoi jusqu'à la cause racine, contre-mesures au plan d'actions, vérification puis standard."],
+        ["Suivre l'accompagnement chaque mois", "/suivi.html", "Objectifs fixés au départ, trajectoire mesurée à chaque import du client, compte rendu de la revue à remettre au dirigeant."],
       ],
     },
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
-    ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Maturité", "/maturite.html"],
+    ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Suivi d'accompagnement", "/suivi.html"], ["Maturité", "/maturite.html"],
     ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
     ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];

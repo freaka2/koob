@@ -641,6 +641,32 @@ The proposal reuses the pre-assessment figures and prices the selected services.
 Released cash is not added to the gains: it is a balance-sheet amount, whose holding cost is already counted in the
 annual gain. It is shown alongside, to say how many times it pays for the support.
 
+### Engagement follow-up {#suivi-d-accompagnement}
+
+The monthly follow-up measures the engagement on the import history (indicators computed with the default
+parameters, so comparable from one month to the next): stock value, overstock and dormant stock, to bring down;
+service achieved, to bring up.
+
+- **Baseline**: the four indicators at the start, frozen in the commitment. By default, the latest import; it can be
+  corrected from the client's figures if the engagement started before koob.
+- **Proposed targets** (editable): stock value = baseline − cash releasable at the latest import × achievement rate of
+  the proposal (50% by default); overstock = baseline × (1 − rate); dormant = baseline × (1 − rate / 2); service =
+  baseline + 2 points, between 95% and 99%. An indicator without a target is not tracked.
+- **Series**: the baseline, then each import whose data are later than its date; **current** = the last one.
+- **Progress** = (baseline − current) / (baseline − target) for an indicator to bring down, (current − baseline) /
+  (target − baseline) for service: 0 at the start, 1 at the target, negative if the indicator got worse. It is not
+  measurable if a value is missing or if the target does not improve on the baseline.
+- **Expected** = days from the start to the latest data date / days from the start to the end (start + duration in
+  months, six by default), bounded between 0 and 1: the expected trajectory is linear.
+- **Status**: reached if progress is 1 or more; on track if it is at least expected − 10 points; behind schedule
+  otherwise.
+- **Current month** = months elapsed from the start to the latest data date + 1, bounded by the duration (0 before
+  the start).
+
+The report of each review (highlights, consultant's reading, at most five priorities, next review) is kept per month.
+Highlights can be prefilled with what koob dated within the month: closed actions, applied decisions, A3 sheets
+changed, data received.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
