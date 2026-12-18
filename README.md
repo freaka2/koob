@@ -126,6 +126,9 @@ rien ne quitte le poste.
   d'après les priorités de l'auto-évaluation), prestations chiffrées en jours et forfaits, **retour sur
   investissement** (mois de retour, gain net et multiple à l'horizon, couverture par la trésorerie, courbe des gains
   et coûts cumulés) avec un taux de réalisation et un délai de démarrage réglables, et un bon pour accord.
+- `/lettre-mission.html` : **lettre de mission** tirée de la proposition acceptée : parties, prestations, durée et date
+  de fin, honoraires HT/TVA/TTC, échéancier (acompte, solde des journées, mensualités du suivi), clauses modifiables
+  (engagements, données et confidentialité, résiliation). Un modèle à adapter, gardé dans le navigateur.
 - `/reseau.html` : diagnostic multi-sites, mutualisation des stocks, emplacements et surfaces, scénarios de
   schéma directeur (volumes projetés, sites regroupés, coûts, retour sur investissement).
 - `/donnees.html` : import des extractions, éditeur de mappings, exploration des mouvements :
@@ -259,7 +262,8 @@ même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluati
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
 disent ses données et ce qu'il a déclaré. Le jour même, le **compte rendu de démonstration** (`/demo.html`) part par e-mail. Après la démonstration, la **proposition** (`/proposition.html`) chiffre
-l'accompagnement et son retour sur investissement. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
+l'accompagnement et son retour sur investissement ; une fois acceptée, elle devient la **lettre de mission**
+(`/lettre-mission.html`) à signer. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
 
 L'exemple existe dans quatre **secteurs** : mécanique de précision (par défaut), agroalimentaire, négoce de matériel
 électrique et de chauffage, bâtiment. Choisir le secteur dans le menu des profils (« Exemple : ») ou sur la page

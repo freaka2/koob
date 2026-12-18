@@ -751,6 +751,22 @@ The report is filled in right after the demo. It becomes a follow-up e-mail, in 
   prospect); the next step becomes the next action, its date the follow-up; the notes receive the date, the
   participants and the first three reactions.
 
+### Engagement letter {#lettre-de-mission}
+
+The letter takes the services ticked in the proposal, at its daily rate:
+
+- **Amount of a service** = days × daily rate + monthly fee × months (whole months); total excl. VAT = sum;
+  VAT = total excl. VAT × rate (20% by default); total incl. VAT = excl. VAT + VAT. Amounts rounded to the cent.
+- **Payment schedule (excl. VAT)**: deposit on signature = share of the days (30% by default) × total for the days;
+  balance for the days = total for the days − deposit; instalment for month *m* = sum of the monthly fees lasting at
+  least *m* months. The instalments add up to the total excl. VAT; a zero instalment is not shown.
+- **Duration** = the longest monthly fee, in months, or the time allowed to deliver the days (3 months by default)
+  if longer. **End date** = the day before the same day, that many months after the start (start on 15 January, six
+  months: end on 14 July); if that day does not exist in the final month, the last day of the month (31 January plus
+  one month: 28 or 29 February). Without a start date, the letter gives the duration from signature.
+- The suggested clauses (background, both parties' commitments, data and confidentiality, termination) can be
+  edited; an emptied clause is removed and the articles are renumbered. It is a template, to have reviewed.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}

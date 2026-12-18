@@ -771,6 +771,22 @@ Le compte rendu se remplit à la sortie de la démonstration. Il devient un e-ma
   prospect signé ou perdu) ; la suite devient la prochaine action, sa date la relance ; les notes reçoivent la date,
   les participants et les trois premières réactions.
 
+### Lettre de mission
+
+La lettre reprend les prestations cochées de la proposition, au tarif journalier de celle-ci :
+
+- **Montant d'une prestation** = jours × tarif journalier + forfait mensuel × mois (mois entiers) ; total HT = somme ;
+  TVA = total HT × taux (20 % par défaut) ; TTC = HT + TVA. Montants arrondis au centime.
+- **Échéancier HT** : acompte à la signature = part des journées (30 % par défaut) × total des journées ; solde des
+  journées = total des journées − acompte ; mensualité du mois *m* = somme des forfaits dont la durée est d'au moins
+  *m* mois. La somme des échéances vaut le total HT ; une échéance nulle n'apparaît pas.
+- **Durée** = le plus long des forfaits, en mois, ou le délai de réalisation des journées (3 mois par défaut) s'il
+  est plus long. **Date de fin** = la veille du même jour, autant de mois après le début (début le 15 janvier,
+  six mois : fin le 14 juillet) ; si ce jour n'existe pas dans le mois d'arrivée, le dernier jour du mois (31 janvier
+  plus un mois : 28 ou 29 février). Sans date de début, la lettre indique la durée à compter de la signature.
+- Les clauses proposées (contexte, engagements des deux parties, données et confidentialité, résiliation) se
+  modifient ; une clause vidée est retirée et les articles sont renumérotés. C'est un modèle, à faire relire.
+
 ---
 
 ## 8. Hypothèses et limites connues

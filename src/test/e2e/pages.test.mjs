@@ -1448,6 +1448,61 @@ test("le compte rendu de démonstration fait l'e-mail de suite et avance le pros
   }
 });
 
+test("la lettre de mission reprend la proposition : prestations, honoraires, échéancier et clauses", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/lettre-mission.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => { localStorage.removeItem("koob.proposition"); localStorage.removeItem("koob.lettreMission"); });
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.match(await onglet.textContent("#lettre"), /Aucune proposition dans ce navigateur/);
+
+    await onglet.evaluate(() => localStorage.setItem("koob.proposition", JSON.stringify({ client: "Fonderie Martin", auteur: "A. Conseil", tarif: 900, lignes: [
+      { libelle: "Diagnostic", jours: 2, forfait: 0, mois: 0, inclus: true },
+      { libelle: "Suivi mensuel", jours: 0, forfait: 600, mois: 6, inclus: true },
+      { libelle: "Formation", jours: 3, forfait: 0, mois: 0, inclus: false }] })));
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.equal(await onglet.inputValue("#client"), "Fonderie Martin");
+    assert.equal(await onglet.inputValue("#prestataire"), "A. Conseil");
+    const prestations = await onglet.textContent("#prestations");
+    assert.ok(prestations.includes("Diagnostic") && prestations.includes("Suivi mensuel") && !prestations.includes("Formation"));
+    assert.match(await onglet.textContent("#totalHT"), /^5\s400,00\s€$/);
+    assert.match(await onglet.textContent("#totalTTC"), /^6\s480,00\s€$/);
+
+    // Début daté : fin de mission et mois des mensualités ; acompte à 50 % des journées.
+    await onglet.fill("#debut", "2027-01-15");
+    await onglet.fill("#acompte", "50");
+    await onglet.fill("#representant", "Monsieur Martin");
+    const lettre = await onglet.textContent("#lettre");
+    assert.match(lettre, /La mission commence le 15\/01\/2027 et prend fin le 14\/07\/2027\./);
+    assert.match(lettre, /représenté par Monsieur Martin/);
+    const echeancier = await onglet.textContent("#echeancier");
+    assert.match(echeancier, /Acompte à la signature900,00\s€/);
+    assert.match(echeancier, /Solde des journées, à leur réalisation900,00\s€/);
+    assert.match(echeancier, /Suivi, mois 6 \(06\/2027\)600,00\s€/);
+
+    // Une clause vidée disparaît, la numérotation suit ; tout se retrouve au rechargement.
+    assert.match(lettre, /8\. Résiliation/);
+    await onglet.fill("#resiliation", "");
+    assert.ok(!(await onglet.textContent("#lettre")).includes("Résiliation"));
+    await onglet.reload({ waitUntil: "networkidle" });
+    assert.equal(await onglet.inputValue("#debut"), "2027-01-15");
+    assert.equal(await onglet.inputValue("#resiliation"), "");
+    await onglet.click("#retablir");
+    assert.match(await onglet.textContent("#lettre"), /8\. Résiliation/);
+    const garde = await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.lettreMission")));
+    assert.equal(garde.resiliation, null, "clause proposée, pas recopiée");
+    assert.equal(garde.acompte, 0.5);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await onglet.evaluate(() => { localStorage.removeItem("koob.proposition"); localStorage.removeItem("koob.lettreMission"); }).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

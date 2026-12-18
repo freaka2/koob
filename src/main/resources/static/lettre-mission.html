@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Lettre de mission</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --perte: #d9480f; --gain: #0c8a5f; --avert: #fff6e0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .aide { color: var(--doux); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+input, textarea, button { font: inherit; color: var(--texte); }
+button, .bouton { cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; padding: 7px 14px; text-decoration: none; display: inline-block; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit { padding: 3px 9px; font-size: 13px; }
+/* Réglages : à l'écran seulement */
+.reglages { width: 210mm; margin: 24px auto 0; background: #fff; border-radius: 12px; border: 1px solid var(--trait); padding: 16px 20px; font-size: 14px; }
+.reglages h2 { font-size: 16px; margin: 0 0 4px; }
+.reglages h3 { font-size: 14px; margin: 16px 0 8px; }
+.reglages .sous { color: var(--doux); margin: 0 0 12px; font-size: 13px; }
+.reglages .avertissement { background: var(--avert); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 0 0 14px; }
+.reglages .grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.reglages .grille.quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
+.reglages label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); min-width: 0; }
+.reglages input, .reglages textarea { font-size: 14px; padding: 5px 8px; border: 1px solid var(--trait); border-radius: 7px; background: var(--fond); width: 100%; min-width: 0; }
+.reglages textarea { min-height: 64px; resize: vertical; }
+.reglages .clauses { display: grid; gap: 10px; }
+/* La lettre */
+.lettre { width: 210mm; margin: 24px auto; padding: 16mm 18mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); }
+.entete { display: flex; justify-content: space-between; gap: 16px; font-size: 9.5pt; color: var(--doux); }
+.entete b { color: var(--texte); font-size: 11pt; }
+h1 { font-size: 20pt; line-height: 1.1; margin: 14px 0 4px; letter-spacing: -.4px; }
+.chapeau { color: var(--doux); margin: 0 0 14px; font-size: 9.5pt; }
+.parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 8px; }
+.parties > div { border: 1px solid var(--trait); border-radius: 10px; padding: 8px 12px; font-size: 10pt; }
+.parties .l, .signatures .l { color: var(--doux); font-size: 8.5pt; }
+.parties .ci { color: var(--doux); font-size: 9pt; margin-top: 4px; }
+h2.article { font-size: 11pt; margin: 14px 0 4px; }
+.lettre p { margin: 0 0 6px; white-space: pre-line; }
+.num { font-variant-numeric: tabular-nums; }
+table.offre { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 4px 0 6px; }
+table.offre th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--trait); }
+table.offre td { padding: 4px 6px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+table.offre .n { text-align: right; white-space: nowrap; }
+table.offre tfoot td { font-weight: 700; border-bottom: 0; }
+table.offre tfoot tr.fort td { font-weight: 800; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; }
+.signatures > div { border: 1px solid var(--trait); border-radius: 10px; padding: 8px 12px; min-height: 34mm; font-size: 10pt; }
+.chargement { text-align: center; padding: 120px 0; color: var(--doux); }
+@page { size: A4; margin: 14mm 0; }
+@media print {
+  body { background: #fff; }
+  .outils, .reglages { display: none; }
+  .lettre { margin: 0; box-shadow: none; padding: 0 18mm; }
+  .parties, .signatures, table.offre tr, h2.article { break-inside: avoid; }
+  h2.article { break-after: avoid; }
+}
+@media screen and (max-width: 230mm) {
+  .outils { position: static; padding: 10px 12px; }
+  .lettre, .reglages { width: auto; margin: 12px; padding: 16px; }
+  .reglages .grille, .reglages .grille.quatre, .parties, .deux, .signatures { grid-template-columns: minmax(0, 1fr); }
+  .entete { flex-wrap: wrap; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <span class="aide">Les réglages ne s'impriment pas</span>
+  <div class="droite"><a class="bouton" href="/proposition.html">Proposition</a><a class="bouton" href="/prospects.html">Prospects</a><a class="bouton" href="/methode.html#lettre-de-mission">Méthode</a>
+    <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
+</div>
+
+<div class="reglages" id="reglages" hidden>
+  <h2>Réglages de la lettre de mission</h2>
+  <p class="sous">Prestations et honoraires viennent de la proposition. Le reste se complète ici et reste dans ce navigateur.</p>
+  <p class="avertissement">Modèle à adapter et à faire relire : il ne remplace pas l'avis d'un juriste. Vérifiez les mentions obligatoires de votre statut (assurance, TVA, pénalités de retard).</p>
+  <div class="grille form">
+    <label>Consultant<input id="prestataire" maxlength="200"></label>
+    <label>Adresse du consultant<input id="adressePrestataire" maxlength="300"></label>
+    <label>SIRET<input id="siret" maxlength="40"></label>
+    <label>Client<input id="client" maxlength="120"></label>
+    <label>Représenté par<input id="representant" maxlength="120"></label>
+    <label>Adresse du client<input id="adresseClient" maxlength="300"></label>
+  </div>
+  <div class="grille quatre form">
+    <label>Début de la mission<input id="debut" type="date"></label>
+    <label>Lieu de signature<input id="lieu" maxlength="80"></label>
+    <label>TVA (%)<input id="tva" type="number" min="0" max="100" step="0.1"></label>
+    <label>Acompte (% des journées)<input id="acompte" type="number" min="0" max="100" step="5"></label>
+    <label>Paiement à (jours)<input id="delaiPaiement" type="number" min="0" max="90" step="15"></label>
+    <label>Journées réalisées sous (mois)<input id="delaiJours" type="number" min="1" max="24" step="1"></label>
+  </div>
+  <h3>Clauses</h3>
+  <div class="clauses">
+    <label>Contexte et objet<textarea id="contexte" maxlength="3000"></textarea></label>
+    <label>Engagements du consultant<textarea id="engagementsPrestataire" maxlength="3000"></textarea></label>
+    <label>Engagements du client<textarea id="engagementsClient" maxlength="3000"></textarea></label>
+    <label>Données et confidentialité<textarea id="donnees" maxlength="3000"></textarea></label>
+    <label>Résiliation<textarea id="resiliation" maxlength="3000"></textarea></label>
+  </div>
+  <p class="sous" style="margin-top:8px">Une clause vidée est retirée de la lettre.</p>
+  <button id="retablir" class="petit">Rétablir les clauses proposées</button>
+</div>
+
+<div id="lettre"><div class="chargement">Préparation de la lettre…</div></div>
+
+<script src="/lettre-mission.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const L = window.koobLettreMission;
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const fmtEur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = v => fmtEur.format(v);
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const moisFr = am => am ? am.slice(5, 7) + "/" + am.slice(0, 4) : "";
+const TEXTES = ["prestataire", "adressePrestataire", "siret", "client", "representant", "adresseClient", "lieu"];
+const POURCENTS = ["tva", "acompte"], ENTIERS = ["delaiPaiement", "delaiJours"], CLAUSES = Object.keys(L.CLAUSES);
+
+let proposition = null, lettre = L.charger();
+
+function lireProposition() { try { return JSON.parse(localStorage.getItem("koob.proposition")); } catch (_) { return null; } }
+/** Texte d'une clause : celle saisie, sinon la clause proposée dans la langue de l'interface. */
+const clause = k => lettre[k] ?? t(L.CLAUSES[k]);
+
+function afficherReglages() {
+  for (const k of TEXTES) $(k).value = lettre[k];
+  $("debut").value = lettre.debut ?? "";
+  for (const k of POURCENTS) $(k).value = Math.round(lettre[k] * 1000) / 10;
+  for (const k of ENTIERS) $(k).value = lettre[k];
+  for (const k of CLAUSES) $(k).value = clause(k);
+}
+
+function lireReglages() {
+  const brut = { debut: $("debut").value || null };
+  for (const k of TEXTES) brut[k] = $(k).value.trim();
+  for (const k of POURCENTS) { const v = parseFloat($(k).value); brut[k] = Number.isFinite(v) ? v / 100 : undefined; }
+  for (const k of ENTIERS) { const v = parseFloat($(k).value); brut[k] = Number.isFinite(v) ? v : undefined; }
+  // La clause proposée, inchangée, reste « proposée » : elle suit la langue de l'interface.
+  for (const k of CLAUSES) { const v = $(k).value.trim(); brut[k] = v === t(L.CLAUSES[k]).trim() || v === L.CLAUSES[k] ? null : v; }
+  lettre = L.relire(brut);
+  L.enregistrer(lettre);
+}
+
+function construire() {
+  const h = L.honoraires(proposition, { tva: lettre.tva }), echeances = L.echeancier(h, { acompte: lettre.acompte });
+  const fin = L.fin(lettre.debut, h, lettre.delaiJours);
+  const dureeMois = Math.max(0, ...h.lignes.map(l => l.forfait > 0 ? l.mois : 0), h.nbJours > 0 ? lettre.delaiJours : 0);
+  let n = 0;
+  const article = (titre, corps) => corps ? `<h2 class="article"><span class="num">${++n}.</span> <span>${titre}</span></h2>${corps}` : "";
+  const texteClause = k => clause(k) ? `<p data-sans-traduction>${esc(clause(k))}</p>` : "";
+  const nom = (v, defaut) => v ? `<b data-sans-traduction>${esc(v)}</b>` : `<b>${defaut}</b>`;
+
+  const lignes = h.lignes.map(l => `<tr><td data-sans-traduction>${esc(l.libelle)}</td>
+    <td class="n num">${l.jours ? `<span>${fmt1.format(l.jours)}</span> <span>j</span> × <span>${eur(h.tarif)}</span>` : ""}</td>
+    <td class="n num">${l.forfait && l.mois ? `<span>${eur(l.forfait)}</span> × <span>${l.mois}</span> <span>mois</span>` : ""}</td>
+    <td class="n num">${eur(l.total)}</td></tr>`).join("");
+  const LIBELLES = { ACOMPTE: () => `<span>Acompte à la signature</span>`, SOLDE: () => `<span>Solde des journées, à leur réalisation</span>`,
+    MOIS: e => `<span>Suivi, mois</span> <span>${e.mois}</span>${lettre.debut ? ` (<span>${moisFr(L.moisEcheance(lettre.debut, e.mois))}</span>)` : ""}` };
+  const echeancier = echeances.map(e => `<tr><td>${LIBELLES[e.code](e)}</td><td class="n num">${eur(e.montant)}</td></tr>`).join("");
+  const duree = lettre.debut
+    ? `<p><span>La mission commence le</span> <span class="num">${dateFr(lettre.debut)}</span> <span>et prend fin le</span> <span class="num">${dateFr(fin)}</span>.</p>`
+    : `<p><span>La mission commence à la signature de la présente lettre, pour une durée de</span> <span class="num">${dureeMois}</span> <span>mois</span>.</p>`;
+
+  $("lettre").innerHTML = `<section class="lettre">
+    <div class="entete"><div>${nom(lettre.prestataire, "Le consultant")}${lettre.adressePrestataire ? `<div data-sans-traduction>${esc(lettre.adressePrestataire)}</div>` : ""}${lettre.siret ? `<div><span>SIRET</span> <span data-sans-traduction>${esc(lettre.siret)}</span></div>` : ""}</div>
+      <div style="text-align:right">${lettre.lieu ? `<span data-sans-traduction>${esc(lettre.lieu)}</span>, ` : ""}<span>le</span> <span class="num">${dateFr(aujourdhui())}</span></div></div>
+    <h1>Lettre de mission</h1>
+    <p class="chapeau"><span>Accompagnement à la réduction des stocks et à la conduite des approvisionnements</span> · <span>montants hors taxes sauf mention contraire</span></p>
+    <div class="parties">
+      <div><div class="l">Entre</div>${nom(lettre.prestataire, "Le consultant")}${lettre.adressePrestataire ? `<div data-sans-traduction>${esc(lettre.adressePrestataire)}</div>` : ""}<div class="ci">ci-après « le consultant »</div></div>
+      <div><div class="l">Et</div>${nom(lettre.client, "Le client")}${lettre.adresseClient ? `<div data-sans-traduction>${esc(lettre.adresseClient)}</div>` : ""}${lettre.representant ? `<div><span>représenté par</span> <span data-sans-traduction>${esc(lettre.representant)}</span></div>` : ""}<div class="ci">ci-après « le client »</div></div>
+    </div>
+    ${article("Contexte et objet", texteClause("contexte"))}
+    ${article("Prestations", `<table class="offre" id="prestations"><thead><tr><th>Prestation</th><th class="n">Journées</th><th class="n">Forfait</th><th class="n">Montant HT</th></tr></thead>
+      <tbody>${lignes || `<tr><td colspan="4">Aucune prestation retenue dans la proposition.</td></tr>`}</tbody></table>`)}
+    ${article("Durée", duree)}
+    ${article("Engagements du consultant", texteClause("engagementsPrestataire"))}
+    ${article("Engagements du client", texteClause("engagementsClient"))}
+    ${article("Honoraires et règlement", `<div class="deux">
+      <table class="offre"><tbody>
+        <tr><td>Total des journées</td><td class="n num">${eur(h.totalJours)}</td></tr>
+        <tr><td>Total des forfaits</td><td class="n num">${eur(h.totalForfaits)}</td></tr></tbody>
+        <tfoot><tr><td>Total HT</td><td class="n num" id="totalHT">${eur(h.totalHT)}</td></tr>
+        <tr><td><span>TVA</span> <span class="num">${fmt1.format(h.tauxTva * 100)} %</span></td><td class="n num">${eur(h.tva)}</td></tr>
+        <tr class="fort"><td>Total TTC</td><td class="n num" id="totalTTC">${eur(h.ttc)}</td></tr></tfoot></table>
+      <table class="offre" id="echeancier"><thead><tr><th>Échéance</th><th class="n">Montant HT</th></tr></thead><tbody>${echeancier}</tbody></table></div>
+      <p><span>Les factures sont payables à</span> <span class="num">${lettre.delaiPaiement}</span> <span>jours à réception. Les frais de déplacement hors agglomération sont refacturés au réel, sur justificatif, après accord du client.</span></p>`)}
+    ${article("Données et confidentialité", texteClause("donnees"))}
+    ${article("Résiliation", texteClause("resiliation"))}
+    <p style="margin-top:14px"><span>Fait à</span> ${lettre.lieu ? `<span data-sans-traduction>${esc(lettre.lieu)}</span>` : "………………"}, <span>le</span> ………………, <span>en deux exemplaires.</span></p>
+    <div class="signatures">
+      <div><div class="l">Pour le client</div>${lettre.representant ? `<span data-sans-traduction>${esc(lettre.representant)}</span>` : ""}<div class="l" style="margin-top:6px">« Lu et approuvé », date et signature</div></div>
+      <div><div class="l">Pour le consultant</div>${lettre.prestataire ? `<span data-sans-traduction>${esc(lettre.prestataire)}</span>` : ""}<div class="l" style="margin-top:6px">Date et signature</div></div>
+    </div>
+  </section>`;
+}
+
+function demarrer() {
+  proposition = lireProposition();
+  if (!proposition || !Array.isArray(proposition.lignes)) {
+    $("lettre").innerHTML = `<div class="chargement">Aucune proposition dans ce navigateur. <a href="/proposition.html">Préparer la proposition</a> : la lettre de mission en reprend les prestations et les honoraires.</div>`;
+    return;
+  }
+  // Première ouverture : les parties viennent de la proposition.
+  if (!lettre.client) lettre.client = String(proposition.client ?? "").slice(0, 120);
+  if (!lettre.prestataire) lettre.prestataire = String(proposition.auteur ?? "").slice(0, 200);
+  $("reglages").hidden = false;
+  afficherReglages();
+  construire();
+}
+
+$("reglages").addEventListener("input", () => { lireReglages(); construire(); });
+$("retablir").onclick = () => { for (const k of CLAUSES) lettre[k] = null; L.enregistrer(lettre); afficherReglages(); construire(); };
+$("imprimer").onclick = () => window.print();
+// Les clauses proposées s'écrivent traduites : attendre le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(demarrer, demarrer);
+</script>
+</body>
+</html>

@@ -101,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Prospects", "/prospects.html"], ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Compte rendu de démo", "/demo.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
+        ["Prospects", "/prospects.html"], ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Compte rendu de démo", "/demo.html"], ["Proposition", "/proposition.html"], ["Lettre de mission", "/lettre-mission.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Suivre les prospects", "/prospects.html", "De la prise de contact à la signature : étape de chaque entreprise, relances à faire, montant en jeu et taux de transformation."],
@@ -118,6 +118,7 @@
         ["Envoyer le compte rendu de démonstration", "/demo.html", "Le jour même : chiffres vus sur ses données, réactions, priorités et suite convenue, en un e-mail prêt à envoyer ; le prospect avance d'une étape."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
         ["Proposer l'accompagnement", "/proposition.html", "Deux pages à remettre : prestations choisies d'après les priorités, investissement et retour sur investissement."],
+        ["Faire signer la lettre de mission", "/lettre-mission.html", "La proposition acceptée devient le document à signer : parties, prestations, durée, honoraires et échéancier, clauses sur les données et la résiliation."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
         ["Mener le gemba walk", "/gemba.html", "Une tournée terrain préparée par les données : compter le stock des articles signalés, observer, et faire de chaque constat une action du plan."],
