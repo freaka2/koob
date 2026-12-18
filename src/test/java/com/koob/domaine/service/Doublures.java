@@ -186,6 +186,13 @@ final class Doublures {
         }
     }
 
+    static final class FichesA3 extends DepotMemoire<com.koob.domaine.modele.probleme.FicheA3>
+            implements com.koob.domaine.port.sortant.DepotFichesA3 {
+        FichesA3() {
+            super(com.koob.domaine.modele.probleme.FicheA3::id);
+        }
+    }
+
     static final class Historique extends DepotMemoire<com.koob.domaine.modele.historique.PointHistorique>
             implements com.koob.domaine.port.sortant.DepotHistorique {
         Historique() {

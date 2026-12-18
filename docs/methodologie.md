@@ -545,6 +545,28 @@ Les rituels lisent les mêmes calculs que les autres écrans, à la date des don
 
 Sécurité, qualité et participants se saisissent sur la page et restent dans le navigateur.
 
+### Résolution de problème A3
+
+Un problème qui revient (ruptures répétées, écarts d'inventaire, délais non tenus) se traite sur une feuille A3 :
+contexte, situation actuelle, objectif mesurable, analyse des causes par les « 5 pourquoi » jusqu'à la cause racine,
+contre-mesures, vérification, standardisation. Ouverte depuis la fiche d'un article, la feuille reprend les chiffres
+de l'analyse : stock, couverture, consommation, ruptures, taux de service observé, stock moyen actuel et cible.
+L'objectif proposé est « ruptures sur la période → 0 » si l'article a rompu, sinon « stock moyen actuel → stock
+moyen cible ».
+
+Les contre-mesures sont des actions du plan d'actions (revue hebdomadaire par défaut, article de la fiche) : elles
+sont suivies dans les rituels comme les autres. La **phase PDCA** n'est pas saisie, elle se lit ainsi :
+
+1. verdict « efficace » : **close** si la standardisation est écrite, sinon **Act** (généraliser) ;
+2. au moins une contre-mesure ouverte (à faire ou en cours) : **Do** ;
+3. au moins une contre-mesure faite et pas de verdict : **Check** (mesurer l'indicateur, conclure) ;
+4. sinon (aucune contre-mesure, toutes abandonnées, ou verdict « non efficace ») : **Plan**.
+
+Après un verdict « non efficace », la première nouvelle contre-mesure efface le verdict : un nouveau tour commence et
+il faudra vérifier de nouveau. Une action supprimée du plan disparaît de la fiche ; supprimer la fiche ou en retirer
+une contre-mesure laisse l'action au plan. En phase Plan, la feuille signale ce qui manque : situation, objectif avec
+indicateur et cible, au moins deux « pourquoi », cause racine, contre-mesures. Cinq « pourquoi » au plus.
+
 ### Estimation express
 
 Avant toute extraction, cinq chiffres que le dirigeant connaît de tête : chiffre d'affaires, valeur du stock, nombre de

@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.within;
         "koob.organisation.fichier=target/test-organisation.json",
         "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions",
         "koob.historique.repertoire=target/test-historique", "koob.notes.repertoire=target/test-notes",
-        "koob.actions.repertoire=target/test-actions", "koob.maturite.repertoire=target/test-maturite"})
+        "koob.actions.repertoire=target/test-actions", "koob.maturite.repertoire=target/test-maturite", "koob.a3.repertoire=target/test-a3"})
 class KoobApplicationTest {
 
     @Autowired
@@ -75,6 +75,9 @@ class KoobApplicationTest {
 
     @Autowired
     ActionControleur actions;
+
+    @Autowired
+    com.koob.api.rest.ProblemeControleur a3;
 
     @Autowired
     com.koob.api.rest.MaturiteControleur maturite;
@@ -200,8 +203,8 @@ class KoobApplicationTest {
         assertThat(resume.nbArticles()).isEqualTo(180);
         assertThat(scenarios.lister()).isEmpty();
         assertThat(decisions.lister()).isEmpty();
-        // Le plan d'actions revient aux actions de l'exemple
-        assertThat(actions.lister()).hasSize(5).extracting(ActionPlan::titre).doesNotContain("À effacer");
+        // Le plan d'actions revient aux actions de l'exemple : cinq, plus les deux contre-mesures de la fiche A3
+        assertThat(actions.lister()).hasSize(7).extracting(ActionPlan::titre).doesNotContain("À effacer");
         // Les auto-évaluations reviennent aux deux de l'exemple, six mois d'écart
         assertThat(maturite.lister()).hasSize(2)
                 .allSatisfy(r -> assertThat(r.evaluation().entreprise()).isEqualTo("Exemple · Mécanique de précision"))
@@ -318,6 +321,31 @@ class KoobApplicationTest {
 
         assertThat(actions.supprimer(action.id()).getStatusCode().value()).isEqualTo(204);
         assertThat(actions.bilan()).isEqualTo(avant);
+    }
+
+    @Test
+    void resout_un_probleme_a3_dont_les_contre_mesures_vont_au_plan_d_actions() throws Exception {
+        imports.reinitialiserDemonstration();
+        var exemple = a3.lister();
+        assertThat(exemple).hasSize(1);
+        assertThat(exemple.getFirst().phase()).isEqualTo(com.koob.domaine.modele.probleme.PhasePdca.DO);
+        int nbActions = actions.lister().size();
+
+        var fiche = a3.creer(new com.koob.domaine.modele.probleme.SaisieA3("Écarts d'inventaire allée C", "Paul",
+                null, null, null, "Douze écarts au dernier inventaire.", null,
+                List.of("Les sorties ne sont pas saisies.", "Le terminal est en panne."), "Terminal en panne", null,
+                null, null));
+        var suivi = a3.ajouterContreMesure(fiche.fiche().id(), new SaisieAction("Réparer le terminal", "Paul", null,
+                null, null, null, null, null));
+        assertThat(suivi.phase()).isEqualTo(com.koob.domaine.modele.probleme.PhasePdca.DO);
+        assertThat(actions.lister()).hasSize(nbActions + 1);
+        actions.changerStatut(suivi.contreMesures().getFirst().id(),
+                new ActionControleur.ChangementStatut(StatutAction.FAITE));
+        assertThat(a3.obtenir(fiche.fiche().id()).phase()).isEqualTo(com.koob.domaine.modele.probleme.PhasePdca.CHECK);
+
+        assertThat(a3.supprimer(fiche.fiche().id()).getStatusCode().value()).isEqualTo(204);
+        imports.reinitialiserDemonstration();
+        assertThat(a3.lister()).as("la remise à zéro repose la seule fiche d'exemple").hasSize(1);
     }
 
     @Test

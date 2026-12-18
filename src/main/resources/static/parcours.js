@@ -28,7 +28,7 @@
       id: "supply", titre: "Responsable supply chain", detail: "politique de stock, manager appro",
       question: "Où est le surstock, quelle politique appliquer, et qui doit agir ?", pilotage: "manager",
       menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Échelonnement", "/echelonnement.html"], ["Décisions", "/decisions.html"],
-        ["Rituels", "/rituels.html#quotidien"], ["Plan d'actions", "/actions.html"], ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
+        ["Rituels", "/rituels.html#quotidien"], ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Repérer le surstock", "/#matrice", "Matrice ABC/XYZ : cliquez un segment pour filtrer les références."],
         ["Simuler une politique", "/#sTaux", "« Et si… ? » : taux de service, délais, coût de possession."],
@@ -38,6 +38,7 @@
         ["Animer le point quotidien", "/rituels.html#quotidien", "Quinze minutes devant le tableau : ruptures, réceptions à relancer, actions dues."],
         ["Tenir la revue hebdomadaire", "/rituels.html#hebdomadaire", "Indicateurs, commandes, rééchelonnement et plan d'actions de la semaine."],
         ["Suivre le plan d'actions", "/actions.html", "Quoi, qui, pour quand : les actions décidées en réunion, jusqu'à leur clôture."],
+        ["Résoudre un problème qui revient", "/a3.html", "Une feuille A3 : situation chiffrée, objectif, 5 pourquoi, contre-mesures suivies au plan d'actions, roue PDCA."],
         ["Tenir la revue mensuelle", "/revue.html", "La synthèse imprimable du mois, à commenter en réunion."],
       ],
     },
@@ -100,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Restitution", "/presentation.html"],
+        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Estimer le potentiel", "/estimation.html", "Cinq chiffres connus du dirigeant, sans extraction : un ordre de grandeur de la trésorerie à récupérer et un texte d'accroche."],
@@ -117,12 +118,13 @@
         ["Proposer l'accompagnement", "/proposition.html", "Deux pages à remettre : prestations choisies d'après les priorités, investissement et retour sur investissement."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
+        ["Coacher la résolution de problèmes", "/a3.html", "Une feuille A3 par problème qui revient : 5 pourquoi jusqu'à la cause racine, contre-mesures au plan d'actions, vérification puis standard."],
       ],
     },
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
-    ["Plan d'actions", "/actions.html"], ["Maturité", "/maturite.html"],
+    ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Maturité", "/maturite.html"],
     ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
     ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];
