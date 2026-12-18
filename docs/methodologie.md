@@ -702,6 +702,24 @@ blanche (dates, nombres finis, statuts connus, textes bornés) et le lien d'acc�
   (2) ; prochaine revue à fixer, actions en retard (1). Seules les gravités 2 et 3 figurent dans la liste « À faire ».
 - **Ordre des clients** : somme des gravités décroissante, puis prochaine revue la plus proche, puis nom.
 
+### Cas client anonymisé
+
+La fiche « cas client » montre le résultat d'un accompagnement à un prospect, sans trahir le client. Elle compare la
+référence de départ de l'engagement au dernier relevé du suivi.
+
+- **Profil** : secteur et classe d'effectif (moins de 10, 10 à 49, 50 à 249, 250 à 4 999, 5 000 salariés et plus) à
+  la place du nom ; durée = mois en cours du suivi.
+- **Montants** arrondis à deux chiffres significatifs (2 375 132 € → 2,4 M€), ou retirés : seules les proportions
+  restent.
+- **Écart** = (après − avant) / avant, arrondi au pour cent, pour la valeur du stock, le surstock et le stock dormant
+  (un progrès est une baisse) ; **service** en pour cent entiers et en points entiers d'écart.
+- **Trésorerie libérée** = baisse de la valeur du stock, arrondie de même ; absente sans baisse.
+- **Titre proposé** : deux progrès, la valeur du stock et le service d'abord, puis le plus net des autres ; jamais un
+  recul.
+- **Relecture** : chaque texte est comparé à la liste des noms à ne jamais citer (le nom du client par défaut), sans
+  casse ni accent et sur des mots entiers ; tant qu'un nom est trouvé, l'impression, la diapositive et la copie sont
+  bloquées.
+
 ---
 
 ## 8. Hypothèses et limites connues

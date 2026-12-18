@@ -121,6 +121,7 @@
         ["Coacher la résolution de problèmes", "/a3.html", "Une feuille A3 par problème qui revient : 5 pourquoi jusqu'à la cause racine, contre-mesures au plan d'actions, vérification puis standard."],
         ["Suivre l'accompagnement chaque mois", "/suivi.html", "Objectifs fixés au départ, trajectoire mesurée à chaque import du client, compte rendu de la revue à remettre au dirigeant."],
         ["Tenir le portefeuille clients", "/portefeuille.html", "Tous les accompagnements en un tableau : revues à tenir, renouvellements à préparer, données à redemander, revenu mensuel récurrent."],
+        ["Montrer un cas client anonymisé", "/cas-client.html", "Le résultat d'un accompagnement sur une page, sans le nom du client : secteur, taille, chiffres arrondis, à montrer au prochain prospect."],
       ],
     },
   ];
