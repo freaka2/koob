@@ -101,9 +101,10 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
+        ["Prospects", "/prospects.html"], ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
+        ["Suivre les prospects", "/prospects.html", "De la prise de contact à la signature : étape de chaque entreprise, relances à faire, montant en jeu et taux de transformation."],
         ["Estimer le potentiel", "/estimation.html", "Cinq chiffres connus du dirigeant, sans extraction : un ordre de grandeur de la trésorerie à récupérer et un texte d'accroche."],
         ["Faire remplir l'auto-évaluation", "/maturite.html", "Vingt affirmations notées par le dirigeant, sur place ou à distance (questionnaire envoyé par e-mail) : maturité par axe et priorités déclarées."],
         ["Charger les extractions du client", "/import.html", "Articles et mouvements de l'ERP ; le mapping s'enregistre pour les imports suivants."],

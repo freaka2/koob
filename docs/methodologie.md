@@ -742,6 +742,21 @@ tournée suit l'ordre des magasins, puis des codes.
 - Un constat devient une action du plan (rituel « Gemba walk », échéance à huit jours), avec l'écart et le motif de
   visite en commentaire.
 
+### Prospects
+
+Chaque prospect suit les étapes de la vente : premier contact, estimation envoyée, rendez-vous pris, démonstration
+faite, proposition remise, puis signé ou perdu. Chaque changement d'étape est daté.
+
+- **Montant en jeu** = somme des montants estimés des prospects en cours (ni signés ni perdus).
+- **Montant pondéré** = Σ montant × probabilité de l'étape : 5 % au premier contact, 10 % estimation envoyée, 20 %
+  rendez-vous pris, 35 % démonstration faite, 50 % proposition remise.
+- **Taux de transformation** = signés / (signés + perdus) ; **délai de signature** = jours moyens de la création à
+  l'entrée en « signé », pour les prospects suivis avant leur signature.
+- **À relancer** : prospect en cours dont la relance datée est arrivée, ou, sans relance datée, resté plus de 21 jours
+  à la même étape.
+- **Préremplissage** : entreprise et contact de la proposition, du pré-diagnostic ou de l'estimation de ce navigateur ;
+  montant = Σ (jours × tarif journalier + forfait mensuel × mois) des prestations retenues dans la proposition.
+
 ---
 
 ## 8. Hypothèses et limites connues

@@ -93,6 +93,9 @@ rien ne quitte le poste.
   attendue, mesuré à chaque import du client, et compte rendu de la revue du mois (faits marquants préremplis depuis
   koob, lecture du consultant, priorités, prochaine revue) sur une page A4 ou en présentation PowerPoint. L'exemple
   pose un accompagnement commencé trois mois avant les données.
+- `/prospects.html` : **prospects** du consultant, du premier contact à la signature : étape de chaque entreprise,
+  prochaine action et relance, montant en jeu et pondéré par l'étape, taux de transformation ; préremplissage depuis
+  l'estimation, le pré-diagnostic et la proposition en cours ; export Excel. Gardés dans le navigateur.
 - `/portefeuille.html` : **portefeuille clients** du consultant : une fiche par accompagnement (ajoutée depuis le suivi,
   ou reçue en JSON d'un client qui tient koob sur son poste), revues à tenir, renouvellements à préparer, données à
   redemander, objectifs en retard, revenu mensuel récurrent ; export Excel. Les fiches restent dans le navigateur et ne
@@ -248,7 +251,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    moins urgent.
 14. **Montrer un cas client** (`/cas-client.html`) : l'avant / après d'un client, anonymisé, pour convaincre le suivant.
 
-Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
+Les **prospects** (`/prospects.html`) gardent la trace de chaque entreprise approchée jusqu'à la signature. Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que

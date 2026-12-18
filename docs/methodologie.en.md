@@ -722,6 +722,21 @@ order of stores, then codes.
 - A finding becomes an action of the plan ("Gemba walk" routine, due in eight days), with the discrepancy and the
   reason for the visit as comment.
 
+### Prospects {#prospects}
+
+Each prospect goes through the sales stages: first contact, estimate sent, meeting booked, demo done, proposal handed
+over, then signed or lost. Each change of stage is dated.
+
+- **Amount at stake** = sum of the estimated amounts of ongoing prospects (neither signed nor lost).
+- **Weighted amount** = Σ amount × probability of the stage: 5% at first contact, 10% estimate sent, 20% meeting
+  booked, 35% demo done, 50% proposal handed over.
+- **Conversion rate** = signed / (signed + lost); **time to sign** = average days from creation to entering
+  "signed", for prospects tracked before their signature.
+- **To follow up**: ongoing prospect whose dated follow-up has come, or, without a dated follow-up, that has stayed
+  more than 21 days at the same stage.
+- **Prefill**: company and contact from the proposal, pre-diagnosis or estimate in this browser; amount = Σ (days ×
+  daily rate + monthly fee × months) of the services kept in the proposal.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
