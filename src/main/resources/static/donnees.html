@@ -338,7 +338,10 @@ const NATURE_ROUTE = { "/api/receptions": "RECEPTIONS", "/api/commandes-ouvertes
 async function appel(url, options) {
   if (options?.body instanceof FormData && window.koobClasseur) {
     // Un classeur Excel est lu dans le navigateur et part en CSV, comme une extraction.
-    options = { ...options, body: await window.koobClasseur.formulaireEnCsv(options.body, NATURE_ROUTE[url.replace(/\/apercu$/, "")]) };
+    // Nombres et dates écrits comme le mapping de l'import les relira (point décimal, motif de date imposé).
+    const mapping = mappings.find(m => m.id === options.body.get("mapping"));
+    options = { ...options, body: await window.koobClasseur.formulaireEnCsv(options.body, NATURE_ROUTE[url.replace(/\/apercu$/, "")],
+      window.koobClasseur.formatsPour(mapping)) };
   }
   const r = await fetch(url, options);
   if (r.status === 204) return null;

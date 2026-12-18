@@ -365,7 +365,8 @@ $("presentation").onclick = () => {
   const pied = `koob · ${koobI18n.t("Revue hebdomadaire")} · ${koobI18n.t("semaine")} ${semaine}`;
   koobClasseur.telecharger(koobDiapos.presentation(koobKitRituels.diapos(donnees, champs()), { pied }), `revue-hebdomadaire-s${semaine}.pptx`);
 };
-demarrer();
+// Les textes écrits par t() attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(demarrer);
 </script>
 </body>
 </html>

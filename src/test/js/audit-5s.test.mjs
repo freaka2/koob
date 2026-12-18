@@ -93,3 +93,9 @@ test("la relecture ne garde que des audits valides, des notes connues et des pho
   assert.deepEqual(A.relire(null), []);
   assert.match(A.nouvelId(0, 0.5), /^audit5s-0-[a-z0-9]+$/);
 });
+
+test("les audits sont rangés à part pour chaque espace en ligne", () => {
+  assert.equal(A.cle(), "koob.audit5s");
+  globalThis.koobEspace = { jeton: () => "abcdefghijklmnopqrstuvwxyz" };
+  try { assert.equal(A.cle(), "koob.audit5s.abcdefghijklmnop"); } finally { delete globalThis.koobEspace; }
+});

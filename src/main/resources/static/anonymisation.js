@@ -275,9 +275,46 @@
   }
   const reidentifierTexte = (texte, table) => texte.replace(MOTIF, p => table.has(p) ? table.get(p) : p);
 
+  // Valeurs réelles connues, les plus longues d'abord (une désignation avant le code qu'elle contient), par table.
+  const clesTriees = new WeakMap();
+  function clesDe(inverse) {
+    const c = clesTriees.get(inverse);
+    if (c && c.taille === inverse.size) return c.cles;
+    const cles = [...inverse.keys()].filter(k => k.length >= 2 && !aGarder(k)).sort((x, y) => y.length - x.length);
+    clesTriees.set(inverse, { taille: inverse.size, cles });
+    return cles;
+  }
+  const estMot = c => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+
+  /**
+   * Valeurs réelles écrites dans un texte libre (« ROUL-6204 · surstock », une observation, un titre d'action) :
+   * chacune, prise comme un mot entier, devient son pseudonyme. Au retour, reidentifier rétablit le texte.
+   */
+  function pseudonymiserDansTexte(texte, inverse) {
+    const trouves = [];
+    for (const k of clesDe(inverse)) {
+      if (k.length > texte.length) continue;
+      for (let i = texte.indexOf(k); i >= 0; i = texte.indexOf(k, i + 1)) {
+        const fin = i + k.length;
+        if (estMot(texte[i - 1]) || estMot(texte[fin]) || trouves.some(t => i < t.fin && fin > t.debut)) continue;
+        trouves.push({ debut: i, fin, pseudonyme: inverse.get(k) });
+      }
+    }
+    if (!trouves.length) return texte;
+    trouves.sort((x, y) => x.debut - y.debut);
+    let sortie = "", pos = 0;
+    for (const t of trouves) { sortie += texte.slice(pos, t.debut) + t.pseudonyme; pos = t.fin; }
+    return sortie + texte.slice(pos);
+  }
+
   /** Valeurs réelles saisies ou affichées par une page, renvoyées au serveur : remplacées par leur pseudonyme. */
   function versPseudonymes(valeur, inverse) {
-    if (typeof valeur === "string") return !aGarder(valeur) && inverse.has(valeur) ? inverse.get(valeur) : valeur;
+    if (typeof valeur === "string") {
+      if (aGarder(valeur)) return valeur;
+      if (inverse.has(valeur)) return inverse.get(valeur);
+      // Seul un texte libre (avec des espaces) est parcouru : un corps peut porter des milliers de codes isolés.
+      return /\s/.test(valeur) ? pseudonymiserDansTexte(valeur, inverse) : valeur;
+    }
     if (Array.isArray(valeur)) return valeur.map(v => versPseudonymes(v, inverse));
     if (valeur && typeof valeur === "object") {
       const o = {};

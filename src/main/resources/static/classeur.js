@@ -204,18 +204,36 @@
 
   const deux = n => String(n).padStart(2, "0");
 
-  /** Numéro de série Excel → « jj/mm/aaaa ». */
-  function dateExcel(serie, base1904) {
-    const ms = (base1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)) + Math.floor(serie) * 86_400_000;
-    const d = new Date(ms);
-    return `${deux(d.getUTCDate())}/${deux(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  /**
+   * Écriture des nombres et des dates lus dans un classeur. Le CSV produit est relu par le serveur avec le mapping
+   * choisi : un mapping « point décimal » retire les virgules, un motif de date imposé refuse les autres formats.
+   * Par défaut : virgule décimale et jj/mm/aaaa (mapping du modèle koob, détection automatique).
+   */
+  const FORMATS_PAR_DEFAUT = Object.freeze({ decimal: ",", date: "dd/MM/yyyy" });
+  /** Formats d'écriture qui conviennent à un mapping (formatNombre, formatDate). */
+  function formatsPour(mapping) {
+    return { decimal: mapping?.formatNombre === "POINT_DECIMAL" ? "." : ",",
+      date: typeof mapping?.formatDate === "string" && mapping.formatDate.trim() ? mapping.formatDate : FORMATS_PAR_DEFAUT.date };
+  }
+  /** Date écrite selon un motif Java simple (yyyy, yy, MM, M, dd, d ; heures à zéro). */
+  function ecrireDate(a, m, j, motif) {
+    const jetons = { yyyy: String(a), uuuu: String(a), yy: deux(a % 100), MM: deux(m), M: String(m), dd: deux(j), d: String(j),
+      HH: "00", H: "0", mm: "00", ss: "00" };
+    return motif.replace(/yyyy|uuuu|yy|MM|M|dd|d|HH|H|mm|ss/g, jeton => jetons[jeton]);
   }
 
-  /** Nombre tel qu'Excel l'enregistre (« 3.2000000000000002 ») → « 3,2 ». */
-  function nombreTexte(v) {
+  /** Numéro de série Excel → date au motif donné (jj/mm/aaaa par défaut). */
+  function dateExcel(serie, base1904, motif = FORMATS_PAR_DEFAUT.date) {
+    const ms = (base1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)) + Math.floor(serie) * 86_400_000;
+    const d = new Date(ms);
+    return ecrireDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), motif);
+  }
+
+  /** Nombre tel qu'Excel l'enregistre (« 3.2000000000000002 ») → « 3,2 » (ou « 3.2 » avec le point décimal). */
+  function nombreTexte(v, decimal = FORMATS_PAR_DEFAUT.decimal) {
     const n = Number(v);
     if (!Number.isFinite(n)) return v;
-    return String(Number(n.toPrecision(15))).replace(".", ",");
+    return String(Number(n.toPrecision(15))).replace(".", decimal);
   }
 
   /** Lettres de la référence de cellule (« AB12 ») → index de colonne (27). */
@@ -230,7 +248,7 @@
     return c - 1;
   }
 
-  function feuille(xml, partagees, dates, base1904) {
+  function feuille(xml, partagees, dates, base1904, formats = FORMATS_PAR_DEFAUT) {
     const lignes = [];
     let ligne = null, cellule = null, valeur = "", inline = "", dansV = false, dansIs = false, dansT = false, phon = 0, suivante = 0;
     for (const e of noeuds(xml)) {
@@ -263,7 +281,7 @@
           case "rPh": phon--; break;
           case "c":
             if (ligne && cellule) {
-              ligne[cellule.col] = valeurCellule(cellule, valeur, inline, partagees, dates, base1904);
+              ligne[cellule.col] = valeurCellule(cellule, valeur, inline, partagees, dates, base1904, formats);
               suivante = cellule.col + 1;
             }
             cellule = null;
@@ -280,22 +298,22 @@
     return sortie;
   }
 
-  function valeurCellule(c, valeur, inline, partagees, dates, base1904) {
+  function valeurCellule(c, valeur, inline, partagees, dates, base1904, formats) {
     switch (c.type) {
       case "s": return partagees[Number(valeur)] ?? "";
       case "inlineStr": return inline;
       case "str": return valeur;
       case "b": return valeur === "1" ? "VRAI" : "FAUX";
       case "e": return "";
-      case "d": { const d = valeur.slice(0, 10).split("-"); return d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : valeur; }
+      case "d": { const d = valeur.slice(0, 10).split("-").map(Number); return d.length === 3 && d.every(Number.isInteger) ? ecrireDate(d[0], d[1], d[2], formats.date) : valeur; }
       default:
         if (valeur === "") return "";
-        return dates[c.style] && Number.isFinite(Number(valeur)) ? dateExcel(Number(valeur), base1904) : nombreTexte(valeur);
+        return dates[c.style] && Number.isFinite(Number(valeur)) ? dateExcel(Number(valeur), base1904, formats.date) : nombreTexte(valeur, formats.decimal);
     }
   }
 
-  /** Lit un classeur .xlsx : ses feuilles, dans l'ordre, chacune en lignes de textes. */
-  async function lire(source) {
+  /** Lit un classeur .xlsx : ses feuilles, dans l'ordre, chacune en lignes de textes (nombres et dates aux formats donnés). */
+  async function lire(source, formats = FORMATS_PAR_DEFAUT) {
     const octets = source instanceof Uint8Array ? source : new Uint8Array(await source.arrayBuffer());
     const entrees = repertoire(octets);
     const texte = async nom => {
@@ -321,7 +339,7 @@
     for (const d of declarees) {
       const chemin = d.cible.startsWith("/") ? d.cible.slice(1) : "xl/" + d.cible.replace(/^\.\//, "");
       const xml = await texte(chemin);
-      if (xml != null) feuilles.push({ nom: d.nom, lignes: feuille(xml, partagees, dates, base1904) });
+      if (xml != null) feuilles.push({ nom: d.nom, lignes: feuille(xml, partagees, dates, base1904, formats) });
     }
     return { feuilles };
   }
@@ -358,13 +376,13 @@
    * Feuille d'un classeur à lire pour une nature de fichier (ARTICLES, MOUVEMENTS…) : celle qui porte son nom, sinon
    * la première feuille non vide. Pour les mouvements, une feuille « Consommations » mensuelle est convertie.
    */
-  function feuillePour(classeur, nature) {
+  function feuillePour(classeur, nature, formats = FORMATS_PAR_DEFAUT) {
     const noms = { ARTICLES: ["Articles", "Article"], MOUVEMENTS: ["Mouvements", "Mouvement"], RECEPTIONS: ["Réceptions", "Receptions"],
       COMMANDES_OUVERTES: ["Commandes ouvertes", "Commandes"] }[nature] ?? [];
     const nommee = trouverFeuille(classeur, ...noms);
     if (nommee && tableau(nommee)) return tableau(nommee);
     if (nature === "MOUVEMENTS" && trouverFeuille(classeur, "Consommations")) {
-      const m = mouvementsMensuels(classeur);
+      const m = mouvementsMensuels(classeur, formats);
       if (m.erreurs.length) throw new ErreurClasseur(m.erreurs.join("\n"));
       return { nom: "Consommations", entetes: ENTETES_MOUVEMENTS, lignes: m.lignes };
     }
@@ -373,10 +391,13 @@
     return premiere;
   }
 
-  /** Un fichier déposé, rendu en CSV s'il s'agit d'un classeur ; un CSV passe tel quel. */
-  async function enCsv(fichier, nature) {
+  /**
+   * Un fichier déposé, rendu en CSV s'il s'agit d'un classeur ; un CSV passe tel quel. Les formats (formatsPour) sont
+   * ceux du mapping qui relira le fichier.
+   */
+  async function enCsv(fichier, nature, formats = FORMATS_PAR_DEFAUT) {
     if (!(await estClasseur(fichier))) return fichier;
-    const t = feuillePour(await lire(fichier), nature);
+    const t = feuillePour(await lire(fichier, formats), nature, formats);
     return fichierCsv(fichier.name.replace(/\.xls[xm]?$/i, "") + "-" + normaliser(t.nom) + ".csv", t.entetes, t.lignes);
   }
 
@@ -384,12 +405,12 @@
    * Formulaire prêt à envoyer : chaque classeur qu'il porte devient un CSV. La nature du fichier vient du nom du champ
    * (articles, mouvements), du champ « nature », sinon de celle donnée par l'appelant.
    */
-  async function formulaireEnCsv(formulaire, natureParDefaut) {
+  async function formulaireEnCsv(formulaire, natureParDefaut, formats = FORMATS_PAR_DEFAUT) {
     const sortie = new FormData();
     for (const [cle, valeur] of formulaire.entries()) {
       if (valeur instanceof File && valeur.size) {
         const nature = { articles: "ARTICLES", mouvements: "MOUVEMENTS" }[cle] ?? formulaire.get("nature") ?? natureParDefaut;
-        const csv = await enCsv(valeur, nature);
+        const csv = await enCsv(valeur, nature, formats);
         sortie.append(cle, csv, csv.name);
       } else {
         sortie.append(cle, valeur);
@@ -432,12 +453,6 @@
     return /^-?\d+(?:[.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : NaN;
   }
 
-  /** Dernier jour du mois « aaaa-mm », au format jj/mm/aaaa. */
-  function dernierJour(ym) {
-    const [a, m] = ym.split("-").map(Number);
-    return `${deux(new Date(Date.UTC(a, m, 0)).getUTCDate())}/${deux(m)}/${a}`;
-  }
-
   /**
    * Convertit les feuilles mensuelles du modèle en mouvements au format du modèle koob :
    * une consommation (quantité négative) par article et par mois, datée du 1er du mois, sauf le dernier mois, daté de
@@ -445,7 +460,7 @@
    * feuille « Réceptions » si elle est remplie, sinon égale à la consommation du mois, le même jour (stock supposé
    * stable, au niveau du stock actuel).
    */
-  function mouvementsMensuels(classeur) {
+  function mouvementsMensuels(classeur, formats = FORMATS_PAR_DEFAUT) {
     const erreurs = [];
     const consos = tableau(trouverFeuille(classeur, "Consommations") ?? { nom: "Consommations", lignes: [] });
     if (!consos) return { lignes: [], erreurs: ["La feuille « Consommations » est vide"], mois: [], receptionsSaisies: false };
@@ -487,9 +502,9 @@
     // Mois portant au moins une quantité : la période s'arrête au dernier mois rempli.
     const tous = [...new Set(cles.map(k => k[2]))].sort();
     const dernier = tous[tous.length - 1];
-    const dateDe = ym => ym === dernier ? dernierJour(ym) : `01/${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+    const dateDe = ym => { const [a, m] = ym.split("-").map(Number); return ecrireDate(a, m, ym === dernier ? new Date(Date.UTC(a, m, 0)).getUTCDate() : 1, formats.date); };
     const lignes = [];
-    const fmt = q => String(Number(q.toPrecision(15))).replace(".", ",");
+    const fmt = q => nombreTexte(q, formats.decimal);
     for (const [code, site, ym] of cles) {
       const k = code + "\u0000" + site + "\u0000" + ym;
       const consomme = c.valeurs.get(k) ?? 0;
@@ -670,7 +685,7 @@
     setTimeout(() => URL.revokeObjectURL(lien.href), 10_000);
   }
 
-  const api = { lire, telechargerModele, telecharger, ecrire, zip, xmlTexte, parties, estClasseur, enCsv, formulaireEnCsv, feuillePour, preparerModele, mouvementsMensuels, mois, modele, douzeMois,
+  const api = { FORMATS_PAR_DEFAUT, formatsPour, ecrireDate, lire, telechargerModele, telecharger, ecrire, zip, xmlTexte, parties, estClasseur, enCsv, formulaireEnCsv, feuillePour, preparerModele, mouvementsMensuels, mois, modele, douzeMois,
     tableau, versCsv, colonne, ErreurClasseur, SITE_PAR_DEFAUT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   racine.koobClasseur = api;

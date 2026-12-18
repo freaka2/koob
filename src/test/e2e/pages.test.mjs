@@ -86,6 +86,10 @@ for (const page of PAGES) {
       assert.equal(reponse.status(), 200);
       const texte = (await onglet.locator("body").innerText()).trim();
       assert.ok(texte.length > 50, "page vide");
+      // Un élément masqué (attribut hidden) ne doit pas réapparaître à cause d'une règle display de la page.
+      const visibles = await onglet.evaluate(() => [...document.querySelectorAll("[hidden]")]
+        .filter(e => getComputedStyle(e).display !== "none").map(e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "")));
+      assert.deepEqual(visibles, [], "éléments masqués pourtant affichés");
       assert.deepEqual(erreurs, []);
     } finally {
       await contexte.close();
@@ -354,7 +358,8 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
   const onglet = await contexte.newPage();
   try {
     await onglet.goto(BASE + "/decisions.html", { waitUntil: "networkidle" });
-    await onglet.evaluate(() => { localStorage.setItem("koob.parametres", "{}"); localStorage.setItem("koob.acces", "garde"); });
+    await onglet.evaluate(() => { localStorage.setItem("koob.parametres", "{}"); localStorage.setItem("koob.acces", "garde");
+      localStorage.setItem("koob.prospects", "[]"); localStorage.setItem("koob.portefeuille", "[]"); localStorage.setItem("koob.audit5s", "{}"); });
     const scenario = await (await fetch(BASE + "/api/scenarios", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ libelle: "À effacer" }) })).json();
     assert.ok(scenario.id, "scénario non créé");
@@ -373,7 +378,8 @@ test("la démo se remet à zéro depuis le menu des profils", async () => {
     // Les auto-évaluations reviennent aux deux de l'exemple.
     const evaluations = await (await fetch(BASE + "/api/maturite")).json();
     assert.deepEqual(evaluations.map(r => r.scoreGlobal), [60, 25]);
-    assert.deepEqual(await onglet.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("koob."))), ["koob.acces"]);
+    // Les données du consultant (prospects, portefeuille) restent ; celles de la démonstration partent.
+    assert.deepEqual(await onglet.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("koob.")).sort()), ["koob.acces", "koob.portefeuille", "koob.prospects"]);
     await onglet.evaluate(() => localStorage.clear());
   } finally {
     await contexte.close();

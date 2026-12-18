@@ -48,7 +48,8 @@ reconnues par leurs en-têtes (mêmes synonymes que le serveur) et par les mappi
 - La table pseudonyme → valeur réelle est chiffrée dans le navigateur (AES-256-GCM, clé dérivée de `p`), puis
   confiée au serveur (`/api/espace/correspondances`), qui la chiffre une seconde fois avec la clé de l'espace.
 - Le navigateur remet les vraies valeurs dans les réponses JSON et les exports CSV, et retraduit en
-  pseudonymes les valeurs que la page renvoie (taux par article, affectations…). Tout se fait dans
+  pseudonymes les valeurs que la page renvoie (taux par article, affectations…), y compris un code ou une
+  désignation écrits dans un texte libre (titre d'action, fiche A3, observation), pris comme mot entier. Tout se fait dans
   [`espace.js`](../src/main/resources/static/espace.js) ; le module est testé sous Node (`node --test 'src/test/js/*.test.mjs'`).
 - Restent en clair pour le serveur : quantités, dates, prix, sites, magasins, types de mouvement, postes.
   Le tri alphabétique fait par le serveur suit les pseudonymes.

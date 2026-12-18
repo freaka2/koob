@@ -321,7 +321,8 @@ async function creerAction(id, code) {
 
 /* ---------- Démarrage ---------- */
 $("echelle").innerHTML = `<span>Notes :</span> ${A.ECHELLE.map((l, n) => `<b>${n}</b> <span>${l}</span>`).join(" · ")} · <b>s.o.</b> <span>sans objet</span>`;
-afficherZones();
+// Les textes écrits par t() attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(afficherZones);
 </script>
 </body>
 </html>

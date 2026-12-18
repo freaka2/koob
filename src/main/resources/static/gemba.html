@@ -233,7 +233,8 @@ $("exporter").onclick = () => {
     `gemba-walk-koob-${tournee.creeLe}.xlsx`);
 };
 
-charger().catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Les données n'ont pas pu être lues.</div>`; });
+// Les textes écrits par t() attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(charger).catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Les données n'ont pas pu être lues.</div>`; });
 </script>
 </body>
 </html>

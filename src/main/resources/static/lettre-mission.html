@@ -166,7 +166,7 @@ function construire() {
   const texteClause = k => clause(k) ? `<p data-sans-traduction>${esc(clause(k))}</p>` : "";
   const nom = (v, defaut) => v ? `<b data-sans-traduction>${esc(v)}</b>` : `<b>${defaut}</b>`;
 
-  const lignes = h.lignes.map(l => `<tr><td data-sans-traduction>${esc(l.libelle)}</td>
+  const lignes = h.lignes.map(l => `<tr><td>${esc(l.libelle)}</td>
     <td class="n num">${l.jours ? `<span>${fmt1.format(l.jours)}</span> <span>j</span> × <span>${eur(h.tarif)}</span>` : ""}</td>
     <td class="n num">${l.forfait && l.mois ? `<span>${eur(l.forfait)}</span> × <span>${l.mois}</span> <span>mois</span>` : ""}</td>
     <td class="n num">${eur(l.total)}</td></tr>`).join("");

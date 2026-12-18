@@ -426,6 +426,7 @@ $("presentation").onclick = async () => {
 };
 
 (async () => {
+  await (window.koobI18n?.pret ?? Promise.resolve());   // les textes écrits par t() attendent le dictionnaire
   try {
     [suivi, bilan] = await Promise.all([api("/api/suivi"), api("/api/actions/bilan").catch(() => null)]);
     afficher();

@@ -110,7 +110,7 @@ label.entier { grid-column: 1 / -1; }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const t = s => window.koobI18n?.t(s) ?? s;
-const D = window.koobDemo, P = window.koobProspects;
+const D = window.koobCompteRenduDemo, P = window.koobProspects;
 const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const pourcent = v => fmt1.format(v * 100) + " %";
@@ -196,7 +196,8 @@ $("avancer").onclick = () => {
   $("etat").innerHTML = `<span>Prospect mis à jour :</span> <span>${P.ETAPES[maj.etape].libelle}</span>${maj.relance ? ` · <span>relance le</span> <span>${dateFr(maj.relance)}</span>` : ""}`;
 };
 
-charger();
+// Les textes écrits par t() (l'e-mail) attendent le dictionnaire.
+(window.koobI18n?.pret ?? Promise.resolve()).then(charger);
 </script>
 </body>
 </html>

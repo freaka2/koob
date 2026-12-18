@@ -72,6 +72,23 @@ test("les valeurs renvoyées au serveur repassent en pseudonymes, clés comprise
     { article: "ZK0000000001", tauxParArticle: { ZK0000000001: 0.98 }, classe: "A", familles: ["ZK0000000002"], n: 3 });
 });
 
+test("un code ou une désignation écrits dans un texte libre partent aussi en pseudonymes, mot entier seulement", () => {
+  const inverse = new Map([["ROUL-6204", "ZK0000000001"], ["Roulement SKF 6204", "ZK0000000002"], ["12", "ZK0000000003"], ["A", "ZK0000000004"]]);
+  const envoye = A.versPseudonymes({
+    titre: "Article ROUL-6204 : surstock · Roulement SKF 6204",
+    situation: "Le ROUL-6204, vu le 2012-05-01 : 12 pièces (classe A)",
+    code: "ROUL-6204", seul: "ROUL-6204X",
+  }, inverse);
+  assert.deepEqual(envoye, {
+    titre: "Article ZK0000000001 : surstock · ZK0000000002",
+    situation: "Le ZK0000000001, vu le 2012-05-01 : ZK0000000003 pièces (classe A)",
+    code: "ZK0000000001", seul: "ROUL-6204X",
+  });
+  // Au retour, le texte affiché redevient celui saisi.
+  const table = new Map([...inverse].map(([v, p]) => [p, v]));
+  assert.equal(A.reidentifierTexte(envoye.titre, table), "Article ROUL-6204 : surstock · Roulement SKF 6204");
+});
+
 test("table de correspondance : chiffrée, illisible sans la clé du navigateur", async () => {
   const table = new Map([["ZK0000000001", "Roulement 6204 — client secret"]]);
   const chiffre = await A.chiffrerTable(table, CLE);
