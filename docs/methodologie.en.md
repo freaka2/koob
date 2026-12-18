@@ -737,6 +737,20 @@ over, then signed or lost. Each change of stage is dated.
 - **Prefill**: company and contact from the proposal, pre-diagnosis or estimate in this browser; amount = Σ (days ×
   daily rate + monthly fee × months) of the services kept in the proposal.
 
+### Demo report {#compte-rendu-de-demonstration}
+
+The report is filled in right after the demo. It becomes a follow-up e-mail, in plain text:
+
+- **Key figures**, as chosen, from the analysis of the loaded data: stock value, overstock (and number of items),
+  dormant stock (and number of items), releasable cash, estimated annual gain, observed service level, items out of
+  stock over the period. By default: stock value, overstock, cash, service.
+- **Sections**: what made them react, priorities, questions and answers (one idea per line, typed bullets removed),
+  next step and its date; an empty section does not appear.
+- The e-mail is copied or opened in the user's mail client, without recipient: nothing is sent on its own.
+- **Prospect**: the stage moves to "demo done" if it was earlier (never backwards, never for a signed or lost
+  prospect); the next step becomes the next action, its date the follow-up; the notes receive the date, the
+  participants and the first three reactions.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}

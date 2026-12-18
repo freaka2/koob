@@ -757,6 +757,20 @@ faite, proposition remise, puis signé ou perdu. Chaque changement d'étape est 
 - **Préremplissage** : entreprise et contact de la proposition, du pré-diagnostic ou de l'estimation de ce navigateur ;
   montant = Σ (jours × tarif journalier + forfait mensuel × mois) des prestations retenues dans la proposition.
 
+### Compte rendu de démonstration
+
+Le compte rendu se remplit à la sortie de la démonstration. Il devient un e-mail de suite, en texte brut :
+
+- **Chiffres clés**, au choix, tirés de l'analyse des données chargées : valeur du stock, surstock (et nombre
+  d'articles), stock dormant (et nombre d'articles), trésorerie libérable, gain annuel estimé, taux de service
+  observé, articles en rupture sur la période. Par défaut : valeur du stock, surstock, trésorerie, service.
+- **Rubriques** : ce qui a fait réagir, priorités, questions et réponses (une idée par ligne, les puces saisies sont
+  retirées), prochaine étape et sa date ; une rubrique vide n'apparaît pas.
+- L'e-mail est copié ou ouvert dans la messagerie de l'utilisateur, sans destinataire : rien ne part seul.
+- **Prospect** : l'étape passe à « démonstration faite » si elle était avant (jamais en arrière, jamais pour un
+  prospect signé ou perdu) ; la suite devient la prochaine action, sa date la relance ; les notes reçoivent la date,
+  les participants et les trois premières réactions.
+
 ---
 
 ## 8. Hypothèses et limites connues

@@ -101,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Prospects", "/prospects.html"], ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
+        ["Prospects", "/prospects.html"], ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Compte rendu de démo", "/demo.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Suivre les prospects", "/prospects.html", "De la prise de contact à la signature : étape de chaque entreprise, relances à faire, montant en jeu et taux de transformation."],
@@ -115,6 +115,7 @@
         ["Chiffrer les leviers", "/#sTaux", "« Et si… ? » et scénarios : trésorerie libérée et gain annuel par politique."],
         ["Remettre le pré-diagnostic", "/prediagnostic.html", "Une page à laisser au dirigeant : chiffres clés, constats, maturité et ordre du jour de la démonstration."],
         ["Bâtir le plan d'actions", "/decisions.html", "Décisions proposées, gains estimés, puis mesurés au prochain import."],
+        ["Envoyer le compte rendu de démonstration", "/demo.html", "Le jour même : chiffres vus sur ses données, réactions, priorités et suite convenue, en un e-mail prêt à envoyer ; le prospect avance d'une étape."],
         ["Restituer au comité", "/presentation.html", "La présentation construite sur les chiffres du client."],
         ["Proposer l'accompagnement", "/proposition.html", "Deux pages à remettre : prestations choisies d'après les priorités, investissement et retour sur investissement."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],

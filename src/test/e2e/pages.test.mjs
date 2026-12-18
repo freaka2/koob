@@ -1397,6 +1397,57 @@ test("les prospects vont du premier contact à la signature, avec relances et mo
   }
 });
 
+test("le compte rendu de démonstration fait l'e-mail de suite et avance le prospect", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/prospects.html", { waitUntil: "networkidle" });
+    await onglet.evaluate(() => { localStorage.removeItem("koob.demo"); localStorage.setItem("koob.prospects", JSON.stringify([{ id: "prospect-fonderie-martin",
+      entreprise: "Fonderie Martin", contact: "Monsieur Martin", etape: "RDV", historique: [{ etape: "RDV", le: "2026-12-01" }], creeLe: "2026-12-01", notes: "Salon" }])); });
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.click('[data-ouvrir="prospect-fonderie-martin"]');
+    await onglet.click("#fDemo");
+    await onglet.waitForFunction(() => document.querySelector("#corps").textContent.includes("Valeur du stock"));
+    assert.equal(await onglet.inputValue("#prospect"), "prospect-fonderie-martin");
+    assert.equal(await onglet.inputValue("#entreprise"), "Fonderie Martin");
+
+    // Chiffres de l'exemple chargé, réactions et suite convenue dans l'e-mail.
+    await onglet.check('[data-chiffre="DORMANT"]');
+    await onglet.uncheck('[data-chiffre="SERVICE"]');
+    await onglet.fill("#reactions", "Le surstock des roulements\n- Les dormants");
+    await onglet.fill("#suite", "Remise de la proposition");
+    await onglet.fill("#suiteLe", "2026-12-22");
+    const corps = await onglet.textContent("#corps");
+    assert.match(corps, /^Bonjour Monsieur Martin,/);
+    assert.match(corps, /- Valeur du stock : [\d,]+ M€/);
+    assert.match(corps, /- Stock dormant : \d+ k€ \(10 articles sans mouvement\)/);
+    assert.ok(!corps.includes("Taux de service"));
+    assert.match(corps, /Ce qui vous a fait réagir :\n- Le surstock des roulements\n- Les dormants/);
+    assert.match(corps, /Prochaine étape : Remise de la proposition \(22\/12\/2026\)\./);
+    assert.match(await onglet.textContent("#objet"), /^Suite à notre démonstration du \d{2}\/\d{2}\/\d{4} · Fonderie Martin$/);
+    assert.match(await onglet.getAttribute("#messagerie", "href"), /^mailto:\?subject=Suite%20%C3%A0%20notre/);
+
+    // Le prospect avance d'une étape, une seule fois ; le compte rendu est gardé.
+    await onglet.click("#avancer");
+    assert.match(await onglet.textContent("#etat"), /Prospect mis à jour : Démonstration faite · relance le 22\/12\/2026/);
+    assert.ok(await onglet.isDisabled("#avancer"));
+    const p = await onglet.evaluate(() => JSON.parse(localStorage.getItem("koob.prospects"))[0]);
+    assert.equal(p.etape, "DEMO");
+    assert.equal(p.prochaineAction, "Remise de la proposition");
+    assert.match(p.notes, /^Salon\n\nDémonstration du \d{4}-\d{2}-\d{2}\n- Le surstock des roulements/);
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.waitForFunction(() => document.querySelector("#corps").textContent.includes("Valeur du stock"));
+    assert.equal(await onglet.inputValue("#suite"), "Remise de la proposition");
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await onglet.evaluate(() => { localStorage.removeItem("koob.demo"); localStorage.removeItem("koob.prospects"); }).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

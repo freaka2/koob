@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Compte rendu de démonstration</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --gain: #0c8a5f; --gain-doux: #e3f6ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input, select, textarea, button { font: inherit; color: var(--texte); }
+button, .bouton { cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; display: inline-block; }
+button.primaire, a.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+main { max-width: 1300px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+.chapeau { color: var(--doux); margin: 0 0 16px; max-width: 900px; }
+.colonnes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.carte { background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 10px rgba(16,24,40,.06); min-width: 0; }
+.grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); min-width: 0; }
+label.entier { grid-column: 1 / -1; }
+.carte input, .carte select, .carte textarea { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; width: 100%; min-width: 0; font-size: 14px; }
+.carte textarea { min-height: 76px; resize: vertical; }
+.chiffres { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 2px; }
+.chiffres label { flex-direction: row; align-items: center; gap: 6px; color: var(--texte); font-size: 13px; }
+.chiffres input { width: auto; }
+.apercu .objet { font-weight: 700; margin-bottom: 8px; overflow-wrap: anywhere; }
+.apercu pre { white-space: pre-wrap; font: inherit; margin: 0; background: #f8f9fb; border: 1px solid var(--trait); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+.boutons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.etat { color: var(--gain); font-weight: 600; }
+.doux { color: var(--doux); }
+@media print {
+  body { background: #fff; }
+  .outils, .ecran, .formulaire { display: none !important; }
+  .colonnes { display: block; }
+  .carte { box-shadow: none; padding: 0; }
+  .apercu pre { border: 0; background: none; padding: 0; }
+}
+@media (max-width: 900px) {
+  .outils { position: static; padding: 10px 12px; }
+  main { padding: 14px 12px 30px; }
+  .colonnes, .grille { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <div class="droite">
+    <a class="bouton" href="/prospects.html">Prospects</a>
+    <a class="bouton" href="/proposition.html">Proposition</a>
+    <a class="bouton" href="/methode.html#compte-rendu-de-demonstration">Méthode</a>
+  </div>
+</div>
+<main>
+  <h1>Compte rendu de démonstration</h1>
+  <p class="chapeau">À la sortie de la démonstration, tant que c'est frais : ce qui a fait réagir le dirigeant, ses priorités, ses
+    questions et la suite convenue. koob en fait l'e-mail de suite, avec les chiffres vus sur ses données, et avance le prospect.</p>
+  <div class="colonnes">
+    <section class="carte formulaire">
+      <div class="grille form">
+        <label class="entier">Prospect<select id="prospect"></select></label>
+        <label>Entreprise<input id="entreprise" maxlength="120"></label>
+        <label>Contact<input id="contact" maxlength="120" placeholder="ex. : Monsieur Martin"></label>
+        <label>Date de la démonstration<input id="date" type="date"></label>
+        <label>Participants<input id="participants" maxlength="300" placeholder="ex. : DG, responsable supply chain"></label>
+        <div class="entier"><label>Chiffres à citer (données chargées dans koob)</label><div class="chiffres" id="chiffres"></div></div>
+        <label class="entier">Ce qui l'a fait réagir (une idée par ligne)<textarea id="reactions" maxlength="2000"></textarea></label>
+        <label class="entier">Ses priorités<textarea id="priorites" maxlength="2000"></textarea></label>
+        <label class="entier">Ses questions, et nos réponses<textarea id="objections" maxlength="2000"></textarea></label>
+        <label>Prochaine étape convenue<input id="suite" maxlength="200"></label>
+        <label>Pour le<input id="suiteLe" type="date"></label>
+        <label class="entier">Signature<textarea id="signature" maxlength="200" style="min-height:48px"></textarea></label>
+      </div>
+      <div class="boutons ecran">
+        <button id="avancer" disabled title="Étape « démonstration faite », prochaine action et relance datée, résumé dans les notes">Mettre à jour le prospect</button>
+        <span class="etat" id="etat"></span>
+      </div>
+    </section>
+    <section class="carte apercu">
+      <h2 class="ecran">E-mail de suite</h2>
+      <div class="objet" id="objet" data-sans-traduction></div>
+      <pre id="corps" data-sans-traduction></pre>
+      <div class="boutons ecran">
+        <button id="copier" class="primaire">Copier l'e-mail</button>
+        <a class="bouton" id="messagerie" href="#">Ouvrir dans la messagerie</a>
+        <button id="imprimer">Imprimer</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="/prospects.js"></script>
+<script src="/demo.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const D = window.koobDemo, P = window.koobProspects;
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pourcent = v => fmt1.format(v * 100) + " %";
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function euros(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt1.format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+const CHAMPS = ["entreprise", "contact", "date", "participants", "reactions", "priorites", "objections", "suite", "suiteLe", "signature"];
+const LIBRE = "libre";
+
+let synthese = null, prospects = P.charger(), cle = LIBRE, cr = null;
+
+function remplir() {
+  for (const c of CHAMPS) $(c).value = cr[c] ?? "";
+  $("chiffres").innerHTML = Object.entries(D.CHIFFRES).map(([c, d]) => `<label><input type="checkbox" data-chiffre="${c}" ${cr.chiffres.includes(c) ? "checked" : ""}
+    ${synthese && Number.isFinite(synthese[d.champ]) ? "" : "disabled"}> <span>${d.libelle}</span></label>`).join("");
+  document.querySelectorAll("[data-chiffre]").forEach(c => c.onchange = () => {
+    cr.chiffres = Object.keys(D.CHIFFRES).filter(k => document.querySelector(`[data-chiffre="${k}"]`).checked);
+    garder();
+  });
+  $("avancer").disabled = cle === LIBRE;
+  $("etat").textContent = "";
+  apercu();
+}
+
+function choisir(id) {
+  cle = prospects.some(p => p.id === id) ? id : LIBRE;
+  cr = D.charger(cle);
+  const p = prospects.find(x => x.id === cle);
+  if (p) { cr.prospectId = p.id; cr.entreprise ||= p.entreprise; cr.contact ||= p.contact; }
+  cr.date ??= aujourdhui();
+  if (!cr.signature) { try { cr.signature = JSON.parse(localStorage.getItem("koob.proposition"))?.auteur ?? ""; } catch (_) {} }
+  remplir();
+}
+
+function garder() { D.enregistrer(cle, cr); apercu(); }
+
+function courriel() {
+  return D.courriel(cr, D.chiffres(synthese, cr.chiffres), { euros, pourcent, date: dateFr, nombre: v => fmt0.format(v), t });
+}
+function apercu() {
+  const m = courriel();
+  $("objet").textContent = m.objet;
+  $("corps").textContent = m.corps;
+  $("messagerie").href = D.mailto(m);
+}
+
+async function charger() {
+  try {
+    const parametres = await (await fetch("/api/analyse/parametres")).json();
+    const r = await fetch("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
+    synthese = r.ok ? (await r.json()).synthese : null;
+  } catch (_) { synthese = null; }
+  const enCours = prospects.filter(p => !P.CLOSES.includes(p.etape));
+  $("prospect").innerHTML = `<option value="${LIBRE}">${esc(t("— Autre entreprise —"))}</option>` +
+    enCours.map(p => `<option value="${esc(p.id)}" data-sans-traduction>${esc(p.entreprise)} · ${esc(t(P.ETAPES[p.etape].libelle))}</option>`).join("");
+  const demande = new URLSearchParams(location.search).get("prospect");
+  if (demande && enCours.some(p => p.id === demande)) $("prospect").value = demande;
+  choisir($("prospect").value);
+}
+
+$("prospect").onchange = () => choisir($("prospect").value);
+for (const c of CHAMPS) $(c).addEventListener("input", () => { cr[c] = $(c).value || (c === "date" || c === "suiteLe" ? null : ""); garder(); });
+$("copier").onclick = async () => {
+  const m = courriel();
+  try { await navigator.clipboard.writeText(`${m.objet}\n\n${m.corps}`); $("copier").textContent = t("Copié ✓"); }
+  catch (_) { $("copier").textContent = t("Copie impossible"); }
+  setTimeout(() => { $("copier").textContent = t("Copier l'e-mail"); }, 2000);
+};
+$("imprimer").onclick = () => window.print();
+$("avancer").onclick = () => {
+  prospects = P.charger();
+  const p = prospects.find(x => x.id === cle);
+  if (!p) return;
+  const maj = P.modifier(p, D.pourProspect(p, cr, { etapes: P.ETAPES, aujourdhui: aujourdhui() }), aujourdhui());
+  prospects = prospects.map(x => x.id === p.id ? maj : x);
+  P.enregistrer(prospects);
+  $("avancer").disabled = true;
+  $("etat").innerHTML = `<span>Prospect mis à jour :</span> <span>${P.ETAPES[maj.etape].libelle}</span>${maj.relance ? ` · <span>relance le</span> <span>${dateFr(maj.relance)}</span>` : ""}`;
+};
+
+charger();
+</script>
+</body>
+</html>

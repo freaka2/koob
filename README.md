@@ -96,6 +96,9 @@ rien ne quitte le poste.
 - `/prospects.html` : **prospects** du consultant, du premier contact à la signature : étape de chaque entreprise,
   prochaine action et relance, montant en jeu et pondéré par l'étape, taux de transformation ; préremplissage depuis
   l'estimation, le pré-diagnostic et la proposition en cours ; export Excel. Gardés dans le navigateur.
+- `/demo.html` : **compte rendu de démonstration** : chiffres vus sur les données, réactions, priorités, questions et
+  suite convenue deviennent l'e-mail de suite (copié ou ouvert dans la messagerie) ; le prospect passe à
+  « démonstration faite » avec sa relance datée.
 - `/portefeuille.html` : **portefeuille clients** du consultant : une fiche par accompagnement (ajoutée depuis le suivi,
   ou reçue en JSON d'un client qui tient koob sur son poste), revues à tenir, renouvellements à préparer, données à
   redemander, objectifs en retard, revenu mensuel récurrent ; export Excel. Les fiches restent dans le navigateur et ne
@@ -255,7 +258,7 @@ Les **prospects** (`/prospects.html`) gardent la trace de chaque entreprise appr
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
 sur place ou à distance (bouton *Questionnaire à distance*, puis *Importer des réponses* au retour), importer ses
 extractions, puis lui laisser le **pré-diagnostic** (`/prediagnostic.html`) qui met côte à côte ce que
-disent ses données et ce qu'il a déclaré. Après la démonstration, la **proposition** (`/proposition.html`) chiffre
+disent ses données et ce qu'il a déclaré. Le jour même, le **compte rendu de démonstration** (`/demo.html`) part par e-mail. Après la démonstration, la **proposition** (`/proposition.html`) chiffre
 l'accompagnement et son retour sur investissement. Six mois plus tard, une nouvelle évaluation montre le chemin parcouru.
 
 L'exemple existe dans quatre **secteurs** : mécanique de précision (par défaut), agroalimentaire, négoce de matériel
