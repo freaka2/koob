@@ -101,6 +101,10 @@ rien ne quitte le poste.
   prospect : secteur et taille à la place du nom, montants arrondis (ou retirés), écarts avant / après, ce qui a été
   fait, témoignage ; les textes sont relus contre une liste de noms à ne jamais citer. Impression A4, diapositive
   PowerPoint ou texte à copier.
+- `/gemba.html` : **gemba walk**, la tournée terrain préparée par les données : articles en surstock, dormants, en
+  rupture, mal placés et contrôles de classe A, sur un site, dans l'ordre des magasins. Sur place (téléphone ou feuille
+  imprimée), stock constaté et observations ; écarts chiffrés, exactitude des stocks, et chaque constat devient une
+  action du plan en un clic. Export Excel.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -235,6 +239,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
    Le kit Excel et la présentation PowerPoint se laissent au client pour tenir les rituels sans koob ouvert.
+   Le **gemba walk** (`/gemba.html`) emmène l'équipe voir sur le terrain les articles que les données signalent.
 11. **Coacher la résolution de problèmes** (`/a3.html`) : une feuille A3 par problème qui revient, des « 5 pourquoi »
    à la solution généralisée, contre-mesures suivies au plan d'actions.
 12. **Suivre l'accompagnement** (`/suivi.html`) : chaque mois, l'import du client fait avancer la trajectoire face aux

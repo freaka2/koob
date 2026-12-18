@@ -700,6 +700,28 @@ the engagement's starting baseline with the latest reading of the follow-up.
 - **Review**: each text is compared with the list of names never to mention (the client's name by default), ignoring
   case and accents and on whole words; as long as a name is found, printing, the slide and copying are blocked.
 
+### Gemba walk {#gemba-walk}
+
+The floor walk is prepared from the analysis of the chosen site (by default, the one holding the most stock value).
+For each reason, in this order, koob keeps the first items not chosen yet:
+
+- **Overstock** (4): highest overstock value, dormant items excluded;
+- **Dormant stock** (3): highest stock value (stock × price);
+- **Observed stockouts** (3): observed availability below 95%, class A first, then the lowest availability;
+- **Location to review** (2): consumed item whose current location (read from the store name, with the same words as
+  the layout screen) is not the recommended one, highest consumption value first;
+- **Accuracy check** (2): class A items with the highest stock value.
+
+An item also keeps the other reasons that apply to it (the check only if it was chosen for it). The walk follows the
+order of stores, then codes.
+
+- **Discrepancy** = counted stock − expected stock (final stock in the data); **accurate stock** if |discrepancy| ≤ 2%
+  of the expected stock (a zero expected stock must be counted as zero).
+- **Inventory accuracy** = accurate items / counted items.
+- **Value of discrepancies** = Σ |discrepancy| × price; **net discrepancy** = Σ discrepancy × price.
+- A finding becomes an action of the plan ("Gemba walk" routine, due in eight days), with the discrepancy and the
+  reason for the visit as comment.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}

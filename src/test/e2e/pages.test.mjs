@@ -1259,6 +1259,74 @@ test("le cas client anonymisé montre l'avant / après sans le nom du client", a
   }
 });
 
+test("le gemba walk prépare la tournée, chiffre les écarts et fait d'un constat une action du plan", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  let actionId = null;
+  try {
+    await onglet.goto(BASE + "/rituels.html", { waitUntil: "networkidle" });
+    await onglet.click("a[href='/gemba.html']");
+    await onglet.locator(".ligne").first().waitFor();
+    // Tournée préparée sur le premier site, chaque article avec son motif de visite.
+    assert.equal(await onglet.inputValue("#site"), "1000");
+    const nb = await onglet.locator(".ligne").count();
+    assert.ok(nb >= 8 && nb <= 14, `${nb} articles`);
+    assert.equal(await onglet.locator(".ligne .motif.SURSTOCK").count() >= 3, true);
+    assert.equal(await onglet.locator(".ligne .motif.DORMANT").count() >= 1, true);
+    assert.match(await onglet.textContent("#chapeau"), /site 1000 · données au 31\/12\/2025/);
+
+    // Comptage : un stock exact, un écart chiffré.
+    const theorique = async n => Number((await onglet.textContent(`.ligne:nth-child(${n + 1}) .compte b`)).replace(/[^\d,]/g, "").replace(",", "."));
+    const t0 = await theorique(0), t1 = await theorique(1);
+    await onglet.fill('input[data-constate="0"]', String(t0));
+    await onglet.fill('input[data-constate="1"]', String(Math.round(t1 * 0.5)));
+    assert.equal((await onglet.textContent("#ecart0")).trim(), "stock exact");
+    assert.match(await onglet.textContent("#ecart1"), /^écart −[\d\s\u202f,]+ \w+ · −[\d\s\u202f,]+ k?€$/);
+    assert.match(await onglet.textContent("#bilan"), /Articles comptés\s*2 \/ \d+/);
+    assert.match(await onglet.textContent("#bilan"), /Exactitude des stocks\s*50\s%/);
+
+    // Un constat devient une action du plan, rituel gemba.
+    assert.ok(await onglet.isDisabled('button[data-action="1"]'), "pas d'action sans constat");
+    await onglet.fill('textarea[data-observation="1"]', "Moitié du stock introuvable\nVoir avec le magasin");
+    const [reponse] = await Promise.all([onglet.waitForResponse(r => r.url().endsWith("/api/actions") && r.request().method() === "POST"),
+      onglet.click('button[data-action="1"]')]);
+    actionId = (await reponse.json()).id;
+    await onglet.locator("#bas1 .cree").waitFor();
+    const action = (await (await fetch(BASE + "/api/actions")).json()).find(a => a.id === actionId);
+    assert.equal(action.rituel, "GEMBA");
+    assert.match(action.titre, /^\S+ · Moitié du stock introuvable$/);
+    assert.match(action.commentaire, /Écart constaté/);
+
+    // La tournée est gardée au rechargement ; l'export reprend comptages et constats.
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.locator(".ligne").first().waitFor();
+    assert.equal(await onglet.inputValue('input[data-constate="0"]'), String(t0));
+    assert.equal(await onglet.locator("#bas1 .cree").count(), 1);
+    assert.match(await onglet.textContent("#bilan"), /Actions créées\s*1/);
+    const [excel] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    const lignes = (await C.lire(readFileSync(await excel.path()))).feuilles[0].lignes;
+    assert.equal(lignes.length, nb + 1);
+    assert.equal(lignes[2][10], "oui");
+    assert.match(lignes[2][9], /Moitié du stock introuvable/);
+
+    // Une nouvelle tournée repart de zéro, sur l'autre site.
+    await onglet.selectOption("#site", "2000");
+    await onglet.waitForFunction(() => /site 2000/.test(document.querySelector("#chapeau").textContent));
+    assert.match(await onglet.textContent("#bilan"), /Articles comptés\s*0 \//);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    if (actionId) await fetch(BASE + "/api/actions/" + actionId, { method: "DELETE" });
+    await onglet.evaluate(() => localStorage.removeItem("koob.gemba")).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

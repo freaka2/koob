@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Gemba walk</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --alerte: #b7791f; --alerte-doux: #fff5e0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+select, input, textarea, button { font: inherit; color: var(--texte); }
+select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--trait); background: #fff; }
+button, .bouton { color: var(--texte); cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; padding: 7px 14px; text-decoration: none; display: inline-block; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+.chapeau { color: var(--doux); margin: 0 0 16px; }
+.tuiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tuile { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(16,24,40,.06); }
+.tuile .l { color: var(--doux); font-size: 12.5px; font-weight: 600; }
+.tuile .v { font-size: 24px; font-weight: 800; }
+.tuile .d { color: var(--doux); font-size: 12px; }
+.tuile.rouge .v { color: var(--perte); } .tuile.vert .v { color: var(--gain); }
+.lignes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ligne { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(16,24,40,.06); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ligne .haut { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.ligne .code { font-weight: 800; }
+.ligne .lieu { color: var(--doux); font-size: 12.5px; white-space: nowrap; }
+.ligne .designation { color: var(--doux); margin-top: -6px; overflow-wrap: anywhere; }
+.motifs { display: flex; gap: 4px; flex-wrap: wrap; }
+.motif { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--fond); color: var(--doux); }
+.motif.SURSTOCK, .motif.DORMANT { background: var(--alerte-doux); color: var(--alerte); }
+.motif.RUPTURE { background: var(--perte-doux); color: var(--perte); }
+.motif.EMPLACEMENT, .motif.CONTROLE { background: var(--accent-doux); color: var(--accent); }
+.avoir { font-size: 12.5px; color: var(--doux); font-style: italic; }
+.compte { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.compte label { display: flex; align-items: center; gap: 6px; }
+.compte input { width: 110px; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; text-align: right; }
+.ecart { font-weight: 700; } .ecart.exact { color: var(--gain); } .ecart.faux { color: var(--perte); }
+.ligne textarea { width: 100%; min-height: 56px; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; resize: vertical; }
+.ligne .bas { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.cree { color: var(--gain); font-weight: 600; }
+.vide, .accueil { color: var(--doux); }
+.accueil { background: #fff; border-radius: 12px; padding: 28px; text-align: center; }
+.erreur { color: var(--perte); }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body { background: #fff; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .outils, .ecran { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .tuile, .ligne { box-shadow: none; border: 1px solid var(--trait); }
+  .ligne { break-inside: avoid; }
+  .ligne textarea { min-height: 22mm; }
+  .compte input { border: 1px solid var(--texte); }
+}
+@media (max-width: 760px) {
+  .outils { position: static; padding: 10px 12px; }
+  main { padding: 14px 12px 30px; }
+  .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lignes { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <select id="site" aria-label="Site de la tournée" hidden></select>
+  <button id="preparer" class="primaire" hidden>Préparer une nouvelle tournée</button>
+  <div class="droite">
+    <button id="imprimer" hidden>Imprimer la feuille de tournée</button>
+    <button id="exporter" hidden>Exporter en Excel</button>
+    <a class="bouton" href="/actions.html">Plan d'actions</a>
+    <a class="bouton" href="/methode.html#gemba-walk">Méthode</a>
+  </div>
+</div>
+<main>
+  <h1>Gemba walk</h1>
+  <p class="chapeau" id="chapeau">Aller voir sur le terrain ce que les données signalent : compter, observer, décider.</p>
+  <div id="contenu"><p class="vide">Lecture des données…</p></div>
+  <p class="erreur" id="erreur"></p>
+</main>
+
+<script src="/classeur.js"></script>
+<script src="/gemba.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const G = window.koobGemba;
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmtQ = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const dansJours = n => { const d = new Date(aujourdhui() + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function euros(v) {
+  const a = Math.abs(v);
+  if (a >= 1e6) return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+/** La tournée est gardée dans ce navigateur, à part pour chaque espace en ligne. */
+const CLE = "koob.gemba" + (window.koobEspace?.jeton?.() ? "." + window.koobEspace.jeton().slice(0, 16) : "");
+const lireTournee = () => { try { return G.relire(JSON.parse(localStorage.getItem(CLE))); } catch (_) { return null; } };
+const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(tournee)); } catch (_) {} };
+const motsBdl = () => { try { return localStorage.getItem("koob.motsBordDeLigne") ?? G.MOTS_BDL; } catch (_) { return G.MOTS_BDL; } };
+
+let analyse = null, tournee = lireTournee();
+
+async function charger() {
+  const parametres = await (await fetch("/api/analyse/parametres")).json();
+  const r = await fetch("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parametres) });
+  analyse = r.ok ? await r.json() : null;
+  const sites = analyse ? G.sites(analyse.articles) : [];
+  $("site").innerHTML = sites.map(s => `<option value="${esc(s)}" data-sans-traduction>${esc(s || "—")}</option>`).join("");
+  if (tournee?.site != null && sites.includes(tournee.site)) $("site").value = tournee.site;
+  $("site").hidden = sites.length < 2;
+  $("preparer").hidden = !analyse?.articles?.length;
+  if (!tournee && analyse?.articles?.length) preparer();
+  afficher();
+}
+
+function preparer() {
+  tournee = G.preparer(analyse.articles, { site: $("site").value || (G.sites(analyse.articles)[0] ?? null), motsBdl: motsBdl(),
+    aujourdhui: aujourdhui(), donneesAu: analyse.synthese?.au ?? null });
+  garder();
+}
+
+function afficher() {
+  $("imprimer").hidden = $("exporter").hidden = !tournee;
+  if (!tournee) {
+    $("contenu").innerHTML = `<div class="accueil">Aucune donnée à visiter. <a href="/import.html">Importez les extractions du client</a>
+      ou chargez l'exemple : la tournée se prépare sur ce que les données signalent.</div>`;
+    return;
+  }
+  $("chapeau").innerHTML = `<span>Tournée préparée le</span> <span>${dateFr(tournee.creeLe)}</span>${tournee.site ? ` · <span>site</span> <span data-sans-traduction>${esc(tournee.site)}</span>` : ""}${tournee.donneesAu ? ` · <span>données au</span> <span>${dateFr(tournee.donneesAu)}</span>` : ""} · <span>${tournee.lignes.length}</span> <span>articles à aller voir</span>`;
+  $("contenu").innerHTML = `<div class="tuiles" id="bilan"></div>
+    ${tournee.lignes.length ? `<div class="lignes">${tournee.lignes.map(carte).join("")}</div>` : `<p class="vide">Rien à signaler sur ce site : aucun article en surstock, dormant, en rupture ou à déplacer.</p>`}`;
+  majBilan();
+  document.querySelectorAll("input[data-constate]").forEach(i => i.oninput = () => {
+    const l = tournee.lignes[+i.dataset.constate];
+    const v = i.value.trim().replace(",", ".");
+    l.constate = v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+    garder(); majEcart(+i.dataset.constate); majBilan();
+  });
+  document.querySelectorAll("textarea[data-observation]").forEach(z => z.oninput = () => {
+    const n = +z.dataset.observation;
+    tournee.lignes[n].observation = z.value.slice(0, G.LONGUEUR_OBSERVATION_MAX);
+    garder(); majBouton(n); majBilan();
+  });
+  tournee.lignes.forEach((_, n) => { majEcart(n); majBouton(n); });
+}
+
+function carte(l, n) {
+  return `<div class="ligne" data-ligne="${esc(l.cle)}">
+    <div class="haut"><span class="code" data-sans-traduction>${esc(l.code)}</span><span class="lieu"><span>magasin</span> <span data-sans-traduction>${esc(l.magasin || "—")}</span></span></div>
+    <div class="designation" data-sans-traduction>${esc(l.designation)}</div>
+    <div class="motifs">${l.motifs.map(m => `<span class="motif ${m}">${G.MOTIFS[m].libelle}</span>`).join("")}</div>
+    <div class="avoir">${G.MOTIFS[l.motifs[0]].aVoir}</div>
+    <div class="compte"><span><span>Théorique :</span> <b data-sans-traduction>${l.stockTheorique == null ? "—" : fmtQ.format(l.stockTheorique)} ${esc(l.unite)}</b></span>
+      <label><span>Constaté</span> <input data-constate="${n}" inputmode="decimal" value="${l.constate ?? ""}" aria-label="Stock constaté"></label>
+      <span class="ecart" id="ecart${n}" data-sans-traduction></span></div>
+    <textarea data-observation="${n}" maxlength="${G.LONGUEUR_OBSERVATION_MAX}" placeholder="${esc(t("Ce que l'on voit : rangement, état, étiquetage, encours, cause d'un écart…"))}">${esc(l.observation)}</textarea>
+    <div class="bas ecran" id="bas${n}"></div>
+  </div>`;
+}
+
+function majEcart(n) {
+  const l = tournee.lignes[n], e = G.ecart(l), z = $("ecart" + n);
+  if (e == null) { z.textContent = ""; z.className = "ecart"; return; }
+  const juste = G.exact(l);
+  z.className = "ecart " + (juste ? "exact" : "faux");
+  z.textContent = juste ? t("stock exact") : `${t("écart")} ${e > 0 ? "+" : "−"}${fmtQ.format(Math.abs(e))} ${l.unite}${l.prix ? ` · ${e > 0 ? "+" : "−"}${euros(Math.abs(e * l.prix))}` : ""}`;
+}
+
+function majBouton(n) {
+  const l = tournee.lignes[n], z = $("bas" + n);
+  z.innerHTML = l.actionId ? `<span class="cree">Action créée ✓</span> <a href="/actions.html">Voir le plan</a>`
+    : `<button data-action="${n}" ${l.observation.trim() ? "" : "disabled"}>Créer l'action</button>`;
+  z.querySelector("button")?.addEventListener("click", () => creerAction(n));
+}
+
+async function creerAction(n) {
+  const l = tournee.lignes[n], corps = G.action(l, { echeance: dansJours(7), t });
+  if (!corps) return;
+  $("erreur").textContent = "";
+  const r = await fetch("/api/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!r.ok) { $("erreur").textContent = t("L'action n'a pas pu être créée."); return; }
+  l.actionId = (await r.json()).id;
+  garder(); majBouton(n); majBilan();
+}
+
+function majBilan() {
+  const b = G.bilan(tournee);
+  $("bilan").innerHTML = `
+    <div class="tuile"><div class="l">Articles comptés</div><div class="v"><span>${b.nbComptees}</span> / <span>${b.nbLignes}</span></div><div class="d">stock constaté noté</div></div>
+    <div class="tuile ${b.exactitude == null ? "" : b.exactitude >= 0.95 ? "vert" : "rouge"}"><div class="l">Exactitude des stocks</div><div class="v" data-sans-traduction>${b.exactitude == null ? "—" : pct.format(b.exactitude)}</div>
+      <div class="d"><span>écart toléré :</span> <span>${pct.format(G.TOLERANCE)}</span></div></div>
+    <div class="tuile ${b.valeurEcartsAbsolus ? "rouge" : ""}"><div class="l">Valeur des écarts</div><div class="v" data-sans-traduction>${euros(b.valeurEcartsAbsolus)}</div>
+      <div class="d"><span>écart net</span> <span data-sans-traduction>${b.valeurEcartNet > 0 ? "+" : ""}${euros(b.valeurEcartNet)}</span></div></div>
+    <div class="tuile"><div class="l">Observations</div><div class="v">${b.nbObservations}</div><div class="d">notées sur le terrain</div></div>
+    <div class="tuile ${b.nbActions ? "vert" : ""}"><div class="l">Actions créées</div><div class="v">${b.nbActions}</div><div class="d">au plan d'actions, rituel gemba</div></div>`;
+}
+
+$("preparer").onclick = () => {
+  const b = tournee ? G.bilan(tournee) : null;
+  if (b && (b.nbComptees || b.nbObservations) && !confirm(t("Remplacer la tournée en cours ? Comptages et observations seront perdus (les actions créées restent au plan)."))) return;
+  preparer(); afficher();
+};
+$("site").onchange = () => $("preparer").click();
+$("imprimer").onclick = () => window.print();
+$("exporter").onclick = () => {
+  const lignes = [[t("Magasin"), t("Code"), t("Désignation"), t("Motif de visite"), t("Stock théorique"), t("Unité"), t("Stock constaté"), t("Écart"),
+    t("Écart (€)"), t("Observation"), t("Action créée")],
+    ...tournee.lignes.map(l => { const e = G.ecart(l); return [l.magasin, l.code, l.designation, l.motifs.map(m => t(G.MOTIFS[m].libelle)).join(", "),
+      l.stockTheorique ?? "", l.unite, l.constate ?? "", e ?? "", e == null || l.prix == null ? "" : Math.round(e * l.prix), l.observation, l.actionId ? t("oui") : ""]; })];
+  koobClasseur.telecharger(koobClasseur.ecrire([{ nom: t("Tournée"), lignes, largeurs: [10, 12, 36, 28, 12, 8, 12, 10, 10, 60, 10], entete: true }]),
+    `gemba-walk-koob-${tournee.creeLe}.xlsx`);
+};
+
+charger().catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Les données n'ont pas pu être lues.</div>`; });
+</script>
+</body>
+</html>

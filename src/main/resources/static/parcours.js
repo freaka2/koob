@@ -28,7 +28,7 @@
       id: "supply", titre: "Responsable supply chain", detail: "politique de stock, manager appro",
       question: "Où est le surstock, quelle politique appliquer, et qui doit agir ?", pilotage: "manager",
       menu: [["Tableau de bord", "/"], ["Portefeuilles", "/pilotage.html#manager"], ["Échelonnement", "/echelonnement.html"], ["Décisions", "/decisions.html"],
-        ["Rituels", "/rituels.html#quotidien"], ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
+        ["Rituels", "/rituels.html#quotidien"], ["Plan d'actions", "/actions.html"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Revue mensuelle", "/revue.html"], ["Réseau", "/reseau.html"], ["Méthode", "/methode.html"]],
       etapes: [
         ["Repérer le surstock", "/#matrice", "Matrice ABC/XYZ : cliquez un segment pour filtrer les références."],
         ["Simuler une politique", "/#sTaux", "« Et si… ? » : taux de service, délais, coût de possession."],
@@ -101,7 +101,7 @@
       id: "consultant", titre: "Consultant", detail: "diagnostic des stocks d'un client",
       question: "Comment établir le diagnostic d'un client, du fichier ERP à la restitution ?", pilotage: "manager",
       menu: [["Importer", "/import.html"], ["Qualité", "/qualite.html"], ["Diagnostic", "/"], ["Fournisseurs", "/#fournisseurs"],
-        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
+        ["Estimation", "/estimation.html"], ["Maturité", "/maturite.html"], ["Pré-diagnostic", "/prediagnostic.html"], ["Proposition", "/proposition.html"], ["Réseau", "/reseau.html"], ["Décisions", "/decisions.html"], ["Rituels", "/rituels.html#quotidien"], ["Gemba", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi", "/suivi.html"], ["Portefeuille", "/portefeuille.html"], ["Restitution", "/presentation.html"],
         ["Méthode", "/methode.html"]],
       etapes: [
         ["Estimer le potentiel", "/estimation.html", "Cinq chiffres connus du dirigeant, sans extraction : un ordre de grandeur de la trésorerie à récupérer et un texte d'accroche."],
@@ -118,6 +118,7 @@
         ["Proposer l'accompagnement", "/proposition.html", "Deux pages à remettre : prestations choisies d'après les priorités, investissement et retour sur investissement."],
         ["Remettre le rapport", "/rapport.html", "Le diagnostic en PDF, à laisser au client : synthèse, priorités, plan d'actions."],
         ["Installer les rituels", "/rituels.html#quotidien", "Point quotidien et revue hebdomadaire nourris par les données, plan d'actions partagé."],
+        ["Mener le gemba walk", "/gemba.html", "Une tournée terrain préparée par les données : compter le stock des articles signalés, observer, et faire de chaque constat une action du plan."],
         ["Coacher la résolution de problèmes", "/a3.html", "Une feuille A3 par problème qui revient : 5 pourquoi jusqu'à la cause racine, contre-mesures au plan d'actions, vérification puis standard."],
         ["Suivre l'accompagnement chaque mois", "/suivi.html", "Objectifs fixés au départ, trajectoire mesurée à chaque import du client, compte rendu de la revue à remettre au dirigeant."],
         ["Tenir le portefeuille clients", "/portefeuille.html", "Tous les accompagnements en un tableau : revues à tenir, renouvellements à préparer, données à redemander, revenu mensuel récurrent."],
@@ -127,7 +128,7 @@
   ];
 
   const MENU_COMPLET = [["Tableau de bord", "/"], ["Pilotage", "/pilotage.html"], ["Décisions", "/decisions.html"],
-    ["Plan d'actions", "/actions.html"], ["Résolution A3", "/a3.html"], ["Suivi d'accompagnement", "/suivi.html"], ["Maturité", "/maturite.html"],
+    ["Plan d'actions", "/actions.html"], ["Gemba walk", "/gemba.html"], ["Résolution A3", "/a3.html"], ["Suivi d'accompagnement", "/suivi.html"], ["Maturité", "/maturite.html"],
     ["Réseau & SDLI", "/reseau.html"], ["Importer", "/import.html"], ["Qualité", "/qualite.html"],
     ["Données & mappings", "/donnees.html"],
     ["Méthode", "/methode.html"]];

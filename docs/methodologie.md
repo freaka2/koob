@@ -720,6 +720,28 @@ référence de départ de l'engagement au dernier relevé du suivi.
   casse ni accent et sur des mots entiers ; tant qu'un nom est trouvé, l'impression, la diapositive et la copie sont
   bloquées.
 
+### Gemba walk
+
+La tournée terrain est préparée sur l'analyse du site choisi (par défaut, celui qui porte le plus de valeur de stock).
+Pour chaque motif, dans cet ordre, koob retient les premiers articles pas encore choisis :
+
+- **Surstock** (4) : surstock en valeur le plus fort, hors dormants ;
+- **Stock dormant** (3) : valeur de stock (stock × prix) la plus forte ;
+- **Ruptures observées** (3) : disponibilité observée sous 95 %, classe A d'abord, puis la disponibilité la plus basse ;
+- **Emplacement à revoir** (2) : article consommé dont l'emplacement actuel (lu dans le nom du magasin, avec les mêmes
+  mots que l'écran d'implantation) n'est pas l'emplacement recommandé, plus forte valeur consommée d'abord ;
+- **Contrôle d'exactitude** (2) : articles de classe A de plus forte valeur de stock.
+
+Un article garde aussi les autres motifs qui le concernent (le contrôle seulement s'il a été choisi pour cela). La
+tournée suit l'ordre des magasins, puis des codes.
+
+- **Écart** = stock constaté − stock théorique (stock final des données) ; **stock exact** si |écart| ≤ 2 % du
+  théorique (un théorique nul doit être constaté nul).
+- **Exactitude des stocks** = articles exacts / articles comptés.
+- **Valeur des écarts** = Σ |écart| × prix ; **écart net** = Σ écart × prix.
+- Un constat devient une action du plan (rituel « Gemba walk », échéance à huit jours), avec l'écart et le motif de
+  visite en commentaire.
+
 ---
 
 ## 8. Hypothèses et limites connues
