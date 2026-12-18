@@ -131,7 +131,7 @@ const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", 
 const moisTexte = m => `${window.koobI18n?.langue === "en"
   ? new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })
   : MOIS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
-const moisHtml = m => `<span data-sans-traduction>${moisTexte(m)}</span>`;
+const moisHtml = m => `<span data-sans-traduction>${esc(moisTexte(m))}</span>`;
 /** Indicateurs suivis : libellé, format, saisie en pourcentage ou en euros. */
 const INDICATEURS = {
   VALEUR_STOCK: { libelle: "Valeur du stock", champ: "valeurStock", format: euros, taux: false },
@@ -381,7 +381,7 @@ function diapositives() {
   return liste;
 }
 
-$("choixMois").onchange = async () => { await enCours; mois = $("choixMois").value; afficher(); };
+$("choixMois").onchange = async () => { await enCours; const m = $("choixMois").value; if (/^\d{4}-\d{2}$/.test(m)) mois = m; afficher(); };
 $("imprimer").onclick = async () => { await enCours; window.print(); };
 $("modifier").onclick = async () => { await enCours; afficherEngagement(); };
 $("presentation").onclick = async () => {
