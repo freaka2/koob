@@ -7,6 +7,7 @@ import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotEvaluations;
 import com.koob.domaine.port.sortant.DepotFichesA3;
+import com.koob.domaine.port.sortant.DepotAccompagnement;
 import com.koob.domaine.port.sortant.DepotHistorique;
 import com.koob.domaine.port.sortant.DepotScenarios;
 import com.koob.domaine.port.sortant.DepotMappings;
@@ -17,6 +18,7 @@ import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
 import com.koob.domaine.service.ServiceHistorique;
+import com.koob.domaine.service.ServiceSuiviAccompagnement;
 import com.koob.domaine.service.ServiceQualite;
 import com.koob.domaine.service.ServiceCommandesOuvertes;
 import com.koob.domaine.service.ServiceCube;
@@ -50,6 +52,7 @@ import com.koob.infra.json.DepotNotesJson;
 import com.koob.infra.json.DepotActionsJson;
 import com.koob.infra.json.DepotEvaluationsJson;
 import com.koob.infra.json.DepotFichesA3Json;
+import com.koob.infra.json.DepotAccompagnementJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
@@ -269,6 +272,19 @@ public class ConfigurationKoob {
     public ServiceResolutionProblemes serviceResolutionProblemes(DepotFichesA3 depot, ServicePlanActions plan,
                                                                  Clock horloge) {
         return new ServiceResolutionProblemes(depot, plan, horloge);
+    }
+
+    @Bean
+    public DepotAccompagnement depotAccompagnement(JsonMapper json,
+                                                   @Value("${koob.accompagnement.repertoire}") Path repertoire,
+                                                   @Value("${koob.hebergement.actif:false}") boolean heberge) {
+        return heberge ? new DepotsRoutes.Accompagnements() : new DepotAccompagnementJson(json, repertoire);
+    }
+
+    @Bean
+    public ServiceSuiviAccompagnement serviceSuiviAccompagnement(DepotAccompagnement depot, ServiceHistorique historique,
+                                                                 Clock horloge) {
+        return new ServiceSuiviAccompagnement(depot, historique, horloge);
     }
 
     @Bean

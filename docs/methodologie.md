@@ -660,6 +660,31 @@ La proposition reprend les chiffres du pré-diagnostic et chiffre les prestation
 La trésorerie libérée n'est pas ajoutée aux gains : c'est un montant de bilan, dont le coût de possession est déjà
 compté dans le gain annuel. Elle est montrée à côté, pour dire combien de fois elle paie l'accompagnement.
 
+### Suivi d'accompagnement
+
+Le suivi mensuel mesure l'accompagnement sur l'historique des imports (indicateurs calculés avec les paramètres par
+défaut, donc comparables d'un mois à l'autre) : valeur du stock, surstock et stock dormant, à faire baisser ; service
+obtenu, à faire monter.
+
+- **Référence** : relevé des quatre indicateurs au départ, figé dans l'engagement. Par défaut, le dernier import ; elle
+  se corrige d'après les chiffres du client si l'accompagnement a commencé avant koob.
+- **Cibles proposées** (modifiables) : valeur du stock = référence − trésorerie libérable du dernier import × taux de
+  réalisation de la proposition (50 % par défaut) ; surstock = référence × (1 − taux) ; dormant = référence ×
+  (1 − taux / 2) ; service = référence + 2 points, entre 95 % et 99 %. Un indicateur sans cible n'est pas suivi.
+- **Série** : la référence, puis chaque import dont les données sont postérieures à sa date ; **actuel** = le dernier.
+- **Avancement** = (référence − actuel) / (référence − cible) pour un indicateur à faire baisser, (actuel − référence)
+  / (cible − référence) pour le service : 0 au départ, 1 à la cible, négatif si l'indicateur s'est dégradé. Il n'est
+  pas mesurable si une valeur manque ou si la cible n'améliore pas la référence.
+- **Attendu** = jours écoulés du début à la date des dernières données / jours du début à la fin (début + durée en
+  mois, six par défaut), borné entre 0 et 1 : la trajectoire attendue est linéaire.
+- **Statut** : atteint si l'avancement vaut 1 ou plus ; dans la trajectoire s'il est au moins égal à l'attendu
+  − 10 points ; en retard sur la trajectoire sinon.
+- **Mois en cours** = mois écoulés du début à la date des dernières données + 1, borné à la durée (0 avant le début).
+
+Le compte rendu de chaque revue (faits marquants, lecture du consultant, cinq priorités au plus, prochaine revue) est
+gardé par mois. Les faits marquants peuvent être préremplis avec ce que koob a daté dans le mois : actions closes,
+décisions appliquées, fiches A3 modifiées, données reçues.
+
 ---
 
 ## 8. Hypothèses et limites connues

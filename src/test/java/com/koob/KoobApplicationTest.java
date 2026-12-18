@@ -43,7 +43,8 @@ import static org.assertj.core.api.Assertions.within;
         "koob.organisation.fichier=target/test-organisation.json",
         "koob.scenarios.repertoire=target/test-scenarios", "koob.decisions.repertoire=target/test-decisions",
         "koob.historique.repertoire=target/test-historique", "koob.notes.repertoire=target/test-notes",
-        "koob.actions.repertoire=target/test-actions", "koob.maturite.repertoire=target/test-maturite", "koob.a3.repertoire=target/test-a3"})
+        "koob.actions.repertoire=target/test-actions", "koob.maturite.repertoire=target/test-maturite", "koob.a3.repertoire=target/test-a3",
+        "koob.accompagnement.repertoire=target/test-accompagnement"})
 class KoobApplicationTest {
 
     @Autowired
@@ -81,6 +82,9 @@ class KoobApplicationTest {
 
     @Autowired
     com.koob.api.rest.MaturiteControleur maturite;
+
+    @Autowired
+    com.koob.api.rest.AccompagnementControleur suivi;
 
     @Autowired
     com.koob.api.rest.PropositionControleur proposition;
@@ -321,6 +325,36 @@ class KoobApplicationTest {
 
         assertThat(actions.supprimer(action.id()).getStatusCode().value()).isEqualTo(204);
         assertThat(actions.bilan()).isEqualTo(avant);
+    }
+
+    @Test
+    void suit_un_accompagnement_mois_apres_mois_sur_l_historique_des_imports() throws Exception {
+        imports.reinitialiserDemonstration();
+        var exemple = suivi.suivre();
+        assertThat(exemple.engagement().client()).isEqualTo("Exemple · Mécanique de précision");
+        assertThat(exemple.objectifs()).hasSize(4);
+        assertThat(exemple.serie()).hasSize(2);
+        assertThat(exemple.comptesRendus()).singleElement()
+                .satisfies(c -> assertThat(c.recommandations()).hasSize(3));
+
+        // Nouvel engagement relu depuis son fichier JSON : cibles par indicateur, comptes rendus gardés.
+        var depart = exemple.engagement().reference();
+        var s = suivi.engager(new com.koob.domaine.modele.suivi.SaisieEngagement("Fonderie Martin", "Aurélie",
+                depart.au(), 9, depart, Map.of(com.koob.domaine.modele.suivi.IndicateurSuivi.VALEUR_STOCK,
+                depart.valeurStock() * 0.9)));
+        assertThat(s.engagement().dureeMois()).isEqualTo(9);
+        assertThat(s.objectifs()).singleElement().satisfies(o -> assertThat(o.avancement()).isGreaterThan(1.0));
+        s = suivi.rendreCompte("2026-01", new com.koob.domaine.modele.suivi.SaisieCompteRendu("Inventaire tournant lancé",
+                "", List.of("Tenir le point quotidien"), java.time.LocalDate.parse("2026-02-27")));
+        assertThat(suivi.suivre().comptesRendus()).hasSize(2).first()
+                .satisfies(c -> assertThat(c.prochaineRevue()).isEqualTo("2026-02-27"));
+        assertThatThrownBy(() -> suivi.rendreCompte("2026-1", null)).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(suivi.terminer().getStatusCode().value()).isEqualTo(204);
+        assertThat(suivi.suivre().engagement()).isNull();
+        imports.reinitialiserDemonstration();
+        assertThat(suivi.suivre().engagement().client()).as("la remise à zéro repose l'accompagnement d'exemple")
+                .isEqualTo("Exemple · Mécanique de précision");
     }
 
     @Test

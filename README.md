@@ -88,6 +88,11 @@ rien ne quitte le poste.
   actions du plan, suivies dans les rituels ; la phase PDCA se déduit de leur avancement et du verdict. Ouverte depuis
   la fiche d'un article (« Résoudre un problème (A3) »), la feuille reprend ses chiffres. L'exemple pose une fiche en
   cours.
+- `/suivi.html` : **suivi d'accompagnement**, pour le suivi mensuel à distance vendu dans la proposition : référence de
+  départ et cibles (valeur du stock, surstock, dormant, service), avancement de chaque objectif face à la trajectoire
+  attendue, mesuré à chaque import du client, et compte rendu de la revue du mois (faits marquants préremplis depuis
+  koob, lecture du consultant, priorités, prochaine revue) sur une page A4 ou en présentation PowerPoint. L'exemple
+  pose un accompagnement commencé trois mois avant les données.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -224,6 +229,8 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    Le kit Excel et la présentation PowerPoint se laissent au client pour tenir les rituels sans koob ouvert.
 11. **Coacher la résolution de problèmes** (`/a3.html`) : une feuille A3 par problème qui revient, des « 5 pourquoi »
    à la solution généralisée, contre-mesures suivies au plan d'actions.
+12. **Suivre l'accompagnement** (`/suivi.html`) : chaque mois, l'import du client fait avancer la trajectoire face aux
+   objectifs, et le compte rendu de la revue se remet au dirigeant.
 
 Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,
@@ -396,6 +403,9 @@ l'option « aléa fournisseur » est active (note de méthode, §7).
 | GET | `/api/historique` | indicateurs clés de chaque extraction importée, du plus ancien au plus récent |
 | GET | `/api/historique/evolution?avant=&apres=` | ce qui a changé article par article entre deux imports (par défaut les deux derniers) |
 | DELETE | `/api/historique` | vide l'historique des imports |
+| GET / DELETE | `/api/suivi` | suivi d'accompagnement (engagement, objectifs, trajectoire, comptes rendus) / fin de l'accompagnement |
+| PUT | `/api/suivi/engagement` | corps `{client, consultant, debut, dureeMois, reference, cibles}` : pose ou modifie l'engagement |
+| PUT / DELETE | `/api/suivi/comptes-rendus/{aaaa-mm}` | corps `{faits, commentaire, recommandations, prochaineRevue}` : compte rendu du mois |
 | GET | `/api/version` | version installée (application de bureau), sans rien demander à l'extérieur |
 | POST | `/api/version/verifier` | compare à la dernière version publiée sur GitHub (sur demande de l'utilisateur) |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |

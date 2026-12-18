@@ -6,6 +6,7 @@ import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotEvaluations;
 import com.koob.domaine.port.sortant.DepotFichesA3;
+import com.koob.domaine.port.sortant.DepotAccompagnement;
 import com.koob.domaine.port.sortant.DepotMappings;
 import com.koob.domaine.port.sortant.DepotOrganisation;
 import com.koob.domaine.port.sortant.DepotScenarios;
@@ -17,7 +18,7 @@ final class EspaceCourant {
     record Depots(StockageCube cube, DepotMappings mappings, DepotScenarios scenarios, DepotDecisions decisions,
                   DepotOrganisation organisation, DepotHistorique historique, DepotNotes notes,
                   DepotActions actions, DepotEvaluations evaluations, DepotFichesA3 fichesA3,
-                  Correspondances correspondances) {
+                  DepotAccompagnement accompagnement, Correspondances correspondances) {
     }
 
     private static final ThreadLocal<Depots> COURANT = new ThreadLocal<>();

@@ -21,6 +21,8 @@ import com.koob.domaine.port.sortant.DepotNotes;
 import com.koob.domaine.port.sortant.DepotActions;
 import com.koob.domaine.port.sortant.DepotEvaluations;
 import com.koob.domaine.port.sortant.DepotFichesA3;
+import com.koob.domaine.port.sortant.DepotAccompagnement;
+import com.koob.domaine.modele.suivi.Accompagnement;
 import com.koob.domaine.modele.probleme.FicheA3;
 import com.koob.domaine.modele.maturite.EvaluationMaturite;
 import com.koob.domaine.modele.plan.ActionPlan;
@@ -143,6 +145,16 @@ public final class DepotsRoutes {
         @Override public Optional<FicheA3> obtenir(String id) { return d().obtenir(id); }
         @Override public void enregistrer(FicheA3 fiche) { d().enregistrer(fiche); }
         @Override public void supprimer(String id) { d().supprimer(id); }
+    }
+
+    public static final class Accompagnements implements DepotAccompagnement {
+        private static DepotAccompagnement d() {
+            return EspaceCourant.exiger().accompagnement();
+        }
+
+        @Override public Optional<Accompagnement> lire() { return d().lire(); }
+        @Override public void enregistrer(Accompagnement accompagnement) { d().enregistrer(accompagnement); }
+        @Override public void supprimer() { d().supprimer(); }
     }
 
     public static final class Historique implements DepotHistorique {

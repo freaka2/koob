@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Suivi d'accompagnement</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --alerte: #b7791f; --alerte-doux: #fff5e0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 10pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.outils select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--trait); }
+.etat { color: var(--doux); font-size: 12.5px; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit { padding: 2px 8px; font-size: 8.5pt; }
+button.danger { color: var(--perte); }
+button:disabled { opacity: .5; cursor: default; }
+.page { width: 210mm; min-height: 297mm; margin: 24px auto; padding: 10mm 12mm 14mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 12mm; right: 12mm; bottom: 6mm; display: flex; justify-content: space-between; gap: 12px; color: var(--doux); font-size: 7.5pt; border-top: 1px solid var(--trait); padding-top: 3px; }
+h1 { font-size: 16pt; margin: 0; letter-spacing: -.3px; }
+.chapeau { color: var(--doux); font-size: 9pt; margin: 1mm 0 4mm; }
+h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; margin: 4mm 0 1.5mm; border-top: 2px solid var(--accent); padding-top: 1.5mm; display: flex; gap: 6px; align-items: baseline; }
+h2 .aide { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--doux); font-size: 8pt; }
+.objectifs { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+.carte { border: 1px solid var(--trait); border-radius: 8px; padding: 2.5mm 3mm; min-width: 0; }
+.carte .haut { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+.carte .nom { font-weight: 700; font-size: 9pt; }
+.statut { font-size: 7.5pt; font-weight: 700; padding: 1px 6px; border-radius: 10px; white-space: nowrap; background: var(--fond); color: var(--doux); }
+.statut.ATTEINT { background: var(--gain-doux); color: var(--gain); }
+.statut.DANS_LA_TRAJECTOIRE { background: var(--accent-doux); color: var(--accent); }
+.statut.EN_RETARD { background: var(--perte-doux); color: var(--perte); }
+.carte .valeurs { font-size: 8.5pt; color: var(--doux); margin: 1mm 0; }
+.carte .valeurs b { color: var(--texte); font-size: 11pt; }
+.barre { position: relative; height: 7px; border-radius: 4px; background: var(--fond); margin: 1.5mm 0 1mm; }
+.barre .fait { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); }
+.barre .attendu { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte); }
+.carte .legende { font-size: 7.5pt; color: var(--doux); }
+.carte svg { display: block; width: 100%; height: 16mm; margin-top: 1mm; }
+textarea, input { font: inherit; color: var(--texte); }
+.page textarea, .page input { border: 0; border-bottom: 1px dashed var(--trait); background: transparent; padding: 1px 2px; outline: none; width: 100%; }
+.page textarea:focus, .page input:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.page textarea { resize: vertical; field-sizing: content; min-height: 14mm; line-height: 1.4; font-size: 9pt; }
+.priorites { margin: 0; padding-left: 6mm; font-size: 9pt; }
+.priorites li { margin: 0 0 1mm; }
+.prochaine { font-size: 9pt; display: flex; gap: 2mm; align-items: baseline; margin-top: 3mm; }
+.prochaine input { width: 40mm; }
+.remplir { margin-left: auto; }
+.vide { color: var(--doux); font-style: italic; font-size: 8.5pt; }
+.erreur { color: var(--perte); }
+.chargement, .accueil { text-align: center; padding: 100px 24px; color: var(--doux); }
+/* Engagement : référence de départ et cibles */
+.engagement { max-width: 880px; margin: 24px auto; background: #fff; border-radius: 12px; padding: 20px 24px; box-shadow: 0 4px 24px rgba(16,24,40,.08); font-size: 14px; }
+.engagement h1 { font-size: 20px; margin-bottom: 4px; }
+.engagement p { color: var(--doux); margin: 4px 0 14px; }
+.engagement .grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; margin-bottom: 14px; }
+.engagement label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--doux); min-width: 0; }
+.engagement input { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; font-size: 14px; width: 100%; }
+.engagement table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+.engagement th { text-align: left; font-size: 12px; color: var(--doux); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--trait); }
+.engagement td { padding: 4px 6px; border-bottom: 1px solid var(--trait); }
+.engagement td input { text-align: right; }
+.engagement .boutons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.defile { overflow-x: auto; }
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .outils, .ecran, .engagement { display: none !important; }
+  .page { margin: 0; box-shadow: none; height: 297mm; overflow: hidden; }
+  .page textarea, .page input { border-bottom: 0; resize: none; }
+  .page ::placeholder { color: transparent; }
+  .page input::-webkit-calendar-picker-indicator { display: none; }
+  .priorites li:has(input:placeholder-shown) { display: none; }
+}
+@media screen and (max-width: 230mm) {
+  .page { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; }
+}
+@media screen and (max-width: 640px) {
+  .objectifs, .engagement .grille { grid-template-columns: 1fr; }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <select id="choixMois" aria-label="Mois du compte rendu" hidden></select>
+  <span class="etat" id="etat"></span>
+  <div class="droite">
+    <button id="presentation" hidden>Présentation PowerPoint</button>
+    <button id="imprimer" hidden>Imprimer / Enregistrer en PDF</button>
+    <button id="modifier" hidden>Modifier l'engagement</button>
+    <a class="bouton" href="/revue.html">Revue mensuelle</a>
+    <a class="bouton" href="/proposition.html">Proposition</a>
+    <a class="bouton" href="/methode.html#suivi-d-accompagnement">Méthode</a>
+  </div>
+</div>
+<div id="contenu"><div class="chargement">Lecture du suivi…</div></div>
+
+<script src="/classeur.js"></script>
+<script src="/diapos.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
+const pct1 = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function euros(v) {
+  if (v == null || Number.isNaN(v)) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt1.format(v / 1e6) + " M€";
+  if (a >= 1e4) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « 2026-03 » → « mars 2026 », ou « March 2026 » en anglais (le dictionnaire n'a que les mois abrégés). */
+const moisTexte = m => `${window.koobI18n?.langue === "en"
+  ? new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })
+  : MOIS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+const moisHtml = m => `<span data-sans-traduction>${moisTexte(m)}</span>`;
+/** Indicateurs suivis : libellé, format, saisie en pourcentage ou en euros. */
+const INDICATEURS = {
+  VALEUR_STOCK: { libelle: "Valeur du stock", champ: "valeurStock", format: euros, taux: false },
+  SURSTOCK: { libelle: "Surstock", champ: "surstockValeur", format: euros, taux: false },
+  STOCK_DORMANT: { libelle: "Stock dormant", champ: "stockDormantValeur", format: euros, taux: false },
+  TAUX_SERVICE: { libelle: "Service obtenu", champ: "tauxService", format: v => v == null ? "—" : pct1.format(v), taux: true },
+};
+const STATUTS = { ATTEINT: "Atteint", DANS_LA_TRAJECTOIRE: "Dans la trajectoire", EN_RETARD: "En retard sur la trajectoire", NON_MESURABLE: "Non mesurable" };
+
+let suivi = null, mois = null, enCours = Promise.resolve();
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) {
+    let msg = r.status + " " + r.statusText;
+    try { const j = await r.json(); msg = j.detail || j.title || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+const envoyer = (url, methode, corps) => api(url, { method: methode, headers: { "Content-Type": "application/json" }, body: corps === undefined ? undefined : JSON.stringify(corps) });
+const proposition = () => { try { return JSON.parse(localStorage.getItem("koob.proposition")) || {}; } catch (_) { return {}; } };
+
+/* ---------- Engagement : référence de départ et cibles ---------- */
+/**
+ * Cibles proposées : la trésorerie libérable du dernier import, au taux de réalisation de la proposition (50 % par
+ * défaut), pour la valeur du stock ; autant du surstock, la moitié de ce taux pour le dormant ; deux points de service
+ * de plus, entre 95 % et 99 %.
+ */
+function ciblesProposees(ref, tresorerie, taux) {
+  const c = {};
+  if (ref.valeurStock != null) c.VALEUR_STOCK = Math.round(ref.valeurStock - (tresorerie ?? 0) * taux);
+  if (ref.surstockValeur != null) c.SURSTOCK = Math.round(ref.surstockValeur * (1 - taux));
+  if (ref.stockDormantValeur != null) c.STOCK_DORMANT = Math.round(ref.stockDormantValeur * (1 - taux / 2));
+  if (ref.tauxService != null) c.TAUX_SERVICE = Math.min(0.99, Math.max(0.95, ref.tauxService + 0.02));
+  return c;
+}
+
+async function afficherEngagement() {
+  const e = suivi.engagement, p = proposition();
+  let ref = e?.reference ?? suivi.actuel, cibles = e?.cibles;
+  if (!ref) {
+    $("contenu").innerHTML = `<div class="chargement">Aucune donnée chargée. <a href="/import.html">Importer l'extraction du client</a> ou charger l'exemple depuis le <a href="/">tableau de bord</a> : la référence de départ se relève sur le premier import.</div>`;
+    return;
+  }
+  if (!cibles) {
+    const historique = await api("/api/historique").catch(() => []);
+    cibles = ciblesProposees(ref, historique.at(-1)?.tresorerieLiberee, (p.taux ?? 50) / 100);
+  }
+  const duree = e?.dureeMois ?? p.lignes?.find(l => l.id === "SUIVI" && l.inclus)?.mois ?? 6;
+  const valeur = (i, v) => v == null ? "" : INDICATEURS[i].taux ? fmt1.format(v * 100).replace(",", ".").replace(/\s/g, "") : String(Math.round(v));
+  $("choixMois").hidden = $("presentation").hidden = $("imprimer").hidden = $("modifier").hidden = true;
+  $("etat").textContent = "";
+  $("contenu").innerHTML = `<form class="engagement" id="formEngagement">
+    <h1>${e ? "Modifier l'engagement" : "Engager le suivi mensuel"}</h1>
+    <p>La référence de départ et les cibles fixent ce que l'accompagnement doit obtenir. Chaque nouvel import du client
+      ajoute un point à la trajectoire, sans rien saisir.</p>
+    <div class="grille">
+      <label>Client<input name="client" maxlength="120" value="${esc(e?.client ?? p.client ?? "")}" data-sans-traduction></label>
+      <label>Consultant<input name="consultant" maxlength="80" value="${esc(e?.consultant ?? p.auteur ?? "")}" data-sans-traduction></label>
+      <label>Début<input name="debut" type="date" required value="${e?.debut ?? aujourdhui()}"></label>
+      <label>Durée (mois)<input name="dureeMois" type="number" min="1" max="36" required value="${duree}"></label>
+    </div>
+    <div class="defile"><table>
+      <thead><tr><th>Indicateur</th><th>Référence de départ</th><th>Cible à la fin</th><th>Unité</th></tr></thead>
+      <tbody>
+        <tr><td>Date des données de départ</td><td><input name="refAu" type="date" required value="${ref.au}"></td><td></td><td></td></tr>
+        ${Object.entries(INDICATEURS).map(([i, d]) => `<tr><td>${d.libelle}</td>
+          <td><input name="ref_${i}" inputmode="decimal" value="${valeur(i, ref[d.champ])}" aria-label="Référence"></td>
+          <td><input name="cible_${i}" inputmode="decimal" value="${valeur(i, cibles[i])}" aria-label="Cible"></td>
+          <td class="doux">${d.taux ? "%" : "€"}</td></tr>`).join("")}
+      </tbody></table></div>
+    <p>Par défaut, la référence est le dernier import ; corrigez-la d'après les chiffres du client si l'accompagnement a
+      commencé avant koob. Une cible laissée vide n'est pas suivie.</p>
+    <div class="boutons">
+      <button class="primaire" type="submit">${e ? "Enregistrer l'engagement" : "Engager le suivi"}</button>
+      ${e ? `<button type="button" id="annuler">Annuler</button><button type="button" class="danger" id="terminer">Terminer le suivi</button>` : ""}
+      <span class="erreur" id="erreurEngagement"></span>
+    </div>
+  </form>`;
+  const f = $("formEngagement");
+  const nombre = (nom, taux) => {
+    const v = f.elements[nom].value.trim().replace(/\s/g, "").replace(",", ".");
+    if (v === "") return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) throw new Error(t("Nombre attendu"));
+    return taux ? n / 100 : n;
+  };
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      const reference = { au: f.elements.refAu.value }, c = {};
+      for (const [i, d] of Object.entries(INDICATEURS)) {
+        reference[d.champ] = nombre("ref_" + i, d.taux);
+        const cible = nombre("cible_" + i, d.taux);
+        if (cible != null) c[i] = cible;
+      }
+      suivi = await envoyer("/api/suivi/engagement", "PUT", { client: f.elements.client.value, consultant: f.elements.consultant.value,
+        debut: f.elements.debut.value, dureeMois: +f.elements.dureeMois.value, reference, cibles: c });
+      afficher();
+    } catch (err) { $("erreurEngagement").textContent = err.message; }
+  };
+  if (e) {
+    $("annuler").onclick = () => afficher();
+    $("terminer").onclick = async () => {
+      if (!confirm(t("Terminer le suivi ? L'engagement et les comptes rendus sont effacés."))) return;
+      await envoyer("/api/suivi", "DELETE");
+      suivi = await api("/api/suivi");
+      mois = null;
+      afficherEngagement();
+    };
+  }
+}
+
+/* ---------- Tableau de bord et compte rendu ---------- */
+/** Mois proposés : ceux des comptes rendus, celui des dernières données et le mois en cours, du plus récent au plus ancien. */
+function moisProposes() {
+  const liste = new Set([aujourdhui().slice(0, 7), suivi.actuel?.au.slice(0, 7), ...suivi.comptesRendus.map(c => c.mois)].filter(Boolean));
+  return [...liste].sort().reverse();
+}
+/** Le mois revu par défaut : celui des dernières données reçues (la revue de novembre se tient sur les données au 30 novembre). */
+const moisParDefaut = () => suivi.actuel?.au.slice(0, 7) ?? moisProposes()[0];
+/** Dernier jour de l'accompagnement : le début plus sa durée en mois. */
+function finEngagement(e) {
+  const [a, m, j] = e.debut.split("-").map(Number), k = m - 1 + e.dureeMois, an = a + Math.floor(k / 12), mm = k % 12;
+  const dernier = new Date(Date.UTC(an, mm + 1, 0)).getUTCDate();   // 31 janvier + 1 mois → 28 février, comme côté serveur
+  return `${an}-${String(mm + 1).padStart(2, "0")}-${String(Math.min(j, dernier)).padStart(2, "0")}`;
+}
+const compteRendu = () => suivi.comptesRendus.find(c => c.mois === mois);
+
+/** Mini-courbe : relevés, trajectoire attendue de la référence à la cible, cible en pointillés. */
+function courbe(o) {
+  const d = INDICATEURS[o.indicateur], e = suivi.engagement;
+  const points = suivi.serie.filter(r => r[d.champ] != null).map(r => [Date.parse(r.au), r[d.champ]]);
+  const x0 = Date.parse(e.debut), x1 = Date.parse(finEngagement(e));
+  const xs = [x0, x1, ...points.map(p => p[0])], ys = [o.reference, o.cible, ...points.map(p => p[1])].filter(v => v != null);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  const L = 200, H = 60, m = 4;
+  const X = x => m + (xmax === xmin ? 0 : (x - xmin) / (xmax - xmin)) * (L - 2 * m);
+  const Y = y => H - m - (ymax === ymin ? 0.5 : (y - ymin) / (ymax - ymin)) * (H - 2 * m);
+  const ligne = points.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${L} ${H}" preserveAspectRatio="none" role="img" aria-label="Trajectoire">
+    ${o.cible != null ? `<line x1="${m}" x2="${L - m}" y1="${Y(o.cible).toFixed(1)}" y2="${Y(o.cible).toFixed(1)}" stroke="#0c8a5f" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>` : ""}
+    ${o.reference != null && o.cible != null ? `<line x1="${X(x0).toFixed(1)}" y1="${Y(o.reference).toFixed(1)}" x2="${X(x1).toFixed(1)}" y2="${Y(o.cible).toFixed(1)}" stroke="#5d6470" stroke-width="1" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>` : ""}
+    <polyline points="${ligne}" fill="none" stroke="#2f5bea" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    ${points.map(p => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="2.2" fill="#2f5bea"/>`).join("")}
+  </svg>`;
+}
+
+function carte(o) {
+  const d = INDICATEURS[o.indicateur];
+  const fait = o.avancement == null ? 0 : Math.max(0, Math.min(1, o.avancement));
+  return `<div class="carte" data-indicateur="${o.indicateur}">
+    <div class="haut"><span class="nom">${d.libelle}</span><span class="statut ${o.statut}">${STATUTS[o.statut]}</span></div>
+    <div class="valeurs"><span data-sans-traduction>${d.format(o.reference)}</span> → <b data-sans-traduction>${d.format(o.actuel)}</b> · <span>cible</span> <span data-sans-traduction>${d.format(o.cible)}</span></div>
+    <div class="barre"><div class="fait" style="width:${(fait * 100).toFixed(1)}%"></div><div class="attendu" style="left:calc(${(o.attendu * 100).toFixed(1)}% - 1px)"></div></div>
+    <div class="legende">${o.avancement == null ? `<span>non mesurable</span>`
+      : `<span>${pct.format(o.avancement)}</span> <span>du chemin parcouru</span> · <span>${pct.format(o.attendu)}</span> <span>de la durée écoulée</span>`}</div>
+    ${courbe(o)}
+  </div>`;
+}
+
+function afficher() {
+  if (!suivi.engagement) { afficherEngagement(); return; }
+  const e = suivi.engagement;
+  if (!mois) mois = moisParDefaut();
+  $("choixMois").innerHTML = moisProposes().map(m => `<option data-sans-traduction value="${m}" ${m === mois ? "selected" : ""}>${moisTexte(m)}${suivi.comptesRendus.some(c => c.mois === m) ? " ✓" : ""}</option>`).join("");
+  $("choixMois").hidden = $("presentation").hidden = $("imprimer").hidden = $("modifier").hidden = false;
+  const cr = compteRendu() ?? { faits: "", commentaire: "", recommandations: [], prochaineRevue: null };
+  const recos = [...cr.recommandations, "", "", "", "", ""].slice(0, 5);
+  $("contenu").innerHTML = `<section class="page">
+    <h1><span>Revue de</span> ${moisHtml(mois)} · <span data-sans-traduction>${esc(e.client || "")}</span></h1>
+    <p class="chapeau"><span>Suivi d'accompagnement</span> · <span>mois</span> <span>${suivi.moisEnCours}</span> <span>sur</span> <span>${e.dureeMois}</span>
+      · <span>du</span> <span>${dateFr(e.debut)}</span> <span>au</span> <span>${dateFr(finEngagement(e))}</span>
+      ${e.consultant ? `· <span>consultant :</span> <span data-sans-traduction>${esc(e.consultant)}</span>` : ""}
+      · <span>données au</span> <span>${dateFr(suivi.actuel.au)}</span></p>
+    <h2>Objectifs <span class="aide">de la référence au <span>${dateFr(e.reference.au)}</span> à la cible ; le trait noir marque la part de la durée écoulée</span></h2>
+    ${suivi.objectifs.length ? `<div class="objectifs">${suivi.objectifs.map(carte).join("")}</div>`
+      : `<p class="vide">Aucune cible fixée : modifiez l'engagement pour en poser.</p>`}
+    <h2>Faits marquants du mois <button class="petit remplir ecran" id="remplir" type="button">Préremplir depuis koob</button></h2>
+    <textarea id="faits" maxlength="3000" placeholder="${esc(t("Actions closes, décisions appliquées, imports, événements du mois…"))}">${esc(cr.faits)}</textarea>
+    <h2>Lecture du consultant</h2>
+    <textarea id="commentaire" maxlength="3000" placeholder="${esc(t("Ce que montrent les chiffres, ce qui freine, ce qui marche."))}">${esc(cr.commentaire)}</textarea>
+    <h2>Priorités du mois prochain</h2>
+    <ol class="priorites">${recos.map((r, i) => `<li><input data-reco="${i}" maxlength="300" value="${esc(r)}" placeholder="${esc(t("Priorité"))}" aria-label="${esc(t("Priorité"))}"></li>`).join("")}</ol>
+    <div class="prochaine"><b>Prochaine revue :</b> <input id="prochaine" type="date" value="${cr.prochaineRevue ?? ""}"></div>
+    <div class="pied"><span><span>koob · Suivi d'accompagnement</span> · <span data-sans-traduction>${esc(e.client || "")}</span></span><span>${dateFr(aujourdhui())}</span></div>
+  </section>`;
+  $("contenu").querySelectorAll("textarea, input").forEach(c => c.addEventListener("change", enregistrer));
+  $("remplir").onclick = preremplir;
+}
+
+/** Comptes rendus enregistrés l'un après l'autre : une réponse ne remplace que le mois qu'elle concerne. */
+function enregistrer() {
+  const cible = mois;
+  const corps = { faits: $("faits").value, commentaire: $("commentaire").value,
+    recommandations: [...document.querySelectorAll("[data-reco]")].map(i => i.value), prochaineRevue: $("prochaine").value || null };
+  $("etat").textContent = t("Enregistrement…");
+  enCours = enCours.then(async () => {
+    try {
+      const r = await envoyer(`/api/suivi/comptes-rendus/${cible}`, "PUT", corps);
+      suivi = r;
+      if (cible === mois) {
+        $("etat").textContent = t("Enregistré");
+        [...$("choixMois").options].forEach(o => { o.textContent = moisTexte(o.value) + (suivi.comptesRendus.some(c => c.mois === o.value) ? " ✓" : ""); });
+      }
+    } catch (err) { $("etat").textContent = err.message; }
+  });
+  return enCours;
+}
+
+/** Faits du mois tirés de koob : actions closes, décisions appliquées, fiches A3, données reçues. */
+async function preremplir() {
+  const [actions, decisions, a3] = await Promise.all([api("/api/actions").catch(() => []), api("/api/decisions").catch(() => []), api("/api/a3").catch(() => [])]);
+  const dans = iso => iso && iso.slice(0, 7) === mois;
+  const lignes = [];
+  const faites = actions.filter(a => a.statut === "FAITE" && dans(a.faiteLe));
+  if (faites.length) lignes.push(`${t("Actions closes")} (${faites.length}) : ${faites.slice(0, 5).map(a => a.titre).join(" ; ")}${faites.length > 5 ? " …" : ""}`);
+  for (const d of decisions.filter(d => dans(d.dateApplication))) lignes.push(`${t("Décision appliquée :")} ${d.titre}${d.attendu?.gainAnnuel ? ` (${euros(d.attendu.gainAnnuel)} ${t("par an attendus")})` : ""}`);
+  for (const x of a3.filter(x => dans(x.fiche.modifieLe))) lignes.push(`A3 « ${x.fiche.titre} » : ${t({ PLAN: "à analyser", DO: "contre-mesures en cours", CHECK: "effet à mesurer", ACT: "à généraliser", CLOS: "clos" }[x.phase])}`);
+  for (const r of suivi.serie.filter(r => dans(r.au))) lignes.push(`${t("Données reçues au")} ${dateFr(r.au)} : ${t("valeur du stock")} ${euros(r.valeurStock)}`);
+  if (!lignes.length) { alert(t("Rien de daté de ce mois dans koob : actions closes, décisions appliquées, fiches A3 et imports.")); return; }
+  const zone = $("faits");
+  if (zone.value.trim() && !confirm(t("Remplacer les faits marquants déjà saisis ?"))) return;
+  zone.value = lignes.join("\n");
+  enregistrer();
+}
+
+/* ---------- Présentation PowerPoint du compte rendu ---------- */
+function diapositives() {
+  const e = suivi.engagement, cr = compteRendu() ?? { faits: "", commentaire: "", recommandations: [], prochaineRevue: null };
+  const lignes = s => s.split("\n").map(l => l.trim()).filter(Boolean);
+  const titre = `${t("Revue de")} ${moisTexte(mois)}`;
+  const liste = [{ couverture: true, titre: [t("Suivi d'accompagnement"), e.client].filter(Boolean).join(" · "), sousTitre: [
+    titre, `${t("mois")} ${suivi.moisEnCours} ${t("sur")} ${e.dureeMois}`, e.consultant ? `${t("consultant :")} ${e.consultant}` : "", `${t("données au")} ${dateFr(suivi.actuel.au)}`].filter(Boolean) }];
+  if (suivi.objectifs.length) {
+    liste.push({ titre: t("Objectifs"), chiffres: suivi.objectifs.map(o => ({ libelle: t(INDICATEURS[o.indicateur].libelle), valeur: t(INDICATEURS[o.indicateur].format(o.actuel)),
+      detail: `${t("cible")} ${t(INDICATEURS[o.indicateur].format(o.cible))} · ${t(STATUTS[o.statut])}`, ton: o.statut === "EN_RETARD" ? "rouge" : o.statut === "NON_MESURABLE" ? undefined : "vert" })),
+      tableau: { entetes: [t("Indicateur"), t("Référence de départ"), t("Aujourd'hui"), t("Cible"), t("Chemin parcouru"), t("Durée écoulée")], poids: [3, 2, 2, 2, 2, 2],
+        lignes: suivi.objectifs.map(o => { const d = INDICATEURS[o.indicateur]; return [t(d.libelle), d.format(o.reference), d.format(o.actuel), d.format(o.cible),
+          o.avancement == null ? "—" : pct.format(o.avancement), pct.format(o.attendu)]; }) } });
+  }
+  if (cr.faits.trim()) liste.push({ titre: t("Faits marquants du mois"), puces: lignes(cr.faits) });
+  if (cr.commentaire.trim()) liste.push({ titre: t("Lecture du consultant"), puces: lignes(cr.commentaire) });
+  if (cr.recommandations.length || cr.prochaineRevue) liste.push({ titre: t("Priorités du mois prochain"), puces: cr.recommandations,
+    note: cr.prochaineRevue ? `${t("Prochaine revue :")} ${dateFr(cr.prochaineRevue)}` : "" });
+  return liste;
+}
+
+$("choixMois").onchange = async () => { await enCours; mois = $("choixMois").value; afficher(); };
+$("imprimer").onclick = async () => { await enCours; window.print(); };
+$("modifier").onclick = async () => { await enCours; afficherEngagement(); };
+$("presentation").onclick = async () => {
+  await enCours;
+  const nom = `suivi-${(suivi.engagement.client || "client").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "client"}-${mois}.pptx`;
+  koobClasseur.telecharger(koobDiapos.presentation(diapositives(), { pied: `koob · ${t("Suivi d'accompagnement")} · ${moisTexte(mois)}` }), nom);
+};
+
+(async () => {
+  try {
+    suivi = await api("/api/suivi");
+    afficher();
+  } catch (err) {
+    $("contenu").innerHTML = `<div class="chargement erreur"><span>Suivi impossible :</span> <span data-sans-traduction>${esc(err.message)}</span></div>`;
+  }
+})();
+</script>
+</body>
+</html>
