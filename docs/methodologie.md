@@ -545,6 +545,17 @@ Les rituels lisent les mêmes calculs que les autres écrans, à la date des don
 
 Sécurité, qualité et participants se saisissent sur la page et restent dans le navigateur.
 
+**Kit à emporter.** Le classeur Excel et la présentation PowerPoint sont écrits dans le navigateur à partir des mêmes
+chiffres, sans rien envoyer. Le classeur reprend le calendrier des rituels, leurs ordres du jour (la revue mensuelle
+en 1 h 15 : résultats, changements, décisions, A3, escalades, plan), une grille de vingt jours ouvrés pour le point
+quotidien dont la première ligne est remplie (S et Q saisis sur la page, C = valeur du stock, D = ruptures menacées
+et réceptions à relancer, P = actions en retard), une grille hebdomadaire (semaine ISO, lundi) avec les douze
+derniers imports, la semaine en cours et douze semaines vierges, le plan d'actions (ouvertes par échéance, sans
+échéance ensuite, closes à la fin), les fiches A3 et les escalades. Les montants y restent des nombres, en euros
+arrondis ; service et échéances tenues sont en pourcentage à une décimale. La présentation reprend la revue
+hebdomadaire : une diapositive par point, avec au plus douze lignes de tableau (moins si la place manque) et le
+nombre de lignes non montrées.
+
 ### Résolution de problème A3
 
 Un problème qui revient (ruptures répétées, écarts d'inventaire, délais non tenus) se traite sur une feuille A3 :
