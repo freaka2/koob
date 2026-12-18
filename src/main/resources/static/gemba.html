@@ -11,6 +11,7 @@
 :root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
   --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --alerte: #b7791f; --alerte-doux: #fff5e0; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); }
 .outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
@@ -81,6 +82,7 @@ h1 { font-size: 22px; margin: 0 0 2px; }
   <div class="droite">
     <button id="imprimer" hidden>Imprimer la feuille de tournée</button>
     <button id="exporter" hidden>Exporter en Excel</button>
+    <a class="bouton" href="/audit-5s.html">Audit 5S</a>
     <a class="bouton" href="/actions.html">Plan d'actions</a>
     <a class="bouton" href="/methode.html#gemba-walk">Méthode</a>
   </div>
