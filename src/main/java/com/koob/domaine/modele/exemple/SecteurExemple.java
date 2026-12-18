@@ -5,10 +5,6 @@ import java.util.Locale;
 /**
  * Secteur dont l'exemple de démonstration prend le vocabulaire : un dirigeant se projette mieux dans des références et
  * des problèmes qui ressemblent à son métier. Les mouvements, donc les constats, restent ceux de l'exemple de base.
- *
- * @param libelle    nom du secteur, tel qu'il est proposé à l'écran
- * @param achat      ce dont le fournisseur est en retard, dans les actions d'exemple
- * @param lieu       complément du tableau d'indicateurs, dans les actions d'exemple (« de l'atelier »)
  */
 public enum SecteurExemple {
 
@@ -27,14 +23,17 @@ public enum SecteurExemple {
         this.lieu = lieu;
     }
 
+    /** Nom du secteur, tel qu'il est proposé à l'écran. */
     public String libelle() {
         return libelle;
     }
 
+    /** Ce dont le fournisseur est en retard, dans les actions d'exemple. */
     public String achat() {
         return achat;
     }
 
+    /** Complément du tableau d'indicateurs, dans les actions d'exemple (« de l'atelier »). */
     public String lieu() {
         return lieu;
     }
