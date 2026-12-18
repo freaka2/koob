@@ -579,7 +579,7 @@
   function feuilleXml(lignes, largeurs, figer) {
     const cols = largeurs.length ? `<cols>${largeurs.map((l, i) => `<col min="${i + 1}" max="${i + 1}" width="${l}" customWidth="1"/>`).join("")}</cols>` : "";
     const vue = figer ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : "";
-    const donnees = lignes.map((l, r) => `<row r="${r + 1}">${l.map((c, i) => c === "" || c == null ? "" : typeof c === "number"
+    const donnees = lignes.map((l, r) => `<row r="${r + 1}">${l.map((c, i) => c === "" || c == null || (typeof c === "number" && !Number.isFinite(c)) ? "" : typeof c === "number"
       ? `<c r="${lettre(i)}${r + 1}"><v>${c}</v></c>`
       : `<c r="${lettre(i)}${r + 1}" t="inlineStr"${r === 0 && figer ? ` s="1"` : ""}><is><t xml:space="preserve">${xmlTexte(c)}</t></is></c>`).join("")}</row>`).join("");
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${vue}${cols}<sheetData>${donnees}</sheetData></worksheet>`;
@@ -618,12 +618,23 @@
       ["Exemple de ligne Articles", "REF-001", "", "Roulement 6204", "PC", "Mécanique", 3.2, 450, 14, 100, 500],
       ["Exemple de ligne Consommations", "REF-001", "", ...m.map((_, i) => 80 + (i % 3) * 10)],
     ];
-    const feuilles = [
-      ["Lisez-moi", feuilleXml(lisezMoi, [34, 12, 10, 18], false)],
-      ["Articles", feuilleXml([ENTETES_ARTICLES, ...(lignes.articles ?? [])], [16, 12, 34, 8, 16, 14, 13, 13, 17, 13], true)],
-      ["Consommations", feuilleXml([["Code article", "Site", ...m], ...(lignes.consommations ?? [])], [16, 12, ...m.map(() => 10)], true)],
-      ["Réceptions", feuilleXml([["Code article", "Site", ...m], ...(lignes.receptions ?? [])], [16, 12, ...m.map(() => 10)], true)],
-    ];
+    return ecrire([
+      { nom: "Lisez-moi", lignes: lisezMoi, largeurs: [34, 12, 10, 18] },
+      { nom: "Articles", lignes: [ENTETES_ARTICLES, ...(lignes.articles ?? [])], largeurs: [16, 12, 34, 8, 16, 14, 13, 13, 17, 13], entete: true },
+      { nom: "Consommations", lignes: [["Code article", "Site", ...m], ...(lignes.consommations ?? [])], largeurs: [16, 12, ...m.map(() => 10)], entete: true },
+      { nom: "Réceptions", lignes: [["Code article", "Site", ...m], ...(lignes.receptions ?? [])], largeurs: [16, 12, ...m.map(() => 10)], entete: true },
+    ]);
+  }
+
+  /** Nom de feuille accepté par Excel : 31 caractères au plus, sans : \ / ? * [ ]. */
+  const nomFeuille = nom => String(nom).replace(/[:\\/?*[\]]/g, " ").slice(0, 31) || "Feuille";
+
+  /**
+   * Classeur .xlsx à partir de feuilles { nom, lignes, largeurs, entete } : lignes de textes et de nombres, largeurs
+   * de colonnes en caractères, première ligne en gras et figée si entete.
+   */
+  function ecrire(listeFeuilles) {
+    const feuilles = listeFeuilles.map(f => [nomFeuille(f.nom), feuilleXml(f.lignes, f.largeurs ?? [], !!f.entete)]);
     const fichiers = [
       ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${feuilles.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
       ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -635,18 +646,31 @@
     return zip(fichiers);
   }
 
+  /** Contenu texte de chaque partie d'une archive ZIP (classeur, présentation) : nom → texte. */
+  async function parties(source) {
+    const octets = source instanceof Uint8Array ? source : new Uint8Array(await source.arrayBuffer());
+    const sortie = new Map();
+    for (const [nom, e] of repertoire(octets)) sortie.set(nom, new TextDecoder().decode(await decompresser(octets, e, nom)));
+    return sortie;
+  }
+
   /** Télécharge le modèle à remplir (bouton « Télécharger le modèle Excel »). */
   function telechargerModele() {
+    telecharger(modele(), "modele-koob.xlsx");
+  }
+
+  /** Propose d'enregistrer un fichier produit dans le navigateur. */
+  function telecharger(blob, nom) {
     const lien = document.createElement("a");
-    lien.href = URL.createObjectURL(modele());
-    lien.download = "modele-koob.xlsx";
+    lien.href = URL.createObjectURL(blob);
+    lien.download = nom;
     document.body.append(lien);
     lien.click();
     lien.remove();
     setTimeout(() => URL.revokeObjectURL(lien.href), 10_000);
   }
 
-  const api = { lire, telechargerModele, estClasseur, enCsv, formulaireEnCsv, feuillePour, preparerModele, mouvementsMensuels, mois, modele, douzeMois,
+  const api = { lire, telechargerModele, telecharger, ecrire, zip, xmlTexte, parties, estClasseur, enCsv, formulaireEnCsv, feuillePour, preparerModele, mouvementsMensuels, mois, modele, douzeMois,
     tableau, versCsv, colonne, ErreurClasseur, SITE_PAR_DEFAUT };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   racine.koobClasseur = api;

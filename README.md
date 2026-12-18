@@ -76,7 +76,10 @@ rien ne quitte le poste.
   à relancer, actions en retard ou dues d'ici demain) et **revue hebdomadaire** appro et planning (45 minutes, deux
   pages : indicateurs et tendance, commandes par fournisseur, fournisseurs à recadrer, commandes à rééchelonner,
   dérives, décisions, plan d'actions, escalade vers la revue mensuelle). Les actions décidées se saisissent sur la
-  page ; l'équipe, l'animateur et les indicateurs saisis à la main restent dans le navigateur.
+  page ; l'équipe, l'animateur et les indicateurs saisis à la main restent dans le navigateur. Le **kit Excel**
+  (calendrier et ordres du jour des rituels, grilles du point quotidien et des indicateurs hebdomadaires préremplies,
+  plan d'actions, fiches A3, escalades) et la **présentation PowerPoint** de la revue hebdomadaire se téléchargent
+  depuis la page ; ils sont produits dans le navigateur, modifiables dans Excel et PowerPoint.
 - `/actions.html` : **plan d'actions** partagé par les rituels (quoi, qui, pour quand, réunion d'origine, article
   concerné) : actions ouvertes, en retard, à échéance dans la semaine, échéances tenues sur 30 jours, charge par
   responsable. La revue mensuelle en reprend les retards. L'exemple pose quelques actions de démonstration.
@@ -123,7 +126,7 @@ La CI (GitHub Actions, gratuite pour ce dépôt public) joue les mêmes vérific
 
 ```
 ./mvnw -B verify                             # compilation sans avertissement, tests Java, seuils de couverture
-node --test 'src/test/js/*.test.mjs'         # pseudonymisation dans le navigateur
+node --test 'src/test/js/*.test.mjs'         # pseudonymisation, classeurs et présentations dans le navigateur
 node --test 'src/test/e2e/*.test.mjs'        # chaque page dans Chromium (Playwright), sur l'exemple fourni
 ```
 
@@ -218,6 +221,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
 
 10. **Installer les rituels** (`/rituels.html`) : le point quotidien et la revue hebdomadaire se tiennent sur les
    chiffres du jour, et chaque action décidée rejoint le plan d'actions (`/actions.html`), suivi jusqu'à sa clôture.
+   Le kit Excel et la présentation PowerPoint se laissent au client pour tenir les rituels sans koob ouvert.
 11. **Coacher la résolution de problèmes** (`/a3.html`) : une feuille A3 par problème qui revient, des « 5 pourquoi »
    à la solution généralisée, contre-mesures suivies au plan d'actions.
 

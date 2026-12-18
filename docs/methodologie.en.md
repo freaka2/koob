@@ -531,6 +531,16 @@ The meetings read the same calculations as the other screens, at the data date:
 
 Safety, quality and participants are entered on the page and stay in the browser.
 
+**Take-away kit.** The Excel workbook and the PowerPoint deck are written in the browser from the same figures,
+without sending anything. The workbook holds the meeting calendar, their agendas (the monthly review in 1 h 15:
+results, changes, decisions, A3, escalations, plan), a twenty-working-day grid for the daily meeting whose first row
+is filled in (S and Q entered on the page, C = stock value, D = threatened stockouts and deliveries to chase,
+P = overdue actions), a weekly grid (ISO week, Monday) with the last twelve imports, the current week and twelve
+blank weeks, the action plan (open ones by due date, then those without a due date, closed ones last), the A3 sheets
+and the escalations. Amounts stay numbers there, in rounded euros; service and deadlines met are percentages with
+one decimal. The deck follows the weekly review: one slide per item, with at most twelve table rows (fewer if space
+runs out) and the number of rows not shown.
+
 ### A3 problem solving {#resolution-de-probleme-a3}
 
 A recurring problem (repeated stock-outs, stock count gaps, missed lead times) is handled on an A3 sheet: context,

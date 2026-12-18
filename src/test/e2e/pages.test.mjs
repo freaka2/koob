@@ -656,7 +656,7 @@ test("le plan d'actions suit une action de sa création à sa clôture", async (
 });
 
 test("les rituels tiennent sur A4 et versent leurs actions au plan", async () => {
-  const contexte = await navigateur.newContext();
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
   const onglet = await contexte.newPage();
   const erreurs = [];
   onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
@@ -700,6 +700,25 @@ test("les rituels tiennent sur A4 et versent leurs actions au plan", async () =>
     await onglet.waitForFunction(id => !document.querySelector(`select[data-action="${id}"]`), creee.id);
     await onglet.emulateMedia({ media: "print" });
     assert.deepEqual(await debordes(), []);
+    await onglet.emulateMedia({ media: "screen" });
+    // Le kit à emporter : classeur et présentation produits dans le navigateur, préremplis avec les chiffres du jour.
+    require("../../main/resources/static/classeur.js");
+    const C = globalThis.koobClasseur;
+    const [kit] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#kitExcel")]);
+    assert.equal(kit.suggestedFilename(), "kit-rituels-koob.xlsx");
+    const classeur = await C.lire(readFileSync(await kit.path()));
+    assert.deepEqual(classeur.feuilles.map(f => f.nom), ["Lisez-moi", "Ordres du jour", "Point quotidien", "Indicateurs hebdo", "Plan d'actions", "Problèmes A3", "Escalade"]);
+    assert.deepEqual(classeur.feuilles[0].lignes[2], ["Équipe ou secteur", "Atelier usinage"]);
+    assert.equal(classeur.feuilles[2].lignes[1][5], String(p.nbUrgentes), "ruptures menacées du jour dans la grille du point quotidien");
+    const actionsKit = classeur.feuilles[4].lignes.slice(1).map(l => l[0]);
+    assert.ok(actionsKit.includes("Appeler Fixations Duval pour la livraison de jeudi"));
+    assert.equal(classeur.feuilles[5].lignes.length, 2, "la fiche A3 de l'exemple");
+    const [revue] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#presentation")]);
+    assert.match(revue.suggestedFilename(), /^revue-hebdomadaire-s\d{1,2}\.pptx$/);
+    const parties = await C.parties(readFileSync(await revue.path()));
+    const diapos = [...parties.keys()].filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+    assert.equal(diapos.length, 9);
+    assert.match(parties.get("ppt/slides/slide1.xml"), /Revue hebdomadaire appro et planning[\s\S]*Atelier usinage/);
     await fetch(`${BASE}/api/actions/${creee.id}`, { method: "DELETE" });
     await onglet.evaluate(() => localStorage.clear());
     assert.deepEqual(erreurs, []);

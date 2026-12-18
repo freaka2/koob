@@ -22,7 +22,7 @@ Java 21 suffit ; le Maven Wrapper télécharge Maven. Node 22 sert aux tests des
 ./mvnw -B verify                             # compilation stricte, tests Java, seuils de couverture
 npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
 ./mvnw -q package -DskipTests && node --test 'src/test/e2e/*.test.mjs'   # chaque page dans Chromium
-node --test 'src/test/js/*.test.mjs'         # pseudonymisation dans le navigateur
+node --test 'src/test/js/*.test.mjs'         # pseudonymisation, classeurs et présentations dans le navigateur
 ```
 
 Les pages statiques (`src/main/resources/static`) sont servies sans étape de construction : pour les modifier en

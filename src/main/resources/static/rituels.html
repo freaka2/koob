@@ -104,11 +104,16 @@ table.vierge td { height: 8mm; }
     <a href="/revue.html">Revue mensuelle</a>
   </nav>
   <div class="droite"><a class="bouton" href="/actions.html">Plan d'actions</a><a class="bouton" href="/pilotage.html">Retour au pilotage</a>
+    <button id="kitExcel" disabled title="Calendrier, ordres du jour, grilles du point quotidien et des indicateurs, plan d'actions, A3 : à garder d'une semaine à l'autre">Kit Excel</button>
+    <button id="presentation" disabled title="La revue hebdomadaire en diapositives, modifiables dans PowerPoint">Présentation PowerPoint</button>
     <button class="primaire" id="imprimer">Imprimer / Enregistrer en PDF</button></div>
 </div>
 <div id="rituel"><div class="chargement">Préparation du rituel…</div></div>
 
 <script src="/commun.js"></script>
+<script src="/classeur.js"></script>
+<script src="/diapos.js"></script>
+<script src="/kit-rituels.js"></script>
 <script>
 const CLE_RITUELS = "koob.rituels";
 const STATUTS = { A_FAIRE: "À faire", EN_COURS: "En cours", FAITE: "Faite", ABANDONNEE: "Abandonnée" };
@@ -341,14 +346,25 @@ async function demarrer() {
       envoyer("/api/commandes/proposition", "POST", avec).catch(() => null), envoyer("/api/echelonnement", "POST", avec).catch(() => null),
       envoyer("/api/fournisseurs/fiabilite", "POST", p).catch(() => null), api("/api/decisions").catch(() => []),
       api("/api/actions"), api("/api/actions/bilan")]);
-    donnees = { analyse, historique, evolution, proposition, echelonnement, fournisseurs, decisions, actions, bilan };
+    const a3 = await api("/api/a3").catch(() => []);
+    donnees = { analyse, historique, evolution, proposition, echelonnement, fournisseurs, decisions, actions, bilan, a3 };
     afficher();
+    $("kitExcel").disabled = $("presentation").disabled = false;
   } catch (e) {
     $("rituel").innerHTML = `<div class="chargement erreur"><span>Rituel impossible :</span> <span data-sans-traduction>${esc(e.message)}</span></div>`;
   }
 }
 window.addEventListener("hashchange", () => { if (donnees) afficher(); });
 $("imprimer").onclick = () => window.print();
+/* ---------- Kit à emporter : rien n'est envoyé, les fichiers sont produits dans le navigateur ---------- */
+$("kitExcel").onclick = () => {
+  koobClasseur.telecharger(koobClasseur.ecrire(koobKitRituels.feuilles(donnees, champs())), "kit-rituels-koob.xlsx");
+};
+$("presentation").onclick = () => {
+  const semaine = koobKitRituels.semaineIso(donnees.bilan.jour);
+  const pied = `koob · ${koobI18n.t("Revue hebdomadaire")} · ${koobI18n.t("semaine")} ${semaine}`;
+  koobClasseur.telecharger(koobDiapos.presentation(koobKitRituels.diapos(donnees, champs()), { pied }), `revue-hebdomadaire-s${semaine}.pptx`);
+};
 demarrer();
 </script>
 </body>
