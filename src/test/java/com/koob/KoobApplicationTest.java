@@ -161,6 +161,31 @@ class KoobApplicationTest {
     }
 
     @Test
+    void charge_l_exemple_d_un_secteur_avec_les_memes_constats() throws Exception {
+        imports.reinitialiserDemonstration();
+        Synthese mecanique = analyseControleur.analyserParDefaut().synthese();
+        try {
+            for (String secteur : List.of("agroalimentaire", "negoce", "btp")) {
+                ResumeImport resume = imports.reinitialiserDemonstration(secteur);
+                assertThat(resume.nbArticles()).as(secteur).isEqualTo(180);
+                ResultatAnalyse analyse = analyseControleur.analyserParDefaut();
+                Synthese s = analyse.synthese();
+                // Le vocabulaire change, pas les chiffres de la démonstration.
+                assertThat(s.valeurStockActuel()).as(secteur).isCloseTo(mecanique.valeurStockActuel(), within(0.01));
+                assertThat(s.surstockValeur()).as(secteur).isCloseTo(mecanique.surstockValeur(), within(0.01));
+                assertThat(s.gainAnnuel()).as(secteur).isCloseTo(mecanique.gainAnnuel(), within(0.01));
+                assertThat(s.nbArticlesDormants()).as(secteur).isEqualTo(mecanique.nbArticlesDormants());
+                assertThat(analyse.articles()).as(secteur).noneMatch(a -> a.designation().contains("Granulé"));
+                assertThat(maturite.lister()).hasSize(2).allSatisfy(r -> assertThat(r.evaluation().entreprise())
+                        .isNotEqualTo("Exemple · Mécanique de précision"));
+            }
+            assertThatThrownBy(() -> imports.importerExemple("chimie")).isInstanceOf(IllegalArgumentException.class);
+        } finally {
+            imports.reinitialiserDemonstration();
+        }
+    }
+
+    @Test
     void remet_la_demonstration_a_zero() throws Exception {
         imports.importerExemple();
         Scenario scenario = scenarios.creer(new Scenario(null, "Essai", "À effacer", null));

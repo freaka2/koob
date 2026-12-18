@@ -193,12 +193,12 @@ public final class ServiceMaturite implements EvaluerMaturite {
     }
 
     @Override
-    public int amorcerExemple() {
+    public int amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple secteur) {
         if (!depot.lister().isEmpty()) {
             return 0;
         }
         LocalDate aujourdhui = date(new SaisieEvaluation(null, null, null, null, null));
-        String entreprise = "Exemple · Mécanique de précision";
+        String entreprise = secteur.entreprise();
         // Il y a six mois, avant l'accompagnement : données à peu près tenues, peu de rituels, peu de terrain.
         enregistrer(new SaisieEvaluation(entreprise, "Directeur général", aujourdhui.minusMonths(6), Map.ofEntries(
                 Map.entry("D1", 2), Map.entry("D2", 1), Map.entry("D3", 0), Map.entry("D4", 1),

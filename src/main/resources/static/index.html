@@ -378,10 +378,11 @@ function afficherVide() {
       <button id="btnDemo">▶ Charger l'exemple et présenter</button>
       <button id="btnExemple">Charger l'exemple SAP</button>
       &nbsp; <a href="/import.html">Importer mes propres fichiers</a>
+      <p class="petit-texte" style="margin-top:12px"><span>Exemple dans le vocabulaire du secteur :</span> ${window.koobDemo?.choixSecteur() ?? ""}</p>
     </div>`;
   const charger = async (bouton, ensuite) => {
     bouton.disabled = true; bouton.textContent = "Import en cours…";
-    try { await api("/api/imports/exemple", { method: "POST" }); ensuite(); }
+    try { await api(window.koobDemo?.urlExemple() ?? "/api/imports/exemple", { method: "POST" }); ensuite(); }
     catch (err) { bouton.textContent = "Échec : " + err.message; }
   };
   $("btnExemple").onclick = e => charger(e.target, demarrer);

@@ -152,13 +152,13 @@ public final class ServicePlanActions implements SuivrePlanActions {
     }
 
     @Override
-    public int amorcerExemple() {
+    public int amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple secteur) {
         if (!depot.lister().isEmpty()) {
             return 0;
         }
         LocalDate j = aujourdhui();
         List<SaisieAction> exemples = List.of(
-                new SaisieAction("Relancer le fournisseur des roulements : deux livraisons en retard cette semaine",
+                new SaisieAction("Relancer le fournisseur des " + secteur.achat() + " : deux livraisons en retard cette semaine",
                         "Approvisionneur", j.minusDays(1), Rituel.QUOTIDIEN, "", "", "", null),
                 new SaisieAction("Corriger dans l'ERP les délais fournisseurs signalés par koob",
                         "Responsable appro", j.plusDays(3), Rituel.HEBDOMADAIRE, "", "", "", StatutAction.EN_COURS),
@@ -166,7 +166,7 @@ public final class ServicePlanActions implements SuivrePlanActions {
                         "Magasinier", j.plusDays(5), Rituel.GEMBA, "", "", "", null),
                 new SaisieAction("Présenter au comité de direction la baisse du stock de sécurité des articles CZ",
                         "Responsable supply chain", j.plusDays(20), Rituel.MENSUEL, "", "", "", null),
-                new SaisieAction("Mettre à jour le tableau d'indicateurs de l'atelier",
+                new SaisieAction("Mettre à jour le tableau d'indicateurs " + secteur.lieu(),
                         "Chef d'atelier", j, Rituel.QUOTIDIEN, "", "", "", StatutAction.FAITE));
         exemples.forEach(this::ajouter);
         return exemples.size();

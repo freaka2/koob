@@ -151,6 +151,15 @@ class ServicePlanActionsTest {
     }
 
     @Test
+    void l_exemple_prend_le_vocabulaire_du_secteur() {
+        service.amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple.BTP);
+        assertThat(service.lister()).extracting(ActionPlan::titre)
+                .contains("Relancer le fournisseur des aciers à béton : deux livraisons en retard cette semaine",
+                        "Mettre à jour le tableau d'indicateurs du dépôt")
+                .noneMatch(t -> t.contains("roulements") || t.contains("atelier"));
+    }
+
+    @Test
     void deux_actions_au_meme_instant_ont_chacune_leur_identifiant() {
         ActionPlan une = service.ajouter(saisie("Même titre", "A", null));
         ActionPlan autre = service.ajouter(saisie("Même titre", "A", null));

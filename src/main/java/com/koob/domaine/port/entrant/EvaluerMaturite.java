@@ -39,5 +39,10 @@ public interface EvaluerMaturite {
      *
      * @return nombre d'évaluations posées
      */
-    int amorcerExemple();
+    default int amorcerExemple() {
+        return amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple.MECANIQUE);
+    }
+
+    /** Comme {@link #amorcerExemple()}, avec le vocabulaire du secteur de l'exemple chargé. */
+    int amorcerExemple(com.koob.domaine.modele.exemple.SecteurExemple secteur);
 }
