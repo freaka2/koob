@@ -97,6 +97,10 @@ rien ne quitte le poste.
   ou reçue en JSON d'un client qui tient koob sur son poste), revues à tenir, renouvellements à préparer, données à
   redemander, objectifs en retard, revenu mensuel récurrent ; export Excel. Les fiches restent dans le navigateur et ne
   contiennent aucune donnée article.
+- `/cas-client.html` : **cas client anonymisé**, le résultat d'un accompagnement sur une page à montrer au prochain
+  prospect : secteur et taille à la place du nom, montants arrondis (ou retirés), écarts avant / après, ce qui a été
+  fait, témoignage ; les textes sont relus contre une liste de noms à ne jamais citer. Impression A4, diapositive
+  PowerPoint ou texte à copier.
 - `/estimation.html` : **estimation express**, sans extraction : cinq chiffres connus du dirigeant (chiffre d'affaires,
   stock, références, délai fournisseur, taux de service) donnent un ordre de grandeur de la trésorerie récupérable,
   avec des ratios prudents affichés, et un texte d'accroche à copier dans un e-mail.
@@ -237,6 +241,7 @@ Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et lim
    objectifs, et le compte rendu de la revue se remet au dirigeant.
 13. **Tenir le portefeuille** (`/portefeuille.html`) : tous les clients accompagnés sur un tableau, du plus urgent au
    moins urgent.
+14. **Montrer un cas client** (`/cas-client.html`) : l'avant / après d'un client, anonymisé, pour convaincre le suivant.
 
 Pour décrocher un rendez-vous : l'**estimation express** (`/estimation.html`) chiffre un ordre de grandeur avant
 même d'avoir des données. Pour le préparer : faire remplir l'**auto-évaluation de maturité** (`/maturite.html`) par le dirigeant,

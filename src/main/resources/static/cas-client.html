@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Cas client anonymisé</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 10pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.etat { color: var(--doux); font-size: 12.5px; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; }
+button:disabled { opacity: .5; cursor: default; }
+textarea, input, select { font: inherit; color: var(--texte); }
+/* Réglages d'anonymisation, à l'écran seulement */
+.reglages { max-width: 210mm; margin: 24px auto 0; background: #fff; border-radius: 12px; padding: 14px 18px; box-shadow: 0 4px 24px rgba(16,24,40,.08); font-size: 13px; }
+.reglages h2 { font-size: 14px; margin: 0 0 8px; }
+.reglages .grille { display: grid; grid-template-columns: 2fr 1.4fr 1.6fr; gap: 10px 14px; }
+.reglages label { display: flex; flex-direction: column; gap: 3px; color: var(--doux); font-size: 12px; min-width: 0; }
+.reglages input, .reglages select, .reglages textarea { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 8px; font-size: 13px; width: 100%; min-width: 0; max-width: 100%; }
+.reglages textarea { min-height: 54px; resize: vertical; }
+.reglages .coche { flex-direction: row; align-items: center; gap: 6px; color: var(--texte); }
+.reglages .coche input { width: auto; }
+.reglages .indicateurs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.fuites { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--perte-doux); color: var(--perte); font-weight: 600; }
+.fuites.ok { background: var(--gain-doux); color: var(--gain); font-weight: 400; }
+/* La fiche */
+.page { width: 210mm; min-height: 297mm; margin: 16px auto 24px; padding: 14mm 16mm 16mm; background: #fff; box-shadow: 0 4px 24px rgba(16,24,40,.12); position: relative; }
+.page .pied { position: absolute; left: 16mm; right: 16mm; bottom: 7mm; display: flex; justify-content: space-between; gap: 12px; color: var(--doux); font-size: 7.5pt; border-top: 1px solid var(--trait); padding-top: 3px; }
+.surtitre { color: var(--accent); font-weight: 700; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .08em; }
+.profil { color: var(--doux); font-size: 9.5pt; margin: 1mm 0 3mm; }
+.page input, .page textarea { border: 0; border-bottom: 1px dashed var(--trait); background: transparent; padding: 1px 2px; outline: none; width: 100%; }
+.page input:focus, .page textarea:focus { border-bottom-color: var(--accent); background: var(--accent-doux); }
+.page textarea { resize: vertical; field-sizing: content; min-height: 14mm; line-height: 1.45; font-size: 10pt; }
+.page textarea#titre { font-size: 19pt; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; min-height: 0; resize: none; }
+h2 { font-size: 9pt; text-transform: uppercase; letter-spacing: .05em; margin: 6mm 0 2mm; border-top: 2px solid var(--accent); padding-top: 1.5mm; }
+.resultats { display: grid; grid-template-columns: repeat(auto-fit, minmax(30mm, 1fr)); gap: 3mm; }
+.tuile { border: 1px solid var(--trait); border-radius: 8px; padding: 3mm; }
+.tuile .l { color: var(--doux); font-size: 8.5pt; font-weight: 600; }
+.tuile .v { font-size: 19pt; font-weight: 800; margin: 1mm 0; white-space: nowrap; }
+.tuile .v.gain { color: var(--gain); } .tuile .v.perte { color: var(--perte); }
+.tuile .d { color: var(--doux); font-size: 8.5pt; }
+.citation { border-left: 3px solid var(--accent); padding-left: 4mm; margin-top: 2mm; }
+.citation textarea { font-style: italic; font-size: 11pt; }
+.citation input { width: 70mm; color: var(--doux); font-size: 9pt; }
+.vide { color: var(--doux); font-style: italic; }
+.chargement, .accueil { text-align: center; padding: 100px 24px; color: var(--doux); font-size: 14px; }
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .outils, .reglages, .ecran { display: none !important; }
+  .page { margin: 0; box-shadow: none; height: 297mm; overflow: hidden; }
+  .page input, .page textarea { border-bottom: 0; resize: none; }
+  .page ::placeholder { color: transparent; }
+  .temoignage:has(textarea:placeholder-shown) { display: none; }
+}
+@media screen and (max-width: 230mm) {
+  .page, .reglages { width: auto; margin: 12px; padding: 16px; min-height: 0; } .page .pied { position: static; margin-top: 16px; }
+  .reglages .grille { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <span class="etat">Cas client anonymisé</span>
+  <div class="droite">
+    <button id="copier" disabled>Copier le texte</button>
+    <button id="presentation" disabled>Diapositive PowerPoint</button>
+    <button id="imprimer" disabled>Imprimer / Enregistrer en PDF</button>
+    <a class="bouton" href="/suivi.html">Suivi d'accompagnement</a>
+    <a class="bouton" href="/methode.html#cas-client-anonymise">Méthode</a>
+  </div>
+</div>
+<div id="contenu"><div class="chargement">Lecture du suivi…</div></div>
+
+<script src="/classeur.js"></script>
+<script src="/diapos.js"></script>
+<script src="/cas-client.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const C = window.koobCasClient;
+const CLE = "koob.casClient";
+const fmt1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+/** Montant déjà arrondi, en k€ ou M€ : « 2,4 M€ », « 150 k€ ». */
+function euros(v) {
+  if (v == null) return "—";
+  const a = Math.abs(v);
+  if (a >= 1e6) return fmt1.format(v / 1e6) + " M€";
+  if (a >= 1e3) return fmt0.format(v / 1e3) + " k€";
+  return fmt0.format(v) + " €";
+}
+const signe = n => (n >= 0 ? "+" : "−") + Math.abs(n);
+
+let suivi = null, etat = null, lignes = [];
+
+/** Réglages et textes, gardés dans ce navigateur pour l'accompagnement en cours (le nom du client n'y sert qu'à la relecture). */
+function lireEtat(pour) {
+  let e = null;
+  try { e = JSON.parse(localStorage.getItem(CLE)); } catch (_) {}
+  if (e && e.pour === pour) return e;
+  const client = suivi.engagement.client || "";
+  const exemple = client.startsWith("Exemple · ") ? client.slice(10) : "";
+  return { pour, secteur: exemple, taille: exemple ? "MOYENNE" : "", titre: null, contexte: null, leviers: null, temoignage: "", fonction: "",
+    interdits: client, montants: true, masques: [] };
+}
+function garder() { try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (_) {} }
+
+/** Point de départ proposé : la référence de l'engagement, en proportions (et en montant arrondi si les montants sont montrés). */
+function contexteAuto() {
+  const r = suivi.engagement.reference, morceaux = [];
+  if (r.valeurStock > 0) {
+    morceaux.push(etat.montants ? `${t("Au départ,")} ${euros(C.arrondi(r.valeurStock))} ${t("de stock")}` : t("Au départ, un stock"));
+    const parts = [];
+    if (r.surstockValeur != null) parts.push(`${fmt0.format(Math.round(r.surstockValeur / r.valeurStock * 100))} % ${t("en surstock")}`);
+    if (r.stockDormantValeur != null) parts.push(`${fmt0.format(Math.round(r.stockDormantValeur / r.valeurStock * 100))} % ${t("sans mouvement")}`);
+    if (parts.length) morceaux.push(`${t("dont")} ${parts.join(` ${t("et")} `)}`);
+  }
+  const debut = morceaux.join(" ");
+  const service = r.tauxService != null ? `${t("un service à")} ${Math.round(r.tauxService * 100)} %` : "";
+  return [debut, service].filter(Boolean).join(" ; ") + ".";
+}
+
+/** Ce qui a été fait, proposé d'après koob : revues tenues, actions menées à bien, problèmes traités en A3. */
+async function leviersAuto() {
+  const lignes = [];
+  const n = suivi.comptesRendus.length;
+  if (n) lignes.push(`• ${t(n > 1 ? `${n} revues mensuelles de suivi, compte rendu remis à la direction` : "Revue mensuelle de suivi, compte rendu remis à la direction")}`);
+  try {
+    const actions = await (await fetch("/api/actions")).json();
+    const faites = actions.filter(a => a.statut === "FAITE").length;
+    if (faites) lignes.push(`• ${t(faites > 1 ? `${faites} actions menées à bien au plan d'actions` : "Une action menée à bien au plan d'actions")}`);
+  } catch (_) {}
+  try {
+    const a3 = await (await fetch("/api/a3")).json();
+    if (a3.length) lignes.push(`• ${t(a3.length > 1 ? `${a3.length} problèmes traités en résolution A3` : "Un problème traité en résolution A3")}`);
+  } catch (_) {}
+  lignes.push(`• ${t("Rituels quotidiens et hebdomadaires nourris par les données du stock")}`);
+  return lignes.join("\n");
+}
+
+const textes = () => [etat.titre ?? "", etat.contexte ?? "", etat.leviers ?? "", etat.temoignage, etat.fonction, etat.secteur];
+const titre = () => etat.titre ?? C.titreAuto(lignes, C.duree(suivi), t);
+
+async function charger() {
+  suivi = await (await fetch("/api/suivi")).json();
+  if (!suivi.engagement || !suivi.actuel) {
+    $("contenu").innerHTML = `<div class="accueil">Aucun accompagnement suivi pour l'instant. <a href="/suivi.html">Engagez-le sur la page de suivi</a> :
+      la fiche avant / après se construit sur sa référence de départ et le dernier import.</div>`;
+    return;
+  }
+  etat = lireEtat(`${suivi.engagement.client}@${suivi.engagement.debut}`);
+  if (etat.leviers == null) etat.leviers = await leviersAuto();
+  afficher();
+}
+
+function afficher() {
+  lignes = C.resultats(suivi, { montants: etat.montants, masques: etat.masques });
+  const e = suivi.engagement, mois = C.duree(suivi), tresor = etat.montants ? C.tresorerie(suivi) : null;
+  $("contenu").innerHTML = `<section class="reglages">
+      <h2>Anonymisation</h2>
+      <div class="grille form">
+        <label>Secteur, à la place du nom<input id="secteur" maxlength="80" value="${esc(etat.secteur)}" placeholder="${esc(t("ex. : mécanique de précision"))}"></label>
+        <label>Taille<select id="taille"><option value="">non précisée</option>${Object.entries(C.TAILLES).map(([k, v]) =>
+          `<option value="${k}" ${etat.taille === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label>Noms à ne jamais citer (un par ligne)<textarea id="interdits">${esc(etat.interdits)}</textarea></label>
+      </div>
+      <div class="indicateurs">
+        <label class="coche"><input type="checkbox" id="montants" ${etat.montants ? "checked" : ""}> <span>Montrer les montants (arrondis)</span></label>
+        ${C.INDICATEURS.map(i => `<label class="coche"><input type="checkbox" data-indicateur="${i.code}" ${etat.masques.includes(i.code) ? "" : "checked"}> <span>${i.libelle}</span></label>`).join("")}
+      </div>
+      <div id="fuites" class="fuites"></div>
+    </section>
+    <section class="page">
+      <div class="surtitre">Cas client</div>
+      <div class="profil"><span data-sans-traduction id="profil"></span> · <span>accompagnement de ${mois} mois</span></div>
+      <textarea id="titre" maxlength="140" rows="1" aria-label="Titre">${esc(titre())}</textarea>
+      <h2>Point de départ</h2>
+      <textarea id="contexte" maxlength="1200">${esc(etat.contexte ?? contexteAuto())}</textarea>
+      <h2>Résultats</h2>
+      ${lignes.length || tresor ? `<div class="resultats">${lignes.map(tuile).join("")}${tresor ? `<div class="tuile" data-indicateur="TRESORERIE"><div class="l">Trésorerie libérée</div>
+        <div class="v gain" data-sans-traduction>${euros(tresor)}</div><div class="d">baisse de la valeur du stock</div></div>` : ""}</div>`
+        : `<p class="vide">Aucun indicateur à montrer.</p>`}
+      <h2>Ce qui a été fait</h2>
+      <textarea id="leviers" maxlength="1500">${esc(etat.leviers)}</textarea>
+      <div class="temoignage"><h2>Témoignage</h2>
+        <div class="citation"><textarea id="temoignage" maxlength="500" placeholder="${esc(t("Une phrase du dirigeant, avec son accord (facultatif)"))}">${esc(etat.temoignage)}</textarea>
+          <input id="fonction" maxlength="80" value="${esc(etat.fonction)}" placeholder="${esc(t("Fonction, ex. : directeur général"))}"></div></div>
+      <div class="pied"><span>${e.consultant ? `<span>Accompagnement :</span> <span data-sans-traduction>${esc(e.consultant)}</span>` : ""}</span>
+        <span>Entreprise anonymisée · chiffres arrondis · mesuré avec koob</span></div>
+    </section>`;
+  majProfil();
+  relire();
+  const champ = (id, cle) => $(id).oninput = () => { etat[cle] = $(id).value; garder(); relire(); if (cle === "secteur" || cle === "taille") majProfil(); };
+  ["secteur", "interdits", "titre", "contexte", "leviers", "temoignage", "fonction"].forEach(id => champ(id, id));
+  $("taille").onchange = () => { etat.taille = $("taille").value; garder(); majProfil(); };
+  $("montants").onchange = () => { etat.montants = $("montants").checked; garder(); afficher(); };
+  document.querySelectorAll("input[data-indicateur]").forEach(c => c.onchange = () => {
+    etat.masques = C.INDICATEURS.map(i => i.code).filter(k => !document.querySelector(`input[data-indicateur="${k}"]`).checked);
+    garder(); afficher();
+  });
+}
+
+function tuile(r) {
+  const ecart = r.taux ? `${signe(r.ecart)} ${t("pts")}` : `${signe(Math.round(r.ecart * 100))} %`;
+  const detail = r.taux ? `${r.avant} % → ${r.apres} %` : r.avant != null ? `${euros(r.avant)} → ${euros(r.apres)}` : "";
+  return `<div class="tuile" data-indicateur="${r.code}"><div class="l">${r.libelle}</div>
+    <div class="v ${r.progres ? "gain" : "perte"}" data-sans-traduction>${ecart}</div>
+    <div class="d" data-sans-traduction>${detail}</div></div>`;
+}
+
+function majProfil() {
+  $("profil").textContent = [etat.secteur.trim() || t("Entreprise industrielle"), C.TAILLES[etat.taille] && t(C.TAILLES[etat.taille])].filter(Boolean).join(" · ");
+}
+
+/** Relecture : un nom à ne jamais citer trouvé dans les textes bloque la diffusion. */
+function relire() {
+  const trouves = C.fuites(textes(), etat.interdits.split("\n"));
+  const z = $("fuites");
+  z.className = "fuites" + (trouves.length ? "" : " ok");
+  z.innerHTML = trouves.length
+    ? `<span>À retirer avant de diffuser :</span> <span data-sans-traduction>${trouves.map(esc).join(", ")}</span>`
+    : `<span>Aucun nom à ne pas citer dans les textes.</span>`;
+  ["copier", "presentation", "imprimer"].forEach(id => $(id).disabled = trouves.length > 0);
+}
+
+const fiche = () => ({ titre: $("titre").value, secteur: etat.secteur.trim() || t("Entreprise industrielle"), taille: etat.taille,
+  contexte: $("contexte").value, leviers: $("leviers").value, temoignage: $("temoignage").value, fonction: $("fonction").value });
+
+$("imprimer").onclick = () => window.print();
+$("copier").onclick = async () => {
+  const txt = C.texte(fiche(), lignes, { format: euros, t });
+  try { await navigator.clipboard.writeText(txt); $("copier").textContent = t("Copié ✓"); }
+  catch (_) { $("copier").textContent = t("Copie impossible"); }
+  setTimeout(() => { $("copier").textContent = t("Copier le texte"); }, 2000);
+};
+$("presentation").onclick = () => {
+  const f = fiche(), tresor = etat.montants ? C.tresorerie(suivi) : null;
+  const chiffres = lignes.map(r => ({ libelle: t(r.libelle), valeur: r.taux ? `${signe(r.ecart)} ${t("pts")}` : `${signe(Math.round(r.ecart * 100))} %`,
+    detail: r.taux ? `${r.avant} % → ${r.apres} %` : r.avant != null ? `${euros(r.avant)} → ${euros(r.apres)}` : "", ton: r.progres ? "vert" : "rouge" }));
+  if (tresor) chiffres.push({ libelle: t("Trésorerie libérée"), valeur: euros(tresor), detail: t("baisse de la valeur du stock"), ton: "vert" });
+  const puces = f.leviers.split("\n").map(l => l.replace(/^[•\-*]\s*/, "").trim()).filter(Boolean);
+  const diapos = [{ titre: f.titre, chiffres: chiffres.slice(0, 5), puces: [f.contexte.trim(), ...puces].filter(Boolean).slice(0, 6),
+    note: f.temoignage.trim() ? `« ${f.temoignage.trim()} »${f.fonction.trim() ? ` — ${f.fonction.trim()}` : ""}` : `${f.secteur}${f.taille ? ` · ${t(C.TAILLES[f.taille])}` : ""}` }];
+  koobClasseur.telecharger(koobDiapos.presentation(diapos, { pied: `koob · ${t("Cas client")} · ${f.secteur}` }), "cas-client-koob.pptx");
+};
+
+charger().catch(() => { $("contenu").innerHTML = `<div class="accueil erreur">Le suivi n'a pas pu être lu.</div>`; });
+</script>
+</body>
+</html>

@@ -1205,6 +1205,60 @@ test("le portefeuille réunit les fiches de suivi, signale ce qui presse et s'ex
   }
 });
 
+test("le cas client anonymisé montre l'avant / après sans le nom du client", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  try {
+    await onglet.goto(BASE + "/suivi.html", { waitUntil: "networkidle" });
+    await onglet.click("a[href='/cas-client.html']");
+    await onglet.locator(".resultats .tuile").first().waitFor();
+    // L'exemple : secteur repris du nom, résultats arrondis, titre tiré des progrès.
+    assert.equal(await onglet.inputValue("#secteur"), "Mécanique de précision");
+    assert.match(await onglet.inputValue("#titre"), /^−\d+ % de valeur du stock et \+\d+ points de service en \d+ mois$/);
+    assert.match(await onglet.textContent('.tuile[data-indicateur="VALEUR_STOCK"]'), /Valeur du stock\s*−\d+ %\s*\d,\d M€ → \d,\d M€/);
+    assert.match(await onglet.textContent('.tuile[data-indicateur="TRESORERIE"]'), /Trésorerie libérée\s*\d+ k€/);
+    const page = await onglet.textContent(".page");
+    assert.ok(!page.includes("Exemple ·"), "le nom du client n'apparaît pas");
+
+    // Le nom du client glissé dans un texte bloque la diffusion.
+    await onglet.fill("#temoignage", "Chez Exemple · Mécanique de précision, tout a changé.");
+    await onglet.waitForFunction(() => document.querySelector("#imprimer").disabled);
+    assert.match(await onglet.textContent("#fuites"), /À retirer avant de diffuser\s*:\s*Exemple · Mécanique de précision/);
+    assert.ok(await onglet.isDisabled("#presentation"));
+    await onglet.fill("#temoignage", "Tout a changé à l'atelier.");
+    await onglet.fill("#fonction", "Directeur général");
+    await onglet.waitForFunction(() => !document.querySelector("#imprimer").disabled);
+
+    // Sans montants : plus d'euros sur la fiche ; un indicateur masqué disparaît.
+    await onglet.uncheck("#montants");
+    await onglet.uncheck('input[data-indicateur="STOCK_DORMANT"]');
+    await onglet.waitForFunction(() => !document.querySelector('.tuile[data-indicateur="STOCK_DORMANT"]'));
+    assert.ok(!/€/.test(await onglet.textContent(".resultats")), "aucun montant");
+    assert.ok(!/€/.test(await onglet.inputValue("#contexte")), "point de départ sans montant");
+
+    // Réglages et textes gardés au rechargement ; diapositive sans le nom du client.
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.locator(".resultats .tuile").first().waitFor();
+    assert.equal(await onglet.inputValue("#fonction"), "Directeur général");
+    assert.equal(await onglet.isChecked("#montants"), false);
+    const [diapo] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#presentation")]);
+    assert.equal(diapo.suggestedFilename(), "cas-client-koob.pptx");
+    const xml = (await C.parties(readFileSync(await diapo.path()))).get("ppt/slides/slide1.xml");
+    assert.match(xml, /valeur du stock/);
+    assert.match(xml, /Tout a changé à l.{1,6}atelier/);
+    assert.ok(!xml.includes("Exemple ·") && !xml.includes("€"));
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await onglet.evaluate(() => localStorage.removeItem("koob.casClient")).catch(() => {});
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;

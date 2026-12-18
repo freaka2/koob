@@ -684,6 +684,22 @@ bounded texts) and any access link is removed.
   actions (1). Only severities 2 and 3 appear in the "To do" list.
 - **Client order**: decreasing sum of severities, then nearest next review, then name.
 
+### Anonymised client case {#cas-client-anonymise}
+
+The "client case" sheet shows the result of an engagement to a prospect without betraying the client. It compares
+the engagement's starting baseline with the latest reading of the follow-up.
+
+- **Profile**: sector and headcount class (fewer than 10, 10 to 49, 50 to 249, 250 to 4,999, 5,000 employees or
+  more) instead of the name; duration = current month of the follow-up.
+- **Amounts** rounded to two significant figures (€2,375,132 → €2.4M), or removed: only proportions remain.
+- **Change** = (after − before) / before, rounded to the percent, for stock value, overstock and dormant stock (a
+  decrease is progress); **service** in whole percent and whole points of change.
+- **Cash released** = decrease in stock value, rounded the same way; absent without a decrease.
+- **Proposed title**: two improvements, stock value and service first, then the clearest of the others; never a
+  setback.
+- **Review**: each text is compared with the list of names never to mention (the client's name by default), ignoring
+  case and accents and on whole words; as long as a name is found, printing, the slide and copying are blocked.
+
 ---
 
 ## 8. Assumptions and known limits {#8-hypotheses-et-limites-connues}
