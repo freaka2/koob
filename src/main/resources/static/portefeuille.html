@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koob · Portefeuille clients</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icone.png" type="image/png">
+<link rel="apple-touch-icon" href="/icone.png">
+<style>
+:root { --texte: #16181d; --doux: #5d6470; --trait: #e3e6eb; --fond: #eef0f3; --accent: #2f5bea; --accent-doux: #e8eeff;
+  --perte: #d9480f; --perte-doux: #fff0e8; --gain: #0c8a5f; --gain-doux: #e3f6ee; --alerte: #b7791f; --alerte-doux: #fff5e0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 24px; background: #fff; border-bottom: 1px solid var(--trait); }
+.outils .titre { font-weight: 800; font-size: 18px; margin-right: 6px; } .outils .titre span { color: var(--accent); }
+.outils .droite { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button, .bouton { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--trait); background: #fff; color: var(--texte); padding: 7px 14px; text-decoration: none; display: inline-block; }
+button.primaire, .bouton.primaire { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.petit, .bouton.petit { padding: 3px 9px; font-size: 12.5px; }
+button.danger { color: var(--perte); }
+main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.chapeau { color: var(--doux); margin: 0 0 16px; max-width: 900px; }
+.tuiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+.tuile { background: #fff; border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.tuile .l { color: var(--doux); font-size: 12.5px; }
+.tuile .v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tuile .d { color: var(--doux); font-size: 12px; }
+.tuile.rouge .v { color: var(--perte); } .tuile.vert .v { color: var(--gain); }
+.carte { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+.carte h2 { font-size: 15px; margin: 0 0 8px; }
+.afaire { margin: 0; padding: 0; list-style: none; }
+.afaire li { padding: 5px 0; border-bottom: 1px solid var(--trait); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.afaire li:last-child { border-bottom: 0; }
+.etiquette { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--fond); color: var(--doux); white-space: nowrap; }
+.etiquette.g3 { background: var(--perte-doux); color: var(--perte); }
+.etiquette.g2 { background: var(--alerte-doux); color: var(--alerte); }
+.defile { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--doux); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.doux { color: var(--doux); font-size: 12.5px; }
+.retard { color: var(--perte); font-weight: 700; }
+.proche { color: var(--alerte); font-weight: 700; }
+.pastilles { display: flex; gap: 4px; flex-wrap: wrap; }
+.pastille { font-size: 12px; font-weight: 700; padding: 0 7px; border-radius: 10px; }
+.pastille.ATTEINT { background: var(--gain-doux); color: var(--gain); }
+.pastille.DANS_LA_TRAJECTOIRE { background: var(--accent-doux); color: var(--accent); }
+.pastille.EN_RETARD { background: var(--perte-doux); color: var(--perte); }
+.pastille.NON_MESURABLE { background: var(--fond); color: var(--doux); }
+td input.forfait { width: 90px; padding: 4px 6px; border: 1px solid var(--trait); border-radius: 6px; font: inherit; text-align: right; }
+.vide { color: var(--doux); text-align: center; padding: 40px 16px; }
+.vide ol { text-align: left; max-width: 760px; margin: 12px auto; }
+.erreur { color: var(--perte); }
+.depot input { display: none; }
+@media (max-width: 900px) { .tuiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+<script src="/anonymisation.js"></script>
+<script src="/espace.js"></script>
+<link rel="stylesheet" href="/petit-ecran.css">
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="outils">
+  <div class="titre">koob<span>.</span></div>
+  <div class="droite">
+    <label class="bouton depot" id="importer">Importer des fiches (.json)<input type="file" accept=".json,application/json" multiple></label>
+    <button id="exporter">Exporter en Excel</button>
+    <a class="bouton" href="/suivi.html">Suivi d'accompagnement</a>
+    <a class="bouton" href="/methode.html#portefeuille-clients">Méthode</a>
+  </div>
+</div>
+<main>
+  <h1>Portefeuille clients</h1>
+  <p class="chapeau">Un client par accompagnement suivi : revues à tenir, renouvellements à préparer, données à redemander,
+    objectifs en retard. Les fiches restent dans ce navigateur ; aucune donnée article n'y figure.</p>
+  <div id="contenu"></div>
+  <p class="erreur" id="erreur"></p>
+</main>
+
+<script src="/classeur.js"></script>
+<script src="/portefeuille.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const t = s => window.koobI18n?.t(s) ?? s;
+const P = window.koobPortefeuille;
+const fmt0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const dateFr = iso => iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "—";
+const moisFr = m => m ? m.slice(5, 7) + "/" + m.slice(0, 4) : "—";
+const eurosMois = v => v == null ? "—" : fmt0.format(v) + " €";
+const aujourdhui = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const STATUTS = { ATTEINT: "atteints", DANS_LA_TRAJECTOIRE: "dans la trajectoire", EN_RETARD: "en retard sur la trajectoire", NON_MESURABLE: "non mesurables" };
+const SOURCES = { local: "ce poste", heberge: "espace en ligne", fichier: "fiche reçue" };
+
+let fiches = P.charger();
+
+/** Où ouvrir le suivi d'un client : son espace en ligne (lien d'accès), ce poste, ou nulle part pour une fiche reçue. */
+function ouvrir(f) {
+  if (f.lien) return f.lien.replace("/#k=", "/suivi.html#k=");
+  return f.source === "local" ? "/suivi.html" : null;
+}
+
+function afficher() {
+  const j = aujourdhui();
+  if (!fiches.length) {
+    $("contenu").innerHTML = `<div class="carte vide"><b>Aucun client au portefeuille.</b>
+      <ol>
+        <li>Sur la page <a href="/suivi.html">Suivi d'accompagnement</a> d'un client, cliquez « Ajouter au portefeuille » : la fiche se met ensuite à jour à chaque visite.</li>
+        <li>En version en ligne, ouvrez l'espace de chaque client par son lien d'accès et faites de même : le portefeuille garde le lien pour y revenir.</li>
+        <li>Un client qui tient koob sur son poste vous envoie sa fiche (« Exporter la fiche ») : importez-la ici.</li>
+      </ol></div>`;
+    return;
+  }
+  const s = P.synthese(fiches, j);
+  const triees = P.trier(fiches, j);
+  const afaire = triees.flatMap(f => P.alertes(f, j).filter(a => a[0] >= 2).map(a => [f, a]));
+  $("contenu").innerHTML = `<div class="tuiles">
+      <div class="tuile"><div class="l">Clients accompagnés</div><div class="v">${fmt0.format(s.nbActifs)}</div><div class="d"><span>sur</span> <span>${fmt0.format(s.nbClients)}</span> <span>au portefeuille</span></div></div>
+      <div class="tuile"><div class="l">Revenu mensuel récurrent</div><div class="v" data-sans-traduction>${eurosMois(s.revenuMensuel)}</div><div class="d">forfaits des accompagnements en cours</div></div>
+      <div class="tuile ${s.nbRevues ? "rouge" : "vert"}"><div class="l">Revues à tenir</div><div class="v">${fmt0.format(s.nbRevues)}</div><div class="d">dépassées ou sous sept jours</div></div>
+      <div class="tuile ${s.nbRenouvellements ? "rouge" : ""}"><div class="l">Renouvellements</div><div class="v">${fmt0.format(s.nbRenouvellements)}</div><div class="d"><span>sous soixante jours ·</span> <span data-sans-traduction>${eurosMois(s.revenuARenouveler)}</span> <span>par mois</span></div></div>
+      <div class="tuile"><div class="l">Objectifs suivis</div><div class="pastilles" style="margin-top:6px">${Object.entries(s.objectifs).filter(([, n]) => n).map(([k, n]) =>
+        `<span class="pastille ${k}"><span>${fmt0.format(n)}</span> <span>${STATUTS[k]}</span></span>`).join("") || `<span class="doux">aucun</span>`}</div></div>
+    </div>
+    <div class="carte"><h2>À faire</h2>
+      ${afaire.length ? `<ul class="afaire">${afaire.map(([f, a]) => `<li><span class="etiquette g${a[0]}">${a[2]}</span>
+        <b data-sans-traduction>${esc(f.client || "—")}</b>${detail(f, a)}</li>`).join("")}</ul>` : `<p class="doux">Rien d'urgent : revues planifiées, données à jour, objectifs dans la trajectoire.</p>`}
+    </div>
+    <div class="carte"><h2>Clients</h2><div class="defile"><table>
+      <thead><tr><th>Client</th><th>Accompagnement</th><th>Objectifs</th><th>Données au</th><th>Dernier compte rendu</th><th>Prochaine revue</th>
+        <th class="n">Actions en retard</th><th class="n">Forfait / mois</th><th></th></tr></thead>
+      <tbody>${triees.map(f => ligne(f, j)).join("")}</tbody></table></div></div>`;
+  document.querySelectorAll("input.forfait").forEach(i => i.onchange = () => {
+    const v = i.value.trim() === "" ? null : Number(i.value);
+    if (v != null && !(Number.isFinite(v) && v >= 0)) { i.value = ""; return; }
+    fiches = fiches.map(f => f.id === i.dataset.id ? { ...f, forfait: v } : f);
+    P.enregistrer(fiches); afficher();
+  });
+  document.querySelectorAll("[data-retirer]").forEach(b => b.onclick = () => {
+    if (!confirm(t("Retirer ce client du portefeuille ? Son suivi n'est pas touché."))) return;
+    fiches = fiches.filter(f => f.id !== b.dataset.retirer);
+    P.enregistrer(fiches); afficher();
+  });
+}
+
+/** Précision d'une alerte : nombre de jours, d'objectifs ou d'actions. */
+function detail(f, a) {
+  const n = a[3];
+  if (n == null) return "";
+  if (a[1] === "REVUE_DEPASSEE") return ` · <span>depuis</span> <span>${fmt0.format(n)}</span> <span>jours</span>`;
+  if (a[1] === "RENOUVELLEMENT") return ` · <span>fin dans</span> <span>${fmt0.format(n)}</span> <span>jours</span>`;
+  if (a[1] === "DONNEES_ANCIENNES") return ` · <span>données de</span> <span>${fmt0.format(n)}</span> <span>jours</span>`;
+  return ` · <span>${fmt0.format(n)}</span>`;
+}
+
+function ligne(f, j) {
+  const parStatut = {};
+  f.objectifs.forEach(o => { parStatut[o.statut] = (parStatut[o.statut] ?? 0) + 1; });
+  const revue = !f.prochaineRevue ? `<span class="doux">à fixer</span>`
+    : `<span class="${f.prochaineRevue < j ? "retard" : f.prochaineRevue <= addJours(j, P.JOURS_REVUE_PROCHE) ? "proche" : ""}">${dateFr(f.prochaineRevue)}</span>`;
+  const vieux = !f.donneesAu || f.donneesAu < addJours(j, -P.JOURS_DONNEES_ANCIENNES);
+  const lien = ouvrir(f);
+  return `<tr data-client="${esc(f.id)}">
+    <td><b data-sans-traduction>${esc(f.client || "—")}</b>${f.consultant ? `<div class="doux" data-sans-traduction>${esc(f.consultant)}</div>` : ""}<div class="doux">${SOURCES[f.source]}</div></td>
+    <td><span>mois</span> <span>${f.moisEnCours}</span> <span>sur</span> <span>${f.dureeMois}</span><div class="doux"><span>fin le</span> <span class="${f.fin < j ? "retard" : ""}">${dateFr(f.fin)}</span></div></td>
+    <td><div class="pastilles">${Object.entries(parStatut).map(([k, n]) => `<span class="pastille ${k}" title="${esc(STATUTS[k])}">${n}</span>`).join("") || `<span class="doux">—</span>`}</div></td>
+    <td><span class="${vieux ? "retard" : ""}">${dateFr(f.donneesAu)}</span></td>
+    <td>${moisFr(f.dernierCompteRendu)}</td>
+    <td>${revue}</td>
+    <td class="n">${f.actions.enRetard ? `<span class="retard">${fmt0.format(f.actions.enRetard)}</span>` : "—"}</td>
+    <td class="n"><input class="forfait" data-id="${esc(f.id)}" inputmode="numeric" value="${f.forfait ?? ""}" aria-label="Forfait / mois"></td>
+    <td style="white-space:nowrap">${lien ? `<a class="bouton petit" href="${esc(lien)}">Ouvrir</a>` : `<span class="doux"><span>reçue le</span> <span>${dateFr(f.misAJour)}</span></span>`}
+      <button class="petit danger" data-retirer="${esc(f.id)}" title="Retirer du portefeuille">×</button></td>
+  </tr>`;
+}
+function addJours(iso, n) { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+/* ---------- Fiches reçues et export ---------- */
+$("importer").querySelector("input").onchange = async ev => {
+  const erreurs = [];
+  let nb = 0;
+  for (const fichier of ev.target.files) {
+    try {
+      if (fichier.size > 200_000) throw new P.FicheInvalide(t("Fichier trop gros pour une fiche de suivi"));
+      fiches = P.fusionner(fiches, P.lireFiche(await fichier.text()));
+      nb++;
+    } catch (err) { erreurs.push(`${fichier.name} : ${err instanceof P.FicheInvalide ? t(err.message) : t("Ce fichier n'est pas une fiche de suivi koob")}`); }
+  }
+  ev.target.value = "";
+  if (nb) P.enregistrer(fiches);
+  $("erreur").innerHTML = erreurs.map(e => `<span data-sans-traduction>${esc(e)}</span>`).join("<br>");
+  afficher();
+};
+$("exporter").onclick = () => {
+  const j = aujourdhui();
+  const lignes = [[t("Client"), t("Consultant"), t("Source"), t("Début"), t("Fin"), t("Mois en cours"), t("Durée (mois)"), t("Données au"),
+    t("Dernier compte rendu"), t("Prochaine revue"), t("Objectifs atteints"), t("Dans la trajectoire"), t("En retard sur la trajectoire"),
+    t("Actions en retard"), t("Forfait / mois"), t("À faire")],
+    ...P.trier(fiches, j).map(f => [f.client, f.consultant, t(SOURCES[f.source]), dateFr(f.debut), dateFr(f.fin), f.moisEnCours, f.dureeMois,
+      dateFr(f.donneesAu), moisFr(f.dernierCompteRendu), dateFr(f.prochaineRevue),
+      f.objectifs.filter(o => o.statut === "ATTEINT").length, f.objectifs.filter(o => o.statut === "DANS_LA_TRAJECTOIRE").length,
+      f.objectifs.filter(o => o.statut === "EN_RETARD").length, f.actions.enRetard ?? "", f.forfait ?? "",
+      P.alertes(f, j).map(a => t(a[2])).join(" ; ")])];
+  koobClasseur.telecharger(koobClasseur.ecrire([{ nom: t("Portefeuille"), lignes, largeurs: [30, 18, 14, 12, 12, 10, 10, 12, 14, 14, 10, 12, 12, 10, 12, 60], entete: true }]),
+    `portefeuille-koob-${j}.xlsx`);
+};
+
+afficher();
+</script>
+</body>
+</html>

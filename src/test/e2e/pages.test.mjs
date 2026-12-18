@@ -1145,6 +1145,66 @@ test("le suivi d'accompagnement mesure la trajectoire, garde le compte rendu du 
   }
 });
 
+test("le portefeuille réunit les fiches de suivi, signale ce qui presse et s'exporte", async () => {
+  require("../../main/resources/static/classeur.js");
+  const C = globalThis.koobClasseur;
+  const contexte = await navigateur.newContext({ acceptDownloads: true });
+  const onglet = await contexte.newPage();
+  const erreurs = [];
+  onglet.on("pageerror", e => erreurs.push("JavaScript : " + e.message));
+  onglet.on("console", m => { if (m.type() === "error") erreurs.push("Console : " + m.text()); });
+  onglet.on("dialog", d => d.accept());
+  const jour = n => { const d = new Date(); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  try {
+    await onglet.goto(BASE + "/portefeuille.html", { waitUntil: "networkidle" });
+    assert.match(await onglet.textContent("#contenu"), /Aucun client au portefeuille/);
+
+    // Depuis le suivi du client : ajout au portefeuille, puis fiche exportée sans lien ni compte rendu.
+    await onglet.goto(BASE + "/suivi.html", { waitUntil: "networkidle" });
+    await onglet.locator(".carte").first().waitFor();
+    assert.equal((await onglet.textContent("#ajouterPortefeuille")).trim(), "Ajouter au portefeuille");
+    await onglet.click("#ajouterPortefeuille");
+    assert.equal((await onglet.textContent("#ajouterPortefeuille")).trim(), "Au portefeuille ✓");
+    const [telechargement] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporterFiche")]);
+    assert.match(telechargement.suggestedFilename(), /^fiche-suivi-exemple-mecanique-de-precision-\d{4}-\d{2}-\d{2}\.json$/);
+    const fiche = JSON.parse(readFileSync(await telechargement.path(), "utf8"));
+    assert.equal(fiche.format, "koob-fiche-suivi");
+    assert.equal(fiche.lien, null);
+    assert.ok(!JSON.stringify(fiche).includes("Paramètres de réapprovisionnement"), "rien des comptes rendus");
+
+    // Une fiche reçue d'un autre client, accompagnement en cours, revue dans trois jours.
+    const recue = { ...fiche, client: "Négoce Durand", debut: jour(-60), donneesAu: jour(-5), prochaineRevue: jour(3), dernierCompteRendu: jour(-20).slice(0, 7) };
+    await onglet.goto(BASE + "/portefeuille.html", { waitUntil: "networkidle" });
+    await onglet.setInputFiles("#importer input", [
+      { name: "durand.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(recue)) },
+      { name: "piege.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...recue, prochaineRevue: "<img src=x onerror=alert(1)>" })) }]);
+    await onglet.waitForFunction(() => document.querySelectorAll("tbody tr").length === 2);
+    assert.match(await onglet.textContent("#erreur"), /piege\.json : Prochaine revue : date invalide/);
+    const afaire = await onglet.textContent(".afaire");
+    assert.match(afaire, /Accompagnement terminé\s*Exemple · Mécanique de précision/, "l'exemple date des données d'exemple");
+    assert.match(afaire, /Revue à tenir cette semaine\s*Négoce Durand/);
+    await onglet.fill(`input.forfait[data-id^="negoce-durand@"]`, "600");
+    await onglet.locator(`input.forfait[data-id^="negoce-durand@"]`).blur();
+    await onglet.waitForFunction(() => document.querySelector(".tuile:nth-child(2) .v").textContent.includes("600"));
+    assert.match(await onglet.textContent(".tuile:nth-child(3)"), /Revues à tenir\s*1/);
+    assert.equal(await onglet.locator(`tr[data-client^="negoce-durand@"] a`).count(), 0, "une fiche reçue ne s'ouvre pas");
+    assert.equal(await onglet.getAttribute(`tr[data-client^="exemple-mecanique"] a`, "href"), "/suivi.html");
+
+    const [excel] = await Promise.all([onglet.waitForEvent("download"), onglet.click("#exporter")]);
+    const lignes = (await C.lire(readFileSync(await excel.path()))).feuilles[0].lignes;
+    assert.equal(lignes.length, 3);
+    const durand = lignes.find(l => l[0] === "Négoce Durand");
+    assert.equal(durand[2], "fiche reçue");
+    assert.equal(durand[14], "600");
+
+    await onglet.click(`tr[data-client^="negoce-durand@"] [data-retirer]`);
+    await onglet.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
+    assert.deepEqual(erreurs, []);
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("le modèle Excel se télécharge, se remplit et s'importe tel quel, sans extraction", async () => {
   require("../../main/resources/static/classeur.js");
   const C = globalThis.koobClasseur;
