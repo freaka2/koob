@@ -1,0 +1,27 @@
+# Site de présentation statique sur le domaine principal (ex. koob.fr), www redirigé vers lui.
+#   1. renseigner KOOB_VITRINE dans .env (ex. KOOB_VITRINE=koob.fr) et les enregistrements DNS A / AAAA
+#      de KOOB_VITRINE et de www.KOOB_VITRINE ;
+#   2. déposer les pages dans deploiement/vitrine/ (index.html…) ;
+#   3. copier ce fichier en vitrine.caddy, puis : docker compose up -d
+{$KOOB_VITRINE} {
+	encode zstd gzip
+	# Un seul security.txt, celui de koob (KOOB_SECURITE) : la date d'expiration y est tenue à jour.
+	handle /.well-known/security.txt {
+		reverse_proxy koob:8080
+	}
+	handle {
+		root * /srv/vitrine
+		file_server
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+www.{$KOOB_VITRINE} {
+	redir https://{$KOOB_VITRINE}{uri} permanent
+}

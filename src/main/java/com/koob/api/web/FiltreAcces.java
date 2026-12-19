@@ -38,6 +38,7 @@ public final class FiltreAcces extends OncePerRequestFilter {
         return !acces.etat().actif()
                 || !chemin.startsWith("/api/")
                 || chemin.equals("/api/hebergement")
+                || (chemin.equals("/api/version") && "GET".equals(methode))
                 || chemin.startsWith("/api/admin/")
                 || (chemin.equals("/api/espaces") && "POST".equals(methode))
                 || (chemin.equals("/api/espace") && "DELETE".equals(methode));

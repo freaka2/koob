@@ -18,6 +18,7 @@ import com.koob.domaine.port.sortant.EntrepotCube;
 import com.koob.domaine.port.sortant.LecteurTableau;
 import com.koob.domaine.service.ServiceAnalyse;
 import com.koob.domaine.service.ServiceHistorique;
+import com.koob.domaine.service.ServiceSecurite;
 import com.koob.domaine.service.ServiceSuiviAccompagnement;
 import com.koob.domaine.service.ServiceQualite;
 import com.koob.domaine.service.ServiceCommandesOuvertes;
@@ -56,7 +57,7 @@ import com.koob.infra.json.DepotAccompagnementJson;
 import com.koob.infra.json.DepotHistoriqueJson;
 import com.koob.infra.json.DepotScenariosJson;
 import com.koob.infra.mapping.DepotMappingsJson;
-import com.koob.infra.version.SourceVersionsGitHub;
+import com.koob.infra.version.SourceVersionsForge;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -322,10 +323,19 @@ public class ConfigurationKoob {
     @Bean
     public ServiceVersion serviceVersion(JsonMapper json, @Value("${koob.version:}") String version,
                                          @Value("${koob.poste:false}") boolean poste,
-                                         @Value("${koob.version.source}") URI source) {
+                                         @Value("${koob.version.source}") URI source,
+                                         @Value("${koob.code-source}") String codeSource) {
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NORMAL).build();
-        return new ServiceVersion(poste ? version : null, new SourceVersionsGitHub(client, json, source));
+        String pages = codeSource.strip().replaceAll("/+$", "") + "/releases/";
+        return new ServiceVersion(poste ? version : null, codeSource,
+                new SourceVersionsForge(client, json, source, pages));
+    }
+
+    /** {@code /.well-known/security.txt} : publié seulement si un contact est configuré (KOOB_SECURITE). */
+    @Bean
+    public ServiceSecurite serviceSecurite(@Value("${koob.securite.contact:}") String contact, Clock horloge) {
+        return new ServiceSecurite(contact, horloge);
     }
 
     private static void creerRepertoireSiFichier(String url) {

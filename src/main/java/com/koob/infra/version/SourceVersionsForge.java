@@ -15,29 +15,37 @@ import java.time.Duration;
 import java.util.Optional;
 
 /**
- * Dernière « Release » GitHub de koob (API publique, sans jeton). Une seule requête, sans aucune donnée de
- * l'utilisateur : seule l'adresse IP du poste est vue par GitHub.
+ * Dernière version publiée de koob sur sa forge (API publique, sans jeton) : GitHub
+ * ({@code https://api.github.com/repos/<propriétaire>/<dépôt>/releases/latest}) ou Forgejo / Gitea
+ * ({@code https://<forge>/api/v1/repos/<propriétaire>/<dépôt>/releases/latest}), qui répondent avec les mêmes champs.
+ * Une seule requête, sans aucune donnée de l'utilisateur : seule l'adresse IP du poste est vue par la forge.
  */
-public final class SourceVersionsGitHub implements SourceVersions {
+public final class SourceVersionsForge implements SourceVersions {
 
     private static final Duration DELAI = Duration.ofSeconds(5);
-    private static final String PAGES_GITHUB = "https://github.com/";
 
     private final HttpClient client;
     private final JsonMapper json;
     private final URI adresse;
+    private final String pages;
 
-    public SourceVersionsGitHub(HttpClient client, JsonMapper json, URI adresse) {
+    /**
+     * @param adresse API de la dernière version publiée
+     * @param pages   début obligatoire de la page proposée en lien (pages des versions du dépôt, ex.
+     *                {@code https://github.com/freaka2/koob/releases/}) : une réponse qui renverrait ailleurs est ignorée
+     */
+    public SourceVersionsForge(HttpClient client, JsonMapper json, URI adresse, String pages) {
         this.client = client;
         this.json = json;
         this.adresse = adresse;
+        this.pages = pages;
     }
 
     @Override
     public Optional<VersionPubliee> derniere() {
         try {
             HttpResponse<String> reponse = client.send(HttpRequest.newBuilder(adresse).timeout(DELAI)
-                    .header("Accept", "application/vnd.github+json").header("User-Agent", "koob").GET().build(),
+                    .header("Accept", "application/json").header("User-Agent", "koob").GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             if (reponse.statusCode() != 200) {
                 return Optional.empty();
@@ -51,11 +59,11 @@ public final class SourceVersionsGitHub implements SourceVersions {
         }
     }
 
-    /** Étiquette « v0.4.0 » → « 0.4.0 » ; la page doit être sur github.com, elle est proposée telle quelle en lien. */
-    static Optional<VersionPubliee> lire(JsonNode release) {
+    /** Étiquette « v0.4.0 » → « 0.4.0 » ; la page doit être celle du dépôt, elle est proposée telle quelle en lien. */
+    Optional<VersionPubliee> lire(JsonNode release) {
         String etiquette = release.path("tag_name").asString("");
         String page = release.path("html_url").asString("");
-        if (etiquette.isBlank() || !page.startsWith(PAGES_GITHUB) || release.path("draft").asBoolean(false)
+        if (etiquette.isBlank() || !page.startsWith(pages) || release.path("draft").asBoolean(false)
                 || release.path("prerelease").asBoolean(false)) {
             return Optional.empty();
         }

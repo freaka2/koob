@@ -1,4 +1,4 @@
-// Nouvelle version disponible (application de bureau seulement). Rien n'est demandé à GitHub tant que l'utilisateur
+// Nouvelle version disponible (application de bureau seulement). Rien n'est demandé à la forge tant que l'utilisateur
 // n'a pas coché « Prévenir des nouvelles versions » dans le menu des profils ; ensuite, au plus une demande par jour.
 // Le serveur connaît la version installée (-Dkoob.version, posé par l'installateur) et fait la requête lui-même.
 (() => {
@@ -60,7 +60,7 @@
   /** Case à cocher du menu des profils ; vide hors application de bureau. */
   function reglage() {
     if (!etat?.verifiable) return "";
-    return `<label class="version-reglage" title="koob ${esc(etat.actuelle)} : une demande par jour au plus à GitHub, sans aucune de vos données">
+    return `<label class="version-reglage" title="koob ${esc(etat.actuelle)} : une demande par jour au plus au site des versions, sans aucune de vos données">
       <input type="checkbox" data-version-auto ${lire(CLE_AUTO) === "1" ? "checked" : ""}> Prévenir des nouvelles versions</label>
       <span class="version-message" data-version-message></span>`;
   }
@@ -74,15 +74,25 @@
     if (message) message.textContent = "Vérification…";
     const r = await verifier();
     if (!message) return;
-    message.textContent = !r?.derniere ? "GitHub injoignable pour l'instant : nouvel essai demain."
+    message.textContent = !r?.derniere ? "Site des versions injoignable pour l'instant : nouvel essai demain."
       : r.nouvelle ? `Version ${r.derniere} disponible.` : `Vous avez la dernière version (${r.actuelle}).`;
   });
+
+  /** Dépôt du code source (KOOB_CODE_SOURCE côté serveur) ; seulement une adresse https. */
+  const codeSource = () => /^https:\/\/[^\s"'<>`]+$/.test(etat?.codeSource ?? "") ? etat.codeSource : null;
+
+  /** Liens « Code source (AGPL) » déjà affichés : vers le dépôt configuré. */
+  function lierCodeSource() {
+    const adresse = codeSource();
+    if (adresse) document.querySelectorAll("a[data-code-source]").forEach(a => { a.href = adresse; });
+  }
 
   async function demarrer() {
     try {
       const r = await fetch("/api/version");
       if (r.ok) etat = await r.json();
     } catch (_) { /* pas de serveur : rien à proposer */ }
+    lierCodeSource();
     if (!etat?.verifiable) return;
     // La case apparaît aussi dans un menu des profils déjà ouvert.
     const bas = document.querySelector(".profils .bas");
@@ -93,7 +103,7 @@
     else afficher(vue);
   }
 
-  window.koobVersion = { reglage, verifier, etat: () => etat };
+  window.koobVersion = { reglage, verifier, etat: () => etat, codeSource };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", demarrer);
   else demarrer();
 })();

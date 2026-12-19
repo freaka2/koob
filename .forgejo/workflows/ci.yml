@@ -1,0 +1,116 @@
+name: CI
+
+# Pendant de .github/workflows/ci.yml pour une forge Forgejo auto-hébergée (docs/mise-en-ligne.md, partie C).
+# GitHub ignore ce dossier ; Forgejo lit .forgejo/workflows/ en priorité et ignore alors .github/workflows/.
+#   - verifier : compilation sans avertissement, tests Java, seuils de couverture, tests JavaScript, et chaque page
+#                ouverte dans Chromium ;
+#   - image    : image Docker construite, démarrée en version hébergée et parcourue, analysée par Trivy ; sur une
+#                étiquette vX.Y.Z (posée par le mainteneur), poussée dans le registre de la forge.
+# Pas d'équivalent ici : CodeQL (voir Semgrep dans la documentation) et les installateurs macOS / Windows (garder le
+# miroir GitHub pour publication.yml).
+#
+# Lanceur (forgejo-runner) attendu : étiquette ubuntu-latest sur une image Ubuntu avec Node et la CLI Docker, ex.
+#   ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04
+# et accès au démon Docker pour le job image (container.docker_host: automount dans la configuration du lanceur).
+# Secret à créer dans le dépôt (Paramètres › Actions › Secrets) : REGISTRE_JETON, jeton d'application avec le droit
+# write:package, pour pousser l'image.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Le dépôt est au format SHA-256 : simple git fetch, comme sur GitHub.
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: https://github.com/actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compilation stricte, tests et seuils de couverture
+        run: ./mvnw -B verify
+      # actions/upload-artifact@v4 ne fonctionne pas avec Forgejo : sa reprise par Forgejo, si.
+      - name: Rapport de couverture
+        if: always()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: couverture
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+      - uses: https://github.com/actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests de la pseudonymisation dans le navigateur
+        run: node --test 'src/test/js/*.test.mjs'
+      - name: Installation de Playwright et Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Chaque page dans un vrai navigateur
+        run: node --test 'src/test/e2e/*.test.mjs'
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupération du code
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Image Docker
+        run: docker build -t koob:ci .
+      # Le conteneur tourne à côté de celui du job : on le joint par son adresse sur le réseau Docker.
+      - name: Démarrage de l'image et parcours de démonstration
+        run: |
+          docker rm -f koob-ci 2>/dev/null || true
+          docker run -d --name koob-ci --read-only --tmpfs /tmp:exec,size=256m \
+            -e KOOB_ADMIN_JETON="$(openssl rand -hex 24)" -e KOOB_CONTACT=essai@exemple.fr \
+            -e KOOB_SECURITE=securite@exemple.fr koob:ci
+          adresse="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' koob-ci):8080"
+          for i in $(seq 60); do curl -sf "$adresse/api/hebergement" > /dev/null && break; sleep 2; done
+          curl -sf "$adresse/api/hebergement" | jq -e '.actif and .demoLibre and .contact == "essai@exemple.fr"'
+          cle=$(curl -sf -X POST "$adresse/api/espaces" -H 'Content-Type: application/json' -d '{}' | jq -r .jeton)
+          curl -sf -o /dev/null -X POST "$adresse/api/imports/exemple" -H "X-Koob-Acces: $cle"
+          curl -sf "$adresse/api/espace" -H "X-Koob-Acces: $cle" | jq -e .demonstration
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$adresse/api/etat")" = 401
+          curl -sf "$adresse/.well-known/security.txt" | grep -qx 'Contact: mailto:securite@exemple.fr'
+      - name: Journal et arrêt du conteneur
+        if: always()
+        run: docker logs koob-ci 2>&1 | tail -200; docker rm -f koob-ci
+      - name: Vulnérabilités connues (image et dépendances)
+        uses: https://github.com/aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: koob:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      # Étiquette vX.Y.Z : image poussée dans le registre de la forge, ex. git.koob.fr/koob/koob:X.Y.Z et :latest.
+      # Le serveur la récupère ensuite (KOOB_IMAGE dans deploiement/.env).
+      - name: Publication de l'image dans le registre de la forge
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          JETON: ${{ secrets.REGISTRE_JETON }}
+        run: |
+          registre="${GITHUB_SERVER_URL#https://}"
+          image="$registre/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          version="${GITHUB_REF_NAME#v}"
+          echo "$JETON" | docker login "$registre" -u "$GITHUB_ACTOR" --password-stdin
+          for t in "$version" latest; do docker tag koob:ci "$image:$t" && docker push "$image:$t"; done
+          docker logout "$registre"

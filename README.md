@@ -223,6 +223,8 @@ Pour donner une adresse à quelqu'un qui veut essayer koob avec ses propres extr
 
 Installation (Docker Compose + HTTPS automatique), hébergeurs, variables et limites :
 [`docs/deploiement.md`](docs/deploiement.md). Page de confidentialité à compléter : `/confidentialite.html`.
+Liste de tout ce qu'il faut faire pour ouvrir au public (domaine, adresses, serveur, obligations légales, sauvegardes)
+et pour héberger le code sur sa propre forge : [`docs/mise-en-ligne.md`](docs/mise-en-ligne.md).
 
 ## Prise en main (responsable supply chain)
 
@@ -435,8 +437,9 @@ l'option « aléa fournisseur » est active (note de méthode, §7).
 | GET / DELETE | `/api/suivi` | suivi d'accompagnement (engagement, objectifs, trajectoire, comptes rendus) / fin de l'accompagnement |
 | PUT | `/api/suivi/engagement` | corps `{client, consultant, debut, dureeMois, reference, cibles}` : pose ou modifie l'engagement |
 | PUT / DELETE | `/api/suivi/comptes-rendus/{aaaa-mm}` | corps `{faits, commentaire, recommandations, prochaineRevue}` : compte rendu du mois |
-| GET | `/api/version` | version installée (application de bureau), sans rien demander à l'extérieur |
-| POST | `/api/version/verifier` | compare à la dernière version publiée sur GitHub (sur demande de l'utilisateur) |
+| GET | `/api/version` | version installée (application de bureau) et adresse du code source (`KOOB_CODE_SOURCE`), sans rien demander à l'extérieur ; ouverte sans clé en version hébergée |
+| POST | `/api/version/verifier` | compare à la dernière version publiée sur la forge (`KOOB_VERSION_SOURCE`, GitHub par défaut ; sur demande de l'utilisateur) |
+| GET | `/.well-known/security.txt` | où signaler une faille (RFC 9116), si `KOOB_SECURITE` est renseigné ; 404 sinon |
 | GET | `/api/qualite` | note de qualité des données chargées : score, verdict, anomalies et articles concernés |
 | GET | `/api/qualite/export` | toutes les anomalies article par article, en CSV (Excel) |
 | GET | `/api/cube` | `dimensions` (FAMILLE, ARTICLE, SITE, MAGASIN, TYPE_MOUVEMENT, ANNEE, MOIS), `types`, `du`, `au`, `sousTotaux` ; la réponse donne aussi `libellesArticles` (code → désignation) quand l'axe article est demandé |
