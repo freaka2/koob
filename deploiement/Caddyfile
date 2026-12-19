@@ -1,3 +1,4 @@
+# Version hébergée de koob, en HTTPS (certificat obtenu et renouvelé par Caddy).
 {$KOOB_DOMAINE} {
 	encode zstd gzip
 	# Envois de fichiers : la limite fine est portée par chaque code d'accès.
@@ -8,3 +9,7 @@
 	# mais il est inutile de conserver les adresses IP des visiteurs.
 	reverse_proxy koob:8080
 }
+
+# Autres sites servis par ce même Caddy (site de présentation, redirection www…) : un fichier *.caddy par site
+# dans deploiement/sites/ (voir vitrine.caddy.exemple). Aucun fichier = seule la version hébergée est servie.
+import /etc/caddy/sites/*.caddy

@@ -8,6 +8,8 @@ package com.koob.domaine.modele.version;
  * @param derniere   dernière version publiée ; nulle tant qu'elle n'a pas été demandée, ou si elle est injoignable
  * @param adresse    page de téléchargement de la dernière version
  * @param nouvelle   vrai si la dernière version publiée est plus récente que la version installée
+ * @param codeSource adresse https du code source (licence AGPL : la version en ligne doit y renvoyer)
  */
-public record EtatVersion(String actuelle, boolean verifiable, String derniere, String adresse, boolean nouvelle) {
+public record EtatVersion(String actuelle, boolean verifiable, String derniere, String adresse, boolean nouvelle,
+                          String codeSource) {
 }

@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "koob.hebergement.repertoire=target/test-hebergement",
         "koob.hebergement.jeton-admin=jeton-admin-de-test-assez-long",
         "koob.hebergement.contact=essai@koob.example",
+        "koob.securite.contact=securite@koob.example",
+        "koob.code-source=https://git.koob.example/koob/koob",
         "koob.hebergement.creations-par-heure=1000",
         "koob.hebergement.echecs-par-quart-heure=1000",
         "koob.mappings.repertoire=target/test-mappings-h", "koob.organisation.fichier=target/test-organisation-h.json",
@@ -51,6 +53,20 @@ class HebergementTest {
 
     JsonNode json(HttpResponse<String> r) {
         return JSON.readTree(r.body());
+    }
+
+    @Test
+    void security_txt_et_adresse_du_code_source_sans_cle() throws Exception {
+        var securite = appel("GET", "/.well-known/security.txt", null);
+        assertThat(securite.statusCode()).isEqualTo(200);
+        assertThat(securite.headers().firstValue("Content-Type")).hasValueSatisfying(t -> assertThat(t).startsWith("text/plain"));
+        assertThat(securite.body()).startsWith("Contact: mailto:securite@koob.example\nExpires: ");
+
+        // Le lien « Code source (AGPL) » doit être donné à tout visiteur, avant même d'ouvrir un espace.
+        var version = appel("GET", "/api/version", null);
+        assertThat(version.statusCode()).isEqualTo(200);
+        assertThat(json(version).get("codeSource").asString()).isEqualTo("https://git.koob.example/koob/koob");
+        assertThat(appel("POST", "/api/version/verifier", null).statusCode()).as("seule la lecture est ouverte").isEqualTo(401);
     }
 
     @Test

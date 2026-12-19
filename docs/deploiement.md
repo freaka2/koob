@@ -89,6 +89,22 @@ Caddy obtient le certificat HTTPS et le renouvelle seul. koob n'est joignable qu
 
 Mise à jour : `git pull && docker compose up -d --build`. Les espaces sont conservés dans le volume `koob-donnees`.
 
+Avec une image construite par la CI de votre forge (voir [`mise-en-ligne.md`](mise-en-ligne.md), partie C) :
+renseigner `KOOB_IMAGE` (ex. `git.koob.fr/koob/koob:0.5.0`), puis `docker compose pull koob && docker compose up -d
+--no-build`. Le serveur ne compile plus rien.
+
+### Site de présentation sur le même serveur
+
+Caddy sert aussi les sites décrits dans `deploiement/sites/*.caddy` (aucun par défaut). Pour un site statique sur
+le domaine principal, `www` redirigé vers lui :
+
+1. `KOOB_VITRINE=koob.fr` dans `.env`, et les enregistrements DNS de `koob.fr` et `www.koob.fr` ;
+2. les pages dans `deploiement/vitrine/` (`index.html`…) ;
+3. `cp sites/vitrine.caddy.exemple sites/vitrine.caddy && docker compose up -d`.
+
+`/.well-known/security.txt` du site de présentation est celui de koob. `sites/*.caddy`, `vitrine/` et `.env` restent
+hors du dépôt (`deploiement/.gitignore`).
+
 ### Variables
 
 | Variable | Rôle | Défaut |
@@ -97,6 +113,10 @@ Mise à jour : `git pull && docker compose up -d --build`. Les espaces sont cons
 | `KOOB_ADMIN_JETON` | Secret de `/admin.html`, 24 caractères minimum ; vide = administration désactivée | obligatoire en compose |
 | `KOOB_DEMO_LIBRE` | Espaces de démonstration sans code | `true` |
 | `KOOB_CONTACT` | Où demander un code d'essai : adresse e-mail ou adresse `https://` d'un formulaire ; vide = pas de bouton | vide |
+| `KOOB_SECURITE` | Où signaler une faille : adresse e-mail ou `https://` ; publie `/.well-known/security.txt` (RFC 9116, expiration recalculée à un an à chaque lecture) | vide = pas de fichier |
+| `KOOB_CODE_SOURCE` | Dépôt du code source, en `https://` : lien « Code source (AGPL) » des pages, que l'AGPL impose pour une version en ligne | `https://github.com/freaka2/koob` |
+| `KOOB_VITRINE` | Domaine du site de présentation (voir ci-dessus) | vide |
+| `KOOB_IMAGE` | Image à utiliser au lieu d'une construction sur le serveur | vide (`koob:local`, construite) |
 | `KOOB_ESPACES_MAX` | Nombre maximal d'espaces sur le serveur | `200` |
 | `KOOB_MEMOIRE` | Mémoire du conteneur koob | `4g` |
 | `KOOB_DONNEES` | Répertoire des données dans le conteneur | `/data` |

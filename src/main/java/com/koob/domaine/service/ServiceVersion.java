@@ -1,5 +1,6 @@
 package com.koob.domaine.service;
 
+import com.koob.domaine.modele.acces.Contact;
 import com.koob.domaine.modele.version.EtatVersion;
 import com.koob.domaine.modele.version.VersionPubliee;
 import com.koob.domaine.port.entrant.VerifierVersion;
@@ -19,17 +20,30 @@ public final class ServiceVersion implements VerifierVersion {
     private static final Pattern NUMERO = Pattern.compile("^v?(\\d+(?:\\.\\d+){0,3})");
 
     private final String actuelle;
+    private final String codeSource;
     private final SourceVersions source;
 
-    /** @param actuelle version installée ; nulle ou vide si elle n'est pas connue (la vérification est alors coupée) */
-    public ServiceVersion(String actuelle, SourceVersions source) {
+    /**
+     * @param actuelle   version installée ; nulle ou vide si elle n'est pas connue (la vérification est alors coupée)
+     * @param codeSource adresse https du dépôt (GitHub, Forgejo, GitLab…) ; la barre finale est retirée
+     */
+    public ServiceVersion(String actuelle, String codeSource, SourceVersions source) {
         this.actuelle = actuelle == null || actuelle.isBlank() ? null : actuelle.strip();
+        String adresse = codeSource == null ? "" : codeSource.strip();
+        while (adresse.endsWith("/")) {
+            adresse = adresse.substring(0, adresse.length() - 1);
+        }
+        this.codeSource = adresse;
+        if (!Contact.url(this.codeSource)) {
+            throw new IllegalArgumentException("Adresse du code source invalide : une adresse https est attendue, pas « "
+                    + this.codeSource + " »");
+        }
         this.source = source;
     }
 
     @Override
     public EtatVersion etat() {
-        return new EtatVersion(actuelle, actuelle != null, null, null, false);
+        return new EtatVersion(actuelle, actuelle != null, null, null, false, codeSource);
     }
 
     @Override
@@ -42,7 +56,8 @@ public final class ServiceVersion implements VerifierVersion {
             return etat();
         }
         VersionPubliee v = derniere.get();
-        return new EtatVersion(actuelle, true, v.numero(), v.adresse(), comparer(v.numero(), actuelle) > 0);
+        return new EtatVersion(actuelle, true, v.numero(), v.adresse(), comparer(v.numero(), actuelle) > 0,
+                codeSource);
     }
 
     /**

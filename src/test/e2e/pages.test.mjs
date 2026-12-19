@@ -1696,6 +1696,31 @@ test("l'application de bureau prévient d'une nouvelle version, si on le lui dem
   }
 });
 
+test("le lien « Code source (AGPL) » mène au dépôt configuré sur le serveur", async () => {
+  const contexte = await navigateur.newContext();
+  const onglet = await contexte.newPage();
+  const lien = () => onglet.locator(".profils a[data-code-source]").getAttribute("href");
+  try {
+    // Serveur réel : dépôt par défaut.
+    await onglet.goto(BASE + "/qualite.html", { waitUntil: "networkidle" });
+    await onglet.locator(".profil-bouton").click();
+    assert.equal(await lien(), "https://github.com/freaka2/koob");
+    // Forge auto-hébergée (KOOB_CODE_SOURCE) : le menu déjà ouvert suit, comme ceux ouverts ensuite.
+    let codeSource = "https://git.koob.example/koob/koob";
+    await onglet.route("**/api/version", r => r.fulfill({ json: { actuelle: null, verifiable: false, codeSource } }));
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.locator(".profil-bouton").click();
+    assert.equal(await lien(), codeSource);
+    // Une adresse qui n'est pas https n'est jamais reprise.
+    codeSource = "javascript:alert(1)";
+    await onglet.reload({ waitUntil: "networkidle" });
+    await onglet.locator(".profil-bouton").click();
+    assert.equal(await lien(), "https://github.com/freaka2/koob");
+  } finally {
+    await contexte.close();
+  }
+});
+
 test("sur un téléphone, aucune page ne déborde en largeur", async () => {
   const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   await contexte.addInitScript(() => localStorage.setItem("koob.profil", "tout"));

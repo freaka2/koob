@@ -2,14 +2,19 @@
 # seul le certificat HTTPS (Let's Encrypt).
 #   1. copier .env.exemple en .env et le remplir
 #   2. docker compose up -d --build
+# Avec une image construite par la CI (KOOB_IMAGE renseigné dans .env) :
+#   docker compose pull koob && docker compose up -d --no-build
 services:
   koob:
     build: ..
+    image: ${KOOB_IMAGE:-koob:local}
     restart: unless-stopped
     environment:
       KOOB_ADMIN_JETON: ${KOOB_ADMIN_JETON:?à définir dans .env}
       KOOB_DEMO_LIBRE: ${KOOB_DEMO_LIBRE:-true}
       KOOB_CONTACT: ${KOOB_CONTACT:-}
+      KOOB_SECURITE: ${KOOB_SECURITE:-}
+      KOOB_CODE_SOURCE: ${KOOB_CODE_SOURCE:-https://github.com/freaka2/koob}
       KOOB_ESPACES_MAX: ${KOOB_ESPACES_MAX:-200}
     volumes:
       - koob-donnees:/data
@@ -34,8 +39,12 @@ services:
       - "443:443/udp"
     environment:
       KOOB_DOMAINE: ${KOOB_DOMAINE:?à définir dans .env}
+      KOOB_VITRINE: ${KOOB_VITRINE:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Sites en plus (sites/*.caddy) et pages du site de présentation : voir sites/vitrine.caddy.exemple.
+      - ./sites:/etc/caddy/sites:ro
+      - ./vitrine:/srv/vitrine:ro
       - caddy-donnees:/data
       - caddy-config:/config
     depends_on:

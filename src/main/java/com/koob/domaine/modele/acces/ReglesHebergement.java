@@ -1,7 +1,6 @@
 package com.koob.domaine.modele.acces;
 
 import java.time.Duration;
-import java.util.regex.Pattern;
 
 /**
  * Réglages de la version hébergée.
@@ -18,15 +17,12 @@ import java.util.regex.Pattern;
 public record ReglesHebergement(boolean actif, String jetonAdmin, boolean demoLibre, Duration dureeDemo,
                                 Duration inactiviteMax, int espacesMax, String contact) {
 
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\"'?&#/]+@[^\\s@<>\"'?&#/]+\\.[^\\s@<>\"'?&#/.]+");
-    private static final Pattern URL = Pattern.compile("https://[^\\s<>\"'`]+");
-
     public static final ReglesHebergement LOCAL =
             new ReglesHebergement(false, "", false, Duration.ofDays(1), Duration.ofDays(30), 0, "");
 
     public ReglesHebergement {
         contact = contact == null ? "" : contact.strip();
-        if (!contact.isEmpty() && !EMAIL.matcher(contact).matches() && !URL.matcher(contact).matches()) {
+        if (!contact.isEmpty() && !Contact.valide(contact)) {
             throw new IllegalArgumentException("Contact invalide : une adresse e-mail (contact@exemple.fr) ou une "
                     + "adresse https (https://exemple.fr/contact) est attendue, pas « " + contact + " »");
         }

@@ -8,15 +8,17 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ServiceVersionTest {
 
     private static final String PAGE = "https://github.com/freaka2/koob/releases/tag/v0.4.0";
+    private static final String DEPOT = "https://github.com/freaka2/koob";
 
     private final AtomicInteger demandes = new AtomicInteger();
 
     private ServiceVersion service(String actuelle, VersionPubliee publiee) {
-        return new ServiceVersion(actuelle, () -> {
+        return new ServiceVersion(actuelle, DEPOT, () -> {
             demandes.incrementAndGet();
             return Optional.ofNullable(publiee);
         });
@@ -26,7 +28,7 @@ class ServiceVersionTest {
     void l_etat_ne_demande_rien_a_l_exterieur() {
         EtatVersion etat = service("0.3.0", new VersionPubliee("0.4.0", PAGE)).etat();
 
-        assertThat(etat).isEqualTo(new EtatVersion("0.3.0", true, null, null, false));
+        assertThat(etat).isEqualTo(new EtatVersion("0.3.0", true, null, null, false, DEPOT));
         assertThat(demandes).hasValue(0);
     }
 
@@ -34,7 +36,7 @@ class ServiceVersionTest {
     void signale_une_version_plus_recente() {
         EtatVersion etat = service("0.3.0", new VersionPubliee("0.4.0", PAGE)).verifier();
 
-        assertThat(etat).isEqualTo(new EtatVersion("0.3.0", true, "0.4.0", PAGE, true));
+        assertThat(etat).isEqualTo(new EtatVersion("0.3.0", true, "0.4.0", PAGE, true, DEPOT));
     }
 
     @Test
@@ -48,15 +50,26 @@ class ServiceVersionTest {
         ServiceVersion sansVersion = service("  ", new VersionPubliee("0.4.0", PAGE));
 
         assertThat(sansVersion.etat().verifiable()).isFalse();
-        assertThat(sansVersion.verifier()).isEqualTo(new EtatVersion(null, false, null, null, false));
+        assertThat(sansVersion.verifier()).isEqualTo(new EtatVersion(null, false, null, null, false, DEPOT));
         assertThat(service(null, null).etat().actuelle()).isNull();
         assertThat(demandes).hasValue(0);
     }
 
     @Test
     void source_injoignable_la_derniere_version_reste_inconnue() {
-        assertThat(service("0.3.0", null).verifier()).isEqualTo(new EtatVersion("0.3.0", true, null, null, false));
+        assertThat(service("0.3.0", null).verifier()).isEqualTo(new EtatVersion("0.3.0", true, null, null, false, DEPOT));
         assertThat(demandes).hasValue(1);
+    }
+
+    @Test
+    void l_adresse_du_code_source_est_une_adresse_https_sans_barre_finale() {
+        assertThat(new ServiceVersion(null, " https://git.koob.example/koob/koob// ", Optional::empty).etat().codeSource())
+                .isEqualTo("https://git.koob.example/koob/koob");
+        for (String invalide : new String[] {null, "", "http://git.koob.example/koob", "javascript:alert(1)",
+                "https://git.koob.example/koob\"><script>", "https://a b"}) {
+            assertThatThrownBy(() -> new ServiceVersion(null, invalide, Optional::empty))
+                    .as(invalide).isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     @Test

@@ -73,13 +73,16 @@ jobs:
       - name: Démarrage de l'image et parcours de démonstration
         run: |
           docker run -d --name koob -p 8080:8080 --read-only --tmpfs /tmp:exec,size=256m \
-            -e KOOB_ADMIN_JETON="$(openssl rand -hex 24)" -e KOOB_CONTACT=essai@exemple.fr koob:ci
+            -e KOOB_ADMIN_JETON="$(openssl rand -hex 24)" -e KOOB_CONTACT=essai@exemple.fr \
+            -e KOOB_SECURITE=securite@exemple.fr -e KOOB_CODE_SOURCE=https://git.exemple.fr/koob/koob koob:ci
           for i in $(seq 60); do curl -sf localhost:8080/api/hebergement > /dev/null && break; sleep 2; done
           curl -sf localhost:8080/api/hebergement | jq -e '.actif and .demoLibre and .contact == "essai@exemple.fr"'
           cle=$(curl -sf -X POST localhost:8080/api/espaces -H 'Content-Type: application/json' -d '{}' | jq -r .jeton)
           curl -sf -o /dev/null -X POST localhost:8080/api/imports/exemple -H "X-Koob-Acces: $cle"
           curl -sf localhost:8080/api/espace -H "X-Koob-Acces: $cle" | jq -e .demonstration
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/etat)" = 401
+          curl -sf localhost:8080/.well-known/security.txt | grep -qx 'Contact: mailto:securite@exemple.fr'
+          curl -sf localhost:8080/api/version | jq -e '.codeSource == "https://git.exemple.fr/koob/koob"'
       - name: Journal du conteneur
         if: failure()
         run: docker logs koob
